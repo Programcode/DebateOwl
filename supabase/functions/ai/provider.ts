@@ -95,12 +95,14 @@ export function parseJsonFromText(text: string, providerName: string) {
   const whole = parseOrRepair(text);
   if (whole.ok) return whole.value;
   // A fence counts only when it wraps the whole reply. One inside a string of
-  // an unfinished object, or followed by more text, is not the answer.
+  // an unfinished object, or followed by more text, is not the answer. Its
+  // first line holds the marker and an optional language tag, nothing else:
+  // JSON on that line is the start of an answer, not something to drop.
   const trimmed = text.trim();
   if (trimmed.startsWith("```") && trimmed.endsWith("```")) {
     const open = trimmed.indexOf("\n");
     const close = trimmed.length - 3;
-    if (open !== -1 && close > open) {
+    if (open !== -1 && close > open && FENCE_OPENING_LINE.test(trimmed.slice(0, open))) {
       const fenced = parseOrRepair(trimmed.slice(open + 1, close));
       if (fenced.ok) return fenced.value;
     }
@@ -109,6 +111,9 @@ export function parseJsonFromText(text: string, providerName: string) {
   if (single.ok) return single.value;
   throw new InvalidJsonResponseError(providerName, text);
 }
+
+// The opening fence line: the marker, then an optional language tag.
+const FENCE_OPENING_LINE = /^```[ \t]*[\w+-]*[ \t]*\r?$/;
 
 type Parsed = { ok: true; value: unknown } | { ok: false };
 

@@ -231,6 +231,11 @@ Deno.test("common JSON slips are repaired locally instead of paying for a retry"
   assertThrows(() => parse('{"response": "He wrote "x} and left", "data": {"k": 1}}'));
   // An unclosed brace leaves the rest unread, so an earlier object is not trusted.
   assertThrows(() => parse('{"response":"example"} then { {"response":"final"}'));
+  // A fence opens with the marker and an optional language tag only. JSON on
+  // that line is an unfinished answer, not a tag, so no inner object is taken.
+  assertThrows(() => parse('```json {"response":"unfinished",\n{"response":"inner"}\n```'));
+  assertEquals(parse('```json\n{"response":"fenced"}\n```'), { response: "fenced" });
+  assertEquals(parse('``` js \n{"response":"fenced"}\n```'), { response: "fenced" });
   // Fence-like text inside valid JSON parses at once.
   const started = performance.now();
   assertEquals(parse(JSON.stringify({ a: "```" + " ".repeat(20_000) + "x" })), { a: "```" + " ".repeat(20_000) + "x" });
