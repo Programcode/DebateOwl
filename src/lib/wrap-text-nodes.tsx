@@ -12,8 +12,10 @@ import { Children, type ReactNode } from "react";
  * strings share one span, so `{count} items` keeps its space.
  */
 export function wrapTextNodes(children: ReactNode): ReactNode {
+  // Radix SelectValue tells "no children" apart from an empty list.
+  if (children === null || children === undefined) return children;
+  // Always the keyed array, so siblings keep their keys when text comes and goes.
   const parts = Children.toArray(children);
-  if (!parts.some(isText)) return children;
 
   const wrapped: ReactNode[] = [];
   let text: string | null = null;

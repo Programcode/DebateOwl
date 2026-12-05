@@ -49,8 +49,10 @@ interface StackEvent {
  * script of ours run, so such code was injected by the browser app itself: the
  * iOS Google and Chrome apps run their own scripts in the page, and their
  * errors ("RangeError: Maximum call stack size exceeded.", "Error: Na") point
- * at lines like /login:507, past the end of our HTML. One frame from our
- * bundle, or a stack with no frames, keeps the event.
+ * at lines like /login:507, past the end of our HTML. A stackless global
+ * error, which Sentry gives one frame at the page URL, drops too. One frame
+ * from a file (our bundle, theme-init.js, a dev module), or a stack with no
+ * frames, keeps the event.
  */
 export function isBrowserInjectedError(event: StackEvent, origin: string): boolean {
   const frames = event.exception?.values?.flatMap((value) => value.stacktrace?.frames ?? []) ?? [];
@@ -58,11 +60,12 @@ export function isBrowserInjectedError(event: StackEvent, origin: string): boole
     const path = filename.startsWith(`${origin}/`) ? filename.slice(origin.length) : filename;
     if (!path.startsWith("/")) return false;
     const pathname = path.split(/[?#]/)[0];
-    return !pathname.startsWith("/assets/") && !/\.m?js$/.test(pathname);
+    // Routes have no file extension; scripts and modules do.
+    return !/\.[A-Za-z0-9]+$/.test(pathname);
   });
 }
 
-const SAFE_ERROR_NAME =/^[A-Z][A-Za-z]{0,40}Error$/;
+const SAFE_ERROR_NAME = /^[A-Z][A-Za-z]{0,40}Error$/;
 const CODE_LOCATION = String.raw`(?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s()]+:\d+:\d+`;
 const V8_STACK_FRAME = new RegExp(String.raw`^\s+at (?:.+ \(${CODE_LOCATION}\)|${CODE_LOCATION})$`);
 const GECKO_STACK_FRAME = new RegExp(String.raw`^[^\s@]*@${CODE_LOCATION}$`);
