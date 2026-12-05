@@ -198,12 +198,12 @@ export function AttackForm({ onSubmit, isLoading, importedCase, debateContext = 
             {isLoading ? (
               <span className="inline-flex items-center">
                 <LoadingSpinner size="sm" className="mr-2" />
-                {t('attackForm.analyzing')}
+                <span>{t('attackForm.analyzing')}</span>
               </span>
             ) : (
               <span className="inline-flex items-center">
                 <Search className="mr-2 h-4 w-4" />
-                {t('attackForm.submit')}
+                <span>{t('attackForm.submit')}</span>
               </span>
             )}
           </Button>

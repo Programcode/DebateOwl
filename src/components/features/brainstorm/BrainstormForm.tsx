@@ -145,12 +145,12 @@ export function BrainstormForm({ onSubmit, isLoading, debatePrefill = true }: Br
             {isLoading ? (
               <>
                 <LoadingSpinner size="sm" className="mr-2" />
-                {t('brainstormForm.generating')}
+                <span>{t('brainstormForm.generating')}</span>
               </>
             ) : (
               <>
                 <Brain className="mr-2 h-4 w-4" />
-                {t('brainstormForm.submit')}
+                <span>{t('brainstormForm.submit')}</span>
               </>
             )}
           </Button>

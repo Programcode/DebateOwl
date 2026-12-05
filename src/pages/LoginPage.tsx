@@ -312,10 +312,11 @@ export default function LoginPage() {
     });
   };
   const describedBy = (hintId: string, errorId: string) => hasError ? `${hintId} ${errorId}` : hintId;
+  // The label sits in a span so a page translator can't break the swap back (see wrapTextNodes).
   const pending = (label: string) => (
     <>
       <LoadingSpinner size="sm" />
-      {label}
+      <span>{label}</span>
     </>
   );
   const resendLabel = authStatus === 'submitting'
