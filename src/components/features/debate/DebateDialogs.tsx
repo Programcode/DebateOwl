@@ -98,9 +98,11 @@ export function DebatePicker({ onPicked, excludeCurrent = false }: { onPicked: (
                 <span className="block wrap-break-word font-medium">{debate.motion}</span>
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   {busy?.id === debate.id && busy.action === 'switch' && <LoadingSpinner size="sm" />}
-                  {busy?.id === debate.id && busy.action === 'switch'
-                    ? t('debate.switching', 'Switching…')
-                    : t('debate.lastActivity', { when: formatRelativeDate(debate.lastActivityAt), defaultValue: 'Last activity {{when}}' })}
+                  <span>
+                    {busy?.id === debate.id && busy.action === 'switch'
+                      ? t('debate.switching', 'Switching…')
+                      : t('debate.lastActivity', { when: formatRelativeDate(debate.lastActivityAt), defaultValue: 'Last activity {{when}}' })}
+                  </span>
                 </span>
               </button>
               {isCurrent ? (

@@ -130,6 +130,8 @@ The one-time DebateOwl welcome stays closed whenever `VITE_E2E` or `VITE_LOCAL_P
 
 `e2e/first-run.spec.ts` drives the same first run against stubbed Supabase routes in English and Hungarian, so it proves the client flow only.
 
+`e2e/translated-page.spec.ts` rewrites every text node the way Chrome's page translator does, then sends a login code, walks the first-run tour and changes Selects. It fails when React removes, or inserts before, a text node the translator replaced: the `NotFoundError: removeChild` that put translated pages into "Unable to load this page". Text React may swap belongs inside an element; the shared Button, AlertDialog buttons and Select do that through `src/lib/wrap-text-nodes.tsx`.
+
 `e2e/free-tools.spec.ts` (weekly) opens every `/tools` page signed out and checks its heading, canonical URL and JSON-LD, and that it makes no Supabase request. On a paused Playwright clock it runs the timer past the BP protected minute, through a reload, and runs the two Public Forum prep banks; it also draws a motion set and reloads its permalink, times a pasted speech, lays out a BP flow sheet under print media, and checks that `/embed/debate-timer` is `noindex` and requests nothing from another origin. The dev server cannot prove the response headers: `src/test/vercel-deployment-config.test.ts` checks which paths may be framed.
 
 `src/test/i18n-keys.test.ts` fails when a literal `t()` key in `src/` is missing from `en.json`, or when a call that passes `count` lacks its `_one` and `_other` forms. Dynamic keys such as ``t(`nav.${key}`)`` are out of its reach. `src/test/i18n.test.ts` requires the same keys in all three catalogs. Together they prove every literal key has a Spanish and Hungarian entry, not that the translation is natural.

@@ -20,9 +20,9 @@ export function OpponentVoiceBar({ className }: { className?: string }) {
             {voice.status === 'loading'
               ? <LoadingSpinner size="sm" className="text-primary" />
               : <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />}
-            {voice.status === 'loading' && t('voiceRound.opponent.loading')}
-            {voice.status === 'speaking' && t('voiceRound.opponent.speaking')}
-            {voice.status === 'blocked' && t('voiceRound.opponent.blocked')}
+            {voice.status === 'loading' && <span>{t('voiceRound.opponent.loading')}</span>}
+            {voice.status === 'speaking' && <span>{t('voiceRound.opponent.speaking')}</span>}
+            {voice.status === 'blocked' && <span>{t('voiceRound.opponent.blocked')}</span>}
           </span>
           <span className="flex items-center gap-2">
             {voice.status === 'blocked' && (
