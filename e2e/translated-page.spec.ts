@@ -85,7 +85,7 @@ test.describe('a translated page keeps working', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('app: the first-run tour, then changing Selects', async ({ page }) => {
+  test('app: the first-run tour, changing Selects, and a tool submit', async ({ page }) => {
     await stubSupabaseSession(page);
     await seedCurrentDebate(page, 'This house would ban homework');
     const errors = collectErrors(page);
@@ -110,6 +110,20 @@ test.describe('a translated page keeps working', () => {
     await pick('Against', 'In favor');
     await page.goto('/app/factoids');
     await pick('Any reputable source', 'Academic only');
+
+    // A tool's submit button swaps its icon for a spinner beside the label, and back.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route((url) => url.pathname.startsWith('/functions/v1/ai'), async (route) => {
+      await held;
+      await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"test"}' });
+    });
+    await page.goto('/app/generate');
+    const generate = page.locator('main [data-tour="generate-button"]');
+    await generate.click();
+    await expect(generate).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(generate).not.toHaveAttribute('aria-busy', 'true');
 
     await expect(page.getByText('Unable to load this page')).toHaveCount(0);
     expect(errors, errors.join('\n')).toEqual([]);

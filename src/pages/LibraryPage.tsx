@@ -834,7 +834,7 @@ export default function LibraryPage() {
                 <Button asChild type="button" variant="outline" className="relative w-full justify-start overflow-hidden has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2">
                   <label htmlFor="source-file" className="cursor-pointer" aria-busy={isImportingFile}>
                     {isImportingFile ? <LoadingSpinner size="sm" className="mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
-                    {isImportingFile ? t('libraryPage.readingFile', 'Reading file…') : t('libraryPage.chooseFile')}
+                    <span>{isImportingFile ? t('libraryPage.readingFile', 'Reading file…') : t('libraryPage.chooseFile')}</span>
                     <input
                       id="source-file"
                       type="file"
