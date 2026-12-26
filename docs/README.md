@@ -12,7 +12,6 @@ Start with the smallest document that answers the task instead of loading every 
 ## Understand the system
 
 - [Architecture](architecture.md), current. Open before changing subsystem boundaries or tracing browser, Current Debate, data, AI, auth, billing, observability, or PWA flows.
-- [Agent guide](../AGENTS.md), current. Always-loaded commands, safety rules, and routing.
 - [Root README](../README.md), current. Product overview and quick start.
 
 ## Write and review code

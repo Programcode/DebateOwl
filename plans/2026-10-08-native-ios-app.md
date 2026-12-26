@@ -104,7 +104,7 @@ Backend changes follow the normal path: migration and pgTAP gate, staging, then 
 
 - Use the app, not just its tests: drive every flow in the VPS preview against **staging**, with screenshots in each PR, and have Adam try it on his phone at milestones.
 - Compare each screen with its mock, in light and dark, at iPhone and iPad sizes, in English and Hungarian.
-- Test entitlements, IAP and Stripe merging, auth providers and push token handling, following AGENTS.md's testing rules.
+- Test entitlements, IAP and Stripe merging, auth providers and push token handling, following the [testing guide](../docs/testing.md).
 - The web app's gates (`npm run verify`, docs check, typecheck, build) stay green on every PR, including the workspace split.
 
 ## Release

@@ -48,7 +48,7 @@ What Vitest still runs are guards, the files listed in [`vitest.config.ts`](../v
 - `src/test/i18n.test.ts`, `src/test/i18n-keys.test.ts`, `src/test/i18n-untranslated.test.ts`: the three catalogs have the same keys and every literal key exists.
 - `src/test/seo/guide-content.test.ts`, `src/test/seo/comparison-templating.test.ts`: the generated pages' length and duplicate-sentence rules.
 
-Add a guard only for a rule of that kind, and list it in `vitest.config.ts`. A bug fix gets a regression test as a Playwright spec, an agentic test or a recipe, not a unit test. [AGENTS.md](../AGENTS.md#what-to-test) has the rule.
+Add a guard only for a rule of that kind, and list it in `vitest.config.ts`. A bug fix gets a regression test as a Playwright spec, an agentic test or a recipe, not a unit test.
 
 ## Collaboration service tests
 
