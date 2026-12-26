@@ -1868,8 +1868,9 @@
   "aboutPage": {
     "title": "Acerca de {{product}}",
     "question": "¿Qué es {{product}}?",
-    "answer": "<home>{{product}}</home> es una app de preparación y práctica de debate con IA para estudiantes y debatientes de competición. Te ayuda a escribir un caso, encontrar los puntos débiles de un argumento, buscar evidencia con citas y practicar rondas cronometradas contra un oponente de IA.",
-    "notThis": "{{product}} es una app de debate para estudiantes, no un producto de deportes ni de visión por computadora. El <press>kit de prensa</press> reúne los datos básicos y el logotipo.",
+    "answer": "Con <home>{{product}}</home>, los estudiantes preparan sus argumentos, detectan puntos débiles y practican discursos cronometrados frente a un oponente de IA.",
+    "debateAiHeading": "¿Son lo mismo {{product}} y DebateAI?",
+    "debateAiAnswer": "No. Si tu entrenador te recomendó el cronómetro o la hoja de seguimiento de {{product}}, encontrarás ambos en las <tools>herramientas gratuitas de debate</tools>. Para ver la pregunta del día de DebateAI, visita <other>debateai.org</other>.",
     "makerHeading": "Quién gestiona {{product}}",
     "maker": "{{product}} lo gestiona Ádám Gáborjáni, un estudiante y desarrollador independiente de Hungría. Pi-Stack (<pistack>pi-stack.org</pistack>) es el nombre con el que publica sus proyectos, y <github>Programcode</github> es su nombre de usuario en GitHub. Contacto: <email>{{email}}</email>.",
     "nameHeading": "El nombre",
@@ -1903,7 +1904,7 @@
     "logoPng": "Descargar el logotipo en PNG (512 × 512)",
     "logoSvg": "Descargar el logotipo en SVG",
     "notHeading": "No confundir con",
-    "not": "{{product}} no es Owl AI (owl.ai), una plataforma de visión por computadora en tiempo real para deportes, ni debatelab.ai, otro producto de práctica de debate. Antes del cambio de nombre, {{product}} era DebateLab en debate.pi-stack.org, no en debatelab.ai."
+    "not": "{{product}} antes se llamaba DebateLab y estaba en debate.pi-stack.org. Es un producto distinto de debatelab.ai, de la plataforma deportiva de owl.ai y de <about>DebateAI</about>."
   },
   "contactPage": {
     "title": "Contacta con {{product}}",
