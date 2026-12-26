@@ -324,9 +324,14 @@ const planLines = (claims: PlannedClaim[], ours: string) => claims.map((claim, i
 
 const FACTS_AS_PLANNED = "State each fact as the plan gives it, naming the source and year in the sentence: same figure, same people and place, no stronger. Do not add a cause, a result or a group of people it does not give. Add another fact only when the attached research states the result itself. sources lists every source you name, with its link from the research.";
 
-const partRules = (side: unknown) => `${FACTS_AS_PLANNED}
-${sidesInstruction(side)} Defend our side of the motion as it is worded: no compromise, no milder version.
-Every field is the finished text a student reads out: write it once, with no notes, corrections, second versions or markup. Every word is in the output language: in Hungarian the motion is "az indítvány", in Spanish "la moción".
+const WRITTEN_IN: Record<string, string> = {
+  hu: `Write every field in Hungarian from its first word, the opening too, whatever language the research and this request are in. The motion is "az indítvány".`,
+  es: `Write every field in Spanish from its first word, the opening too, whatever language the research and this request are in. The motion is "la moción".`,
+};
+
+const partRules = (input: Record<string, unknown>) => `${FACTS_AS_PLANNED}
+${sidesInstruction(input.side)} Defend our side of the motion as it is worded: no compromise, no milder version.
+Every field is the finished text a student reads out: write it once, with no notes, corrections, second versions or markup, and with figures the way a person says them aloud. ${WRITTEN_IN[asString(input.language)] ?? "Write every field in English."}
 Return the JSON on one line, without indentation.`;
 
 const SOURCES_FIELD = '"sources": [{"org": "", "year": "", "claim": "what it supports, in a few words", "url": ""}]';
@@ -360,7 +365,7 @@ Another writer already has the other arguments, so they would appear twice if yo
 Return ONLY {${frame ? `"opening": {"hook": ""${definition}}, "caseStructure": {"thesis": ""}, "closingLine": "", ` : ""}${CONTENTIONS_FIELD}, ${SOURCES_FIELD}}. contentions has exactly ${own.length === 1 ? "1 entry" : `${own.length} entries`}.
 ${argumentWordTargets(spoken, length)}
 A contention without a fact gets needsSource true, a sourceQuery, and as its evidence an everyday example, told to the audience as the speaker would tell it. Never write there what evidence is missing or what it would show.
-${partRules(input.side)}`;
+${partRules(input)}`;
 }
 
 /** The answers one writer takes. */
@@ -370,7 +375,7 @@ Write exactly ${answers.length} counters, in this order:
 ${planLines(answers, "Our reply")}
 Return ONLY {"counters": [{"targetArgument": "what they will say", "counterpoint": "", "source": "Organisation, year"}], ${SOURCES_FIELD}}.
 counterpoint is our full spoken answer of ${input.role === "intro" ? "50-70" : "80-100"} words: push back in the first sentence, then the fact and what it means for real people. An answer without a fact leaves source empty. Never contradict our own arguments, which the speech makes: ${points.map((point) => `${point.heading} (${point.point})`).join("; ")}
-${partRules(input.side)}`;
+${partRules(input)}`;
 }
 
 // === R2 written in parts ===

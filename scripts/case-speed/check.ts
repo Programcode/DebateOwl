@@ -14,6 +14,8 @@ const COUNTERS: Record<string, [number, number]> = { intro: [3, 5], r2: [10, 12]
 const BANNED = /\b(we accept|we agree|we do not deny|it is true that|that is a fair|cross-sectional|meta-analysis|longitudinal|systematic review|observational|randomi[sz]ed|correlational|sample size|peer-reviewed|contentions?|warrant|impact calculus|burden of proof|clash|our research|the research (?:does|did|provided)|the sources)\b/gi;
 // Drafting that leaked into a finished field: a note to self, or markup.
 const LEAKED = /\]\(|\brewrit|\bfirst sentence\b|\bversion below\b|[a-z]\.[a-zA-Z]{3,}\s/;
+// English words side by side: a field that slipped out of a Hungarian or Spanish case's language.
+const ENGLISH = /\b(?:the|with|who|that|and|of|to) (?:the|a|an|is|his|her|their|and|for)\b|\bmotion\b/i;
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const figures = (text: string) => [...text.matchAll(/\d[\d.,]*/g)].map((match) => match[0].replace(/[.,]+$/, "")).filter((figure) => figure.length > 1);
 const bare = (text: string) => text.replace(/(?<=\d)[.,\s\u00a0](?=\d{3})/g, "").replace(/(?<=\d),(?=\d)/g, ".");
@@ -42,6 +44,7 @@ for (const dir of Deno.args.filter((arg) => !arg.startsWith("--"))) {
     const speech = [output.opening?.hook, output.caseStructure?.thesis, ...args, ...(output.reinforce ?? []).map((item: any) => item.text), ...(output.whyWeWin ?? []), output.closingLine].filter(Boolean).join(" ");
     const answers = counters.map((counter) => counter.counterpoint).join(" ");
     if (LEAKED.test(`${speech} ${answers}`)) missing.push(`leaked drafting: ${LEAKED.exec(`${speech} ${answers}`)![0]}`);
+    if (run.language && run.language !== "en" && ENGLISH.test(`${speech} ${answers}`)) missing.push(`English in a ${run.language} case: "${ENGLISH.exec(`${speech} ${answers}`)![0]}"`);
     if (missing.length) totals.missing++;
     const minutes = SPEECH_MINUTES[role];
     const budget = role === "r2" ? 300 : minutes ? minutes * SPOKEN_WORDS_PER_MINUTE - (role === "r1" ? 180 : 0) : undefined;
