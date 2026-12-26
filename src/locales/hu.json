@@ -249,8 +249,8 @@
     "factoidsTitle": "Tények"
   },
   "modelSelector": {
-    "autoFastDescription": "Gyors útválasztás, általában Claude Haikuval",
-    "autoProDescription": "A legerősebb modellek közül választ",
+    "autoFastDescription": "Mindig a Claude Haiku 5.5-öt használja, gyors válaszokhoz",
+    "autoProDescription": "Mindig a Claude Sonnet 5.6-ot használja, alaposabb válaszokhoz",
     "reasoning": "Érvelés",
     "reasoningLow": "Alacsony",
     "reasoningMedium": "Közepes",
@@ -1370,6 +1370,8 @@
     "tooManyFiles": "Túl sok fájl",
     "tooManyFilesDesc": "Egyszerre legfeljebb {{max}} fájlt tölthetsz fel.",
     "fileValidationFailed": "Fájl érvényesítés sikertelen",
+    "fileTooLarge": "{{name}} nagyobb 10 MB-nál. Csatolj kisebb fájlt.",
+    "fileUnsupported": "{{name}} nem szöveges vagy kódfájl. Csatolj szöveget, Markdownt, CSV-t, JSON-t vagy kódfájlt.",
     "savedChats": "Mentett beszélgetések",
     "savedChatsDesc": "Folytasd a korábbi edzői beszélgetéseket.",
     "openSavedChats": "Mentett beszélgetések megnyitása",

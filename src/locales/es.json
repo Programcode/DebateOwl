@@ -249,8 +249,8 @@
     "factoidsTitle": "Datos"
   },
   "modelSelector": {
-    "autoFastDescription": "Enrutamiento rápido, normalmente con Claude Haiku",
-    "autoProDescription": "Elige entre los modelos más capaces",
+    "autoFastDescription": "Siempre usa Claude Haiku 5.5, para respuestas rápidas",
+    "autoProDescription": "Siempre usa Claude Sonnet 5.6, para respuestas más sólidas",
     "reasoning": "Razonamiento",
     "reasoningLow": "Bajo",
     "reasoningMedium": "Medio",
@@ -1370,6 +1370,8 @@
     "tooManyFiles": "Demasiados archivos",
     "tooManyFilesDesc": "Solo puedes subir hasta {{max}} archivos a la vez.",
     "fileValidationFailed": "Validación de archivo fallida",
+    "fileTooLarge": "{{name}} supera los 10 MB. Adjunta un archivo más pequeño.",
+    "fileUnsupported": "{{name}} no es un archivo de texto ni de código. Adjunta archivos de texto, Markdown, CSV, JSON o código.",
     "savedChats": "Chats guardados",
     "savedChatsDesc": "Retoma conversaciones anteriores con tu coach.",
     "openSavedChats": "Abrir chats guardados",
