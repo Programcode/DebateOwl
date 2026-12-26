@@ -1547,7 +1547,10 @@ export const useSessionStore = create<SessionState>()(
       }) => ({
         ...persisted,
         // A row still saving is not a source yet; the server list has it once it is.
-        sourceLibrary: persisted.sourceLibrary.filter((source) => !isPendingSource(source)),
+        // With none, the same list is kept, so an unchanged save can be skipped.
+        sourceLibrary: persisted.sourceLibrary.some(isPendingSource)
+          ? persisted.sourceLibrary.filter((source) => !isPendingSource(source))
+          : persisted.sourceLibrary,
       }),
     }
   )
