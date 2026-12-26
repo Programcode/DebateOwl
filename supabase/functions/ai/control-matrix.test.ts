@@ -87,7 +87,7 @@ Deno.test("brainstorm output mode controls keep only the requested branch", () =
   for (const side of ["pro", "con", "both"] as const) {
     for (const outputMode of ["topfive", "mindmap", "buckets"] as const) {
       const output: Record<string, unknown> = { topFive: [], mindmap: [], buckets: [] };
-      enforceBrainstormControls(output, side, outputMode);
+      enforceBrainstormControls(output, outputMode);
       const expectedKey = outputMode === "topfive" ? "topFive" : outputMode;
       assert(expectedKey in output, `brainstorm.${side}.${outputMode} selected output`);
       for (const key of ["topFive", "mindmap", "buckets"] as const) {

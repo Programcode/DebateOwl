@@ -3,12 +3,9 @@
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { validateAnnouncementId } from "../_shared/announcements.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 
 
-
-function json(data: unknown, status: number, corsHeaders: Record<string, string>) {
-  return Response.json(data, { status, headers: corsHeaders });
-}
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get("origin"), { methods: "GET, POST, OPTIONS" });
@@ -31,7 +28,7 @@ Deno.serve(async (req) => {
       }
 
       const activeAnnouncements = announcementsResult.data ?? [];
-      if (activeAnnouncements.length === 0) return json({ announcements: [] }, 200, corsHeaders);
+      if (activeAnnouncements.length === 0) return jsonResponse({ announcements: [] }, 200, corsHeaders);
 
       const dismissalsResult = await userClient
         .from("user_announcement_dismissals")
@@ -51,7 +48,7 @@ Deno.serve(async (req) => {
         (announcement) => !dismissedIds.has(announcement.id),
       );
 
-      return json({ announcements }, 200, corsHeaders);
+      return jsonResponse({ announcements }, 200, corsHeaders);
     }
 
     if (req.method === "POST" && action === "dismiss") {
@@ -77,7 +74,7 @@ Deno.serve(async (req) => {
         throw new HttpError(500, "Unable to dismiss announcement");
       }
 
-      return json({ success: true }, 200, corsHeaders);
+      return jsonResponse({ success: true }, 200, corsHeaders);
     }
 
     throw new HttpError(405, "Method not allowed");
