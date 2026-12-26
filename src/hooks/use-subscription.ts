@@ -81,11 +81,41 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
   let hasAccess = false;
 
   try {
-    const { data, error: settingsError } = await supabase
-      .from('user_settings')
-      .select('subscription_tier, daily_limit_override, trial_ends_at, grace_period_ends_at')
-      .eq('user_id', userId)
-      .maybeSingle();
+    // All at once: one after another, the plan and the remaining count took four
+    // round trips to appear.
+    const [
+      { data, error: settingsError },
+      { data: billingData, error: billingError },
+      { data: ownLimit, error: limitError },
+      counted,
+    ] = await Promise.all([
+      supabase
+        .from('user_settings')
+        .select('subscription_tier, daily_limit_override, trial_ends_at, grace_period_ends_at')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      supabase
+        .from('subscriptions')
+        // `*`: the frontend ships on merge, before migrations, so naming a new
+        // column (payment_failed_at) would fail this read until it lands.
+        .select('*')
+        .eq('user_id', userId)
+        .order('current_period_end', { ascending: false, nullsFirst: false })
+        .limit(10),
+      supabase
+        .from('rate_limits')
+        .select('limit_value')
+        .eq('user_id', userId)
+        .eq('limit_type', 'daily_requests')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      // The server's own counter (daily_usage_counters through ai_usage_today):
+      // model-weighted units, one charge per Crossfire or Sparring round, refunds
+      // given back. Counting logged rows would disagree with what the server
+      // enforces, so an unreadable counter leaves the count unknown (QB-03).
+      readAIUsageToday(),
+    ]);
 
     if (settingsError) {
       console.warn('[useSubscription] Failed to load user settings:', settingsError.message);
@@ -94,15 +124,6 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
 
     if (data) {
       let billingRows: BillingRow[] = [];
-
-      const { data: billingData, error: billingError } = await supabase
-        .from('subscriptions')
-        // `*`: the frontend ships on merge, before migrations, so naming a new
-        // column (payment_failed_at) would fail this read until it lands.
-        .select('*')
-        .eq('user_id', userId)
-        .order('current_period_end', { ascending: false, nullsFirst: false })
-        .limit(10);
 
       if (billingError) {
         console.warn('[useSubscription] Failed to load Stripe billing state:', billingError.message);
@@ -132,16 +153,8 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
     // (getConfiguredDailyLimit). Global rows are server-only, so the remaining
     // count is an estimate: warn with it, and let the server's 402 decide.
     let limitKnown = true;
-    // An account with no access is refused before the server reads rate_limits.
+    // An account with no access is refused whatever its rate_limits row says.
     if (data && hasAccess) {
-      const { data: ownLimit, error: limitError } = await supabase
-        .from('rate_limits')
-        .select('limit_value')
-        .eq('user_id', userId)
-        .eq('limit_type', 'daily_requests')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
       if (limitError) {
         console.warn('[useSubscription] rate_limits lookup failed:', limitError.message);
         limitKnown = false;
@@ -149,11 +162,6 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
       else if (typeof ownLimit?.limit_value === 'number') snapshot.dailyLimit = ownLimit.limit_value;
     }
 
-    // The server's own counter (daily_usage_counters through ai_usage_today):
-    // model-weighted units, one charge per Crossfire or Sparring round, refunds
-    // given back. Counting logged rows would disagree with what the server
-    // enforces, so an unreadable counter leaves the count unknown (QB-03).
-    const counted = await readAIUsageToday();
     if (counted === null) return { ...snapshot, usageKnown: false };
     return { ...snapshot, dailyUsed: counted, usageKnown: limitKnown && Boolean(data) };
   } catch (error) {
