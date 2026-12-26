@@ -11,6 +11,8 @@ const QUALITY_STYLES: Record<string, string> = {
 
 interface SourceQualityListProps {
   sources: DiscoveredSource[];
+  /** Say on each source whether it was verified, as Ask does. */
+  showVerified?: boolean;
   className?: string;
 }
 
@@ -28,7 +30,7 @@ function isSafeHref(url: string): boolean {
  * Weak sources are explicitly labeled as fallback context so they can never
  * pass as supporting evidence.
  */
-export function SourceQualityList({ sources, className }: SourceQualityListProps) {
+export function SourceQualityList({ sources, showVerified = false, className }: SourceQualityListProps) {
   const { t } = useTranslation();
   if (!sources.length) return null;
 
@@ -60,6 +62,11 @@ export function SourceQualityList({ sources, className }: SourceQualityListProps
             {source.qualityLabel && (
               <Badge variant="outline" className={`text-xs px-1.5 py-0 ${QUALITY_STYLES[source.qualityLabel] ?? ''}`}>
                 {t(`sourceQuality.labels.${source.qualityLabel}`, source.qualityLabel)}
+              </Badge>
+            )}
+            {showVerified && (
+              <Badge variant="outline" className="text-xs px-1.5 py-0">
+                {source.verified ? t('askChat.verified') : t('askChat.unverified')}
               </Badge>
             )}
             {source.qualityLabel === 'weak' && (
