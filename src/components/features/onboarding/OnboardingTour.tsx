@@ -29,11 +29,9 @@ function useCompactLayout() {
 }
 
 export function OnboardingTour({
-    eligibleAt,
     userId,
     continueFromIntro = false,
 }: {
-    eligibleAt?: number;
     userId: string;
     /** The owl welcome just closed, so the Start debate step opens before the next paint. */
     continueFromIntro?: boolean;
@@ -159,15 +157,11 @@ export function OnboardingTour({
     useEffect(() => {
         if (hasCompletedOnboarding || location.pathname !== '/app') return;
 
-        // Start as soon as the first target exists, not after a fixed delay; give up waiting after 500ms.
-        const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
-        const waitedBefore = typeof performance === 'undefined' || eligibleAt === undefined ? 0 : startedAt - eligibleAt;
-        const autoStartDelay = Math.max(0, 500 - waitedBefore);
-        const deadline = startedAt + autoStartDelay;
+        // Wait for the first target however slowly the page loads: a step that opens
+        // without its target is pinned mid-screen and stays there once the card arrives.
         let frame = 0;
         const tryStart = () => {
-            const now = typeof performance === 'undefined' ? Date.now() : performance.now();
-            if (document.querySelector('[data-tour="current-debate"]') || now >= deadline) {
+            if (document.querySelector('[data-tour="current-debate"]')) {
                 prepareTour();
                 startTour();
                 return;
@@ -176,7 +170,7 @@ export function OnboardingTour({
         };
         frame = requestAnimationFrame(tryStart);
         return () => cancelAnimationFrame(frame);
-    }, [eligibleAt, hasCompletedOnboarding, location.pathname, prepareTour, startTour]);
+    }, [hasCompletedOnboarding, location.pathname, prepareTour, startTour]);
 
     useEffect(() => {
         if (isTourRunning) prepareTour();
