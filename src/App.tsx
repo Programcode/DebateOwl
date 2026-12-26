@@ -13,14 +13,12 @@ import { AccountQueryCache } from "@/components/auth/AccountQueryCache";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { useSessionStorageSync } from "@/hooks/use-session-storage-sync";
 import { hasCompletedOnboarding, useOnboardingStore } from "@/hooks/use-onboarding";
-import { browserStorage, markIntroSeen, shouldShowIntro } from "@/lib/debateowl-intro";
-import { focusCurrentDebate, noteTourChunkFailure, tourChunkGaveUp } from "@/lib/onboarding-tour-load";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { StagingBanner } from "@/components/StagingBanner";
 import { captureException, captureProductEvent, toTelemetrySafeError } from "@/lib/observability";
-import { captureSignupCompleted, captureTrialStarted, captureWelcomeCompleted, rememberActivationAccount } from "@/lib/activation-events";
+import { captureSignupCompleted, captureTrialStarted, rememberActivationAccount } from "@/lib/activation-events";
 import { useSubscription } from "@/hooks/use-subscription";
-import { lazyChunk, loadChunk, namedChunk } from "@/lib/lazy-chunk";
+import { lazyChunk, namedChunk } from "@/lib/lazy-chunk";
 import { appLayoutLoader, localizedRouteLoaders, preloadStartupRoute, routeLoaders, type RouteLoader } from "@/lib/route-modules";
 import site from "@/config/site.json";
 import type { PrerenderedRoute } from "@/lib/seo/pages";
@@ -97,31 +95,7 @@ const AppLayout = lazyChunk(() => {
   void preloadStartupRoute(window.location.pathname);
   return appLayoutLoader();
 });
-type OnboardingTourComponent = typeof import("@/components/features/onboarding/OnboardingTour").OnboardingTour;
-
-// Loaded while the welcome is open, so closing it can show the Start debate step
-// without waiting on a second chunk.
-let onboardingTourComponent: OnboardingTourComponent | null = null;
-let onboardingTourPromise: Promise<OnboardingTourComponent> | null = null;
-
-function loadOnboardingTour(): Promise<OnboardingTourComponent> {
-  if (onboardingTourComponent) return Promise.resolve(onboardingTourComponent);
-  // A failed fetch has to be retryable. Keeping the rejected promise would
-  // leave the Start debate step closed for the rest of the page. The second
-  // failure is the last: `noteTourChunkFailure` logs once and the tour owner
-  // continues without it.
-  onboardingTourPromise ??= loadChunk(() => import("@/components/features/onboarding/OnboardingTour")).then((mod) => {
-    onboardingTourComponent = mod.OnboardingTour;
-    return mod.OnboardingTour;
-  }).catch((error: unknown) => {
-    onboardingTourPromise = null;
-    noteTourChunkFailure(error);
-    throw error;
-  });
-  return onboardingTourPromise;
-}
-
-const FirstRun = lazyChunk(() => namedChunk(() => import("@/components/features/onboarding/FirstRun"), "FirstRun"));
+const OnboardingTour = lazyChunk(() => namedChunk(() => import("@/components/features/onboarding/OnboardingTour"), "OnboardingTour"));
 
 // TanStack Query refetches after an `offline` then `online` pair, but a page
 // opened offline never sees `offline`. Retry whatever failed once the
@@ -132,40 +106,13 @@ if (typeof window !== "undefined") {
   });
 }
 
-type ToolName =
-  | "generate"
-  | "attack"
-  | "brainstorm"
-  | "factoids"
-  | "ask"
-  | "crossfire"
-  | "history"
-  | "library"
-  | "timer"
-  | "sparring"
-  | "flowchart"
-  | "settings";
+const TOOL_ROUTE = /^\/app\/(generate|attack|brainstorm|factoids|ask|crossfire|history|library|timer|sparring|flowchart|settings)$/;
 
-const TOOL_BY_ROUTE = new Map<string, ToolName>([
-  ["/app/generate", "generate"],
-  ["/app/attack", "attack"],
-  ["/app/brainstorm", "brainstorm"],
-  ["/app/factoids", "factoids"],
-  ["/app/ask", "ask"],
-  ["/app/crossfire", "crossfire"],
-  ["/app/history", "history"],
-  ["/app/library", "library"],
-  ["/app/timer", "timer"],
-  ["/app/sparring", "sparring"],
-  ["/app/flowchart", "flowchart"],
-  ["/app/settings", "settings"],
-]);
-
-function getToolForPathname(pathname: string): ToolName | undefined {
-  return TOOL_BY_ROUTE.get(normalizePathname(pathname));
+function getToolForPathname(pathname: string): string | undefined {
+  return TOOL_ROUTE.exec(normalizePathname(pathname))?.[1];
 }
 
-export type RouteFallback = {
+type RouteFallback = {
   variant: RouteSkeletonVariant;
   label: string;
   labelKey?: string;
@@ -205,8 +152,7 @@ function normalizePathname(pathname: string): string {
   return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
-export function getRouteFallback(pathname: string): RouteFallback {
+function getRouteFallback(pathname: string): RouteFallback {
   const normalizedPathname = normalizePathname(pathname);
   if (/^\/share\/[^/]+$/.test(normalizedPathname)) {
     return { variant: "public", label: "Shared debate", labelKey: "sharedPage.title" };
@@ -216,13 +162,13 @@ export function getRouteFallback(pathname: string): RouteFallback {
 
 interface RouteErrorBoundaryProps {
   children: ReactNode;
-  heading?: string;
-  reloadLabel?: string;
-  homeLabel?: string;
-  homeHref?: string;
+  heading: string;
+  reloadLabel: string;
+  homeLabel: string;
+  homeHref: string;
 }
 
-export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, { failed: boolean }> {
+class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -239,14 +185,14 @@ export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, { fai
       return (
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-6 text-center">
           <Owl pose="surprised" size={136} />
-          <h1 className="font-display text-2xl font-[600] text-heading">{this.props.heading ?? 'Unable to load this page'}</h1>
+          <h1 className="font-display text-2xl font-[600] text-heading">{this.props.heading}</h1>
           <div className="flex flex-wrap justify-center gap-3">
             <button className={buttonVariants()} onClick={() => window.location.reload()}>
-              {this.props.reloadLabel ?? 'Reload'}
+              {this.props.reloadLabel}
             </button>
             {/* A full navigation, so a broken route can't trap the user. */}
-            <a href={this.props.homeHref ?? '/'} className={buttonVariants({ variant: 'outline' })}>
-              {this.props.homeLabel ?? 'Go to home'}
+            <a href={this.props.homeHref} className={buttonVariants({ variant: 'outline' })}>
+              {this.props.homeLabel}
             </a>
           </div>
         </div>
@@ -256,7 +202,7 @@ export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, { fai
   }
 }
 
-export function LocalizedRouteErrorBoundary({ children }: { children: ReactNode }) {
+function LocalizedRouteErrorBoundary({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   return (
@@ -266,7 +212,7 @@ export function LocalizedRouteErrorBoundary({ children }: { children: ReactNode 
   );
 }
 
-export function ToolRouteAnalytics(): null {
+function ToolRouteAnalytics(): null {
   const location = useLocation();
 
   useEffect(() => {
@@ -278,7 +224,7 @@ export function ToolRouteAnalytics(): null {
 }
 
 /** signup_completed and trial_started, once per new account, and the account first_ai_success checks. AppLayout's trial banner shares this subscription read. */
-export function ActivationAnalytics(): null {
+function ActivationAnalytics(): null {
   const { user } = useAuth();
   const { tier, loading } = useSubscription();
 
@@ -317,7 +263,7 @@ function PendingAppRoute() {
   );
 }
 
-export function RouteContent({ children }: { children: ReactNode }) {
+function RouteContent({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { label } = useRouteLabel(location.pathname);
   // A page that names itself better than its route (usePageLabel).
@@ -336,48 +282,25 @@ export function RouteContent({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * One first-run moment. The owl welcome, when it is due, opens over the signed-in
- * app once its layout has loaded. Closing it continues straight into the tour's
- * Start debate step. With no welcome, the tour mounts as before.
- * Rendered only under RequireAuth, so an account is already signed in.
- */
-export function AppWelcome() {
-  const [showIntro] = useState(() => shouldShowIntro({
-    search: window.location.search,
-    storage: browserStorage(),
-    env: import.meta.env,
-  }));
-  const [layoutReady, setLayoutReady] = useState(false);
-  const userId = useAuth().user?.id;
-  const tourCompleted = useOnboardingStore((state) => hasCompletedOnboarding(state, userId));
+/** The tour is optional: when it cannot load or breaks, the page carries on without it. */
+class TourErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
 
-  useEffect(() => {
-    if (!showIntro) return;
-    let live = true;
-    void loadOnboardingTour().catch((): void => undefined);
-    appLayoutLoader().then(() => { if (live) setLayoutReady(true); }, (): void => undefined);
-    return () => { live = false; };
-  }, [showIntro]);
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
 
-  if (!showIntro) return <OptionalOnboardingTour continueFromIntro={false} />;
-  if (!layoutReady) return null;
-  return (
-    <Suspense fallback={null}>
-      <FirstRun
-        showIntro
-        tourCompleted={tourCompleted}
-        onIntroSeen={() => {
-          markIntroSeen(browserStorage());
-          captureWelcomeCompleted(userId);
-        }}
-        tour={(continueFromIntro) => <OptionalOnboardingTour continueFromIntro={continueFromIntro} />}
-      />
-    </Suspense>
-  );
+  componentDidCatch(error: Error) {
+    captureException(toTelemetrySafeError(error, "Onboarding tour failed"), { boundary: "tour" });
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
-function OptionalOnboardingTour({ continueFromIntro }: { continueFromIntro: boolean }) {
+/** Opens the product tour for an account that has not finished it. Rendered only under RequireAuth. */
+function OptionalOnboardingTour() {
   const location = useLocation();
   const userId = useAuth().user?.id;
   const completed = useOnboardingStore((state) => hasCompletedOnboarding(state, userId));
@@ -392,45 +315,14 @@ function OptionalOnboardingTour({ continueFromIntro }: { continueFromIntro: bool
 
   if (!userId || !shouldLoadTour) return null;
 
-  // Keyed by account, so one account's half-finished tour never carries into the next.
-  return <TimedOnboardingTour key={userId} userId={userId} continueFromIntro={continueFromIntro} />;
-}
-
-function TimedOnboardingTour({ userId, continueFromIntro }: { userId: string; continueFromIntro: boolean }) {
-  const [Tour, setTour] = useState<OnboardingTourComponent | null>(() => onboardingTourComponent);
-  const [gaveUp, setGaveUp] = useState(false);
-
-  useEffect(() => {
-    if (Tour || gaveUp) return;
-    let live = true;
-    const giveUp = () => {
-      setGaveUp(true);
-      focusCurrentDebate();
-    };
-    // The welcome's preload counts as the first try when it ran. One more
-    // failure after that, and the page continues without the tour.
-    if (tourChunkGaveUp()) {
-      giveUp();
-      return;
-    }
-    const load = () => {
-      loadOnboardingTour().then((Loaded) => {
-        if (live) setTour(() => Loaded);
-      }, () => {
-        if (!live) return;
-        if (tourChunkGaveUp()) {
-          giveUp();
-          return;
-        }
-        load();
-      });
-    };
-    load();
-    return () => { live = false; };
-  }, [Tour, gaveUp]);
-
-  if (gaveUp || !Tour) return null;
-  return <Tour userId={userId} continueFromIntro={continueFromIntro} />;
+  return (
+    <TourErrorBoundary>
+      <Suspense fallback={null}>
+        {/* Keyed by account, so one account's half-finished tour never carries into the next. */}
+        <OnboardingTour key={userId} userId={userId} />
+      </Suspense>
+    </TourErrorBoundary>
+  );
 }
 
 /**
@@ -456,7 +348,7 @@ function ScrollToTopOnNavigate(): null {
  * A ?lang= reached inside the app (a link from elsewhere in it): switch to it and
  * drop it from the address. mountApp handles the one a page opens with.
  */
-export function UrlLanguage(): null {
+function UrlLanguage(): null {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
@@ -500,7 +392,7 @@ function AppRoutes() {
               <RequireAuth fallback={<PendingAppRoute />}>
                 <ToolRouteAnalytics />
                 <ActivationAnalytics />
-                <AppWelcome />
+                <OptionalOnboardingTour />
                 <Suspense fallback={<PendingAppRoute />}>
                   <AppLayout />
                 </Suspense>

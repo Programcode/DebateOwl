@@ -1484,7 +1484,6 @@
     "debateCurrentDesc": "A DebateOwl-ban minden az aktuális vitádhoz tartozik: a tételéhez, a forrásaihoz és az eredményeidhez. Itt nyithatod meg vagy cserélheted le."
   },
   "debateOwlIntro": {
-    "greeting": "Szia, én vagyok a DebateOwl!",
     "greetingNamed": "Szia, {{name}} vagyok!",
     "newLook": "A DebateLab új külsőt kapott.",
     "company": "Veled leszek, amíg valami betöltődik.",

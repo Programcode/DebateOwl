@@ -1484,7 +1484,6 @@
     "debateCurrentDesc": "Everything in DebateOwl belongs to your Current Debate: its motion, its sources, and your results. Open or change it here."
   },
   "debateOwlIntro": {
-    "greeting": "Hi, I'm DebateOwl!",
     "greetingNamed": "Hi, I'm {{name}}!",
     "newLook": "DebateLab has a new look.",
     "company": "I'll keep you company while things load.",
