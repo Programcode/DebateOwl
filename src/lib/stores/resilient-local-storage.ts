@@ -1,4 +1,5 @@
-import { createJSONStorage, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, type PersistStorage, type StateStorage, type StorageValue } from 'zustand/middleware';
+import { shallow } from 'zustand/shallow';
 
 /** Lists the server hydrates again. Drafts and the result on screen stay. */
 const BULKY_LISTS = [
@@ -77,6 +78,25 @@ const resilientStorage: StateStorage = {
   removeItem: (name) => localStorage.removeItem(name),
 };
 
-export function resilientLocalStorage() {
-  return createJSONStorage(() => resilientStorage);
+/**
+ * Zustand saves after every change to the store, also one to a field that is
+ * never saved. A streamed answer changes such a field 30 times a second, and
+ * each save wrote out the whole Library and every saved result, so a save with
+ * nothing new in it is skipped.
+ */
+export function resilientLocalStorage<S extends object>(): PersistStorage<S> {
+  const storage = createJSONStorage<S>(() => resilientStorage)!;
+  let saved: StorageValue<S> | null = null;
+  return {
+    getItem: storage.getItem,
+    setItem: (name, value) => {
+      if (saved && saved.version === value.version && shallow(saved.state, value.state)) return;
+      void storage.setItem(name, value);
+      saved = value;
+    },
+    removeItem: (name) => {
+      saved = null;
+      void storage.removeItem(name);
+    },
+  };
 }
