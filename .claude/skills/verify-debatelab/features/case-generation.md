@@ -23,7 +23,7 @@ A signed-in user enters a motion on Generate and receives a structured debate ca
 
 Preconditions:
 
-- Doctor passes. The recipe `recipes/case-generation.spec.ts` covers every sub-feature below: `bin/verify.sh drive recipes/case-generation`.
+- Doctor passes. `e2e/full-stack/case-generation.spec.ts` covers creating, saving, reopening, exporting, a provider failure and the quota block: `bin/verify.sh drive e2e/full-stack/case-generation`. Check the rest by hand.
 
 - **Start the debate.** `await startDebate(page, motion)`. On `/app/generate`, the textbox named `Motion / topic *` already holds the motion.
 - **Generate.** Click the button named `Generate debate case`. The text `FAKE-PROVIDER case thesis` and `FAKE-PROVIDER contention 3` appear, along with a toast `Generate complete`. Without a Current Debate, fill the motion yourself and answer the dialog `Start a debate with this motion?` with `chooseForMotion`.

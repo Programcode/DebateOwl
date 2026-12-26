@@ -37,7 +37,9 @@ Type checking uses `tsconfig.app.json` for the client and `tsconfig.agentic.json
 npm test
 ```
 
-DebateOwl does not keep unit or component tests. Behavior is proven end to end: the `@smoke` set on every pull request, the weekly browser, full-stack, agentic and live suites, and the `verify-debatelab` skill while you work. Unit tests of components and stores broke on every refactor, cost agents more time than the regressions they caught, and duplicated what the browser suites prove.
+DebateOwl keeps the tests that guard what would really hurt: students' private data, sign-in, billing and access, AI limits and cost, share links, losing saved work, and one main path through each tool. Wording, layout, prompt text and rare edge cases are not tested. Add a test only when it guards something on that list, and prefer widening an existing one.
+
+It does not keep unit or component tests. Behavior is proven end to end: the `@smoke` set on every pull request, the weekly browser, full-stack, agentic and live suites, and the `verify-debatelab` skill while you work. Unit tests of components and stores broke on every refactor, cost agents more time than the regressions they caught, and duplicated what the browser suites prove.
 
 What Vitest still runs are guards, the files listed in [`vitest.config.ts`](../vitest.config.ts). Each reads repo config or content and enforces a policy that no browser run sees, in about 2 seconds:
 
@@ -45,8 +47,8 @@ What Vitest still runs are guards, the files listed in [`vitest.config.ts`](../v
 - `src/test/vercel-deployment-config.test.ts`: `vercel.json` deploys only `main`, keeps the security headers, and frames only the embed.
 - `src/test/checkout-security.test.ts`, `src/test/stripe-account-presence.test.ts`: Stripe customers and redirects bound to the signed-in user.
 - `src/test/scripts/staging-sync.test.ts`, `src/test/supabase/pinned-env.test.ts`: the staging sync and credential-free e2e refuse the production project.
-- `src/test/i18n.test.ts`, `src/test/i18n-keys.test.ts`, `src/test/i18n-untranslated.test.ts`: the three catalogs have the same keys and every literal key exists.
-- `src/test/seo/guide-content.test.ts`, `src/test/seo/comparison-templating.test.ts`: the generated pages' length and duplicate-sentence rules.
+- `src/test/i18n.test.ts`, `src/test/i18n-keys.test.ts`: the three catalogs have the same keys and every literal key exists.
+- `src/test/seo/comparison-templating.test.ts`: no sentence repeated across the comparison pages.
 
 Add a guard only for a rule of that kind, and list it in `vitest.config.ts`. Don't search source code or an applied migration for exact text: the check passes when a later change removes the protection, and fails on a harmless rewording. Test what the code does, in pgTAP or an Edge Function test. A bug fix gets a regression test as a Playwright spec, an agentic test or a recipe, not a unit test.
 
@@ -70,9 +72,7 @@ A browser-oriented Vitest pass does not replace native Deno tests. The stream ac
 
 Current Debate context has focused Deno tests: `_shared/debate-context.test.ts` covers selection rules, the IDs-only request parser, digest budgets, per-feature policy, and loader isolation against real PostgREST query shapes; `ai/debate-context.test.ts` drives the `ai` and `ai-stream` handlers with forged debates, cross-debate IDs, a retired custom prompt, and stored text that tries to close its block.
 
-Voice has its own Deno tests. `voice/index_test.ts` drives the `voice` handler against a fake ElevenLabs: a signed segment becomes audio and one costed usage row; a missing key, an invalid or expired token, edited text, another user's token, a reached cap, an expired or banned account, and a provider failure each return their code without reaching paid work they should not; every provider call keeps its clip however it ends, and an oversized body is refused without being read. `ai/voice.test.ts` drives the `ai` handler and checks that tags reach only the voice payload, that typed requests and the typed prompt are unchanged, and that measured delivery facts reach the judge and the saved round. `_shared/voice-tags.test.ts`, `_shared/voice-token.test.ts`, and `_shared/cost.test.ts` cover tag stripping and rationing, token binding, and character pricing. The permission list includes `ELEVENLABS_API_KEY` because the handler reads it; no real key is used.
-
-`_shared/prompts/prompt-examples.test.ts` checks the two representative examples per feature in [`supabase/functions/_shared/prompts/prompt-examples.ts`](../supabase/functions/_shared/prompts/prompt-examples.ts) against each feature's quality rules and the fake provider's routing lines.
+Voice has its own Deno tests. `voice/index_test.ts` drives the `voice` handler against a fake ElevenLabs: a signed segment becomes audio and one costed usage row; a missing key, an invalid or expired token, edited text, another user's token, a reached cap, an expired or banned account, and a provider failure each return their code without reaching paid work they should not; every provider call keeps its clip however it ends, and an oversized body is refused without being read. `_shared/voice-token.test.ts` and `_shared/cost.test.ts` cover token binding and character pricing. The permission list includes `ELEVENLABS_API_KEY` because the handler reads it; no real key is used.
 
 ### Prompt example comparison
 
@@ -126,19 +126,19 @@ The server is never reused. CI uses retries and two workers. On failure, traces,
 
 Playwright starts that server with `VITE_E2E=1`. The client then keeps the environment switcher, but the production fallback is `http://e2e.invalid` instead of the production Supabase project, and a request that still names that project is refused in the browser. `playwright.config.ts` also refuses to start when `VITE_SUPABASE_ENV` or `SUPABASE_URL` already points at production. `E2E_ALLOW_PROD=1` is the explicit override. The production canary uses `playwright.production.config.ts` and does not set `VITE_E2E`. Plain `npm run dev` is unchanged and still defaults to production.
 
-`e2e/hungarian-parity.spec.ts` is the focused Hungarian browser contract. On desktop and mobile Chromium it checks persisted `<html lang="hu">`, public page headings, saved-chat empty state, Library controls, Timer semantics, localized close labels, and runtime errors. It deliberately does not reject arbitrary English text because source titles, user content, model names, and citations may legitimately remain in their source language.
+`e2e/hungarian-parity.spec.ts` is the focused Hungarian browser contract. On desktop and mobile Chromium it checks persisted `<html lang="hu">`, public page headings and landing navigation, and runtime errors. It deliberately does not reject arbitrary English text because source titles, user content, model names, and citations may legitimately remain in their source language.
 
 `e2e/first-run.spec.ts` drives the tour against stubbed Supabase routes in English, so it proves the client flow only. `e2e/full-stack/first-run.spec.ts` repeats it in both languages against real Auth.
 
-`e2e/translated-page.spec.ts` rewrites every text node the way Chrome's page translator does, then sends a login code, flips a Speech Time Calculator slot, walks the first-run tour, changes Selects and submits Generate. It fails when React removes, or inserts before, a text node the translator replaced: the `NotFoundError: removeChild` that put translated pages into "Unable to load this page". Text React may swap belongs inside an element; the shared Button, AlertDialog buttons and Select do that through `src/lib/wrap-text-nodes.tsx`.
+`e2e/translated-page.spec.ts` rewrites every text node the way Chrome's page translator does, then sends a login code, walks the first-run tour, changes Selects and submits Generate. It fails when React removes, or inserts before, a text node the translator replaced: the `NotFoundError: removeChild` that put translated pages into "Unable to load this page". Text React may swap belongs inside an element; the shared Button, AlertDialog buttons and Select do that through `src/lib/wrap-text-nodes.tsx`.
 
-`e2e/free-tools.spec.ts` (weekly) opens every `/tools` page signed out and checks its heading, canonical URL and JSON-LD, and that it makes no Supabase request. On a paused Playwright clock it runs the timer past the BP protected minute, through a reload, and runs the two Public Forum prep banks; it also draws a motion set and reloads its permalink, times a pasted speech, lays out a BP flow sheet under print media, and checks that `/embed/debate-timer` is `noindex` and requests nothing from another origin. The dev server cannot prove the response headers: `src/test/vercel-deployment-config.test.ts` checks which paths may be framed.
+`e2e/free-tools.spec.ts` (weekly) opens every `/tools` page signed out and checks its heading, canonical URL and JSON-LD, and that it makes no Supabase request. On a paused Playwright clock it runs the timer past the BP protected minute, and it checks that a custom format survives a reload. `src/test/vercel-deployment-config.test.ts` checks which paths may be framed.
 
 `src/test/i18n-keys.test.ts` fails when a literal `t()` key in `src/` is missing from `en.json`, or when a call that passes `count` lacks its `_one` and `_other` forms. Dynamic keys such as ``t(`nav.${key}`)`` are out of its reach. `src/test/i18n.test.ts` requires the same keys in all three catalogs. Together they prove every literal key has a Spanish and Hungarian entry, not that the translation is natural.
 
 Credential-free browser automation has no real microphone or speech service, so it does not prove recognition accuracy or hardware support.
 
-Voice rounds are tested without a microphone, a speech service, or an ElevenLabs key. `e2e/voice-rounds.spec.ts` drives both pages through a spoken turn in Chromium with the scripted recogniser and `speechSynthesis` from `e2e/helpers/voice.ts`, once with the `voice` route returning audio and once with it returning `voice_unavailable`, and asserts that no audio tag reaches the page or storage. None of this proves how ElevenLabs sounds, that a real browser recogniser hears a student, or that the live `voice` function is deployed with a key.
+Voice rounds are tested without a microphone, a speech service, or an ElevenLabs key. `e2e/full-stack/voice.spec.ts` speaks a Sparring round in Chromium with the scripted recogniser and `speechSynthesis` from `e2e/helpers/voice.ts`, and asserts that no audio tag reaches the page or storage. None of this proves how ElevenLabs sounds, that a real browser recogniser hears a student, or that the live `voice` function is deployed with a key.
 
 AI client and Edge tests prove that every request path carries a validated language and that prompts require Hungarian output. Provider responses are mocked; only an authorized protected-staging run can prove that a live provider follows the instruction across every prose field.
 

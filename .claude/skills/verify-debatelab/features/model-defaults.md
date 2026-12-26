@@ -16,7 +16,7 @@ Every AI tool has a model selector. Basic accounts can pick Claude Haiku 5.5 or 
 
 ## Driving it with verify.sh + Playwright
 
-- `bin/verify.sh drive recipes/model-defaults` covers all three sub-features.
+- No recipe covers these. Which models an account may use is checked on the server in `_shared/model-catalog.test.ts` and `_shared/entitlements.test.ts`.
 - Demo sign-in grants Pro. For the Basic path the recipe sets `subscription_tier: "trial"`, a future `trial_ends_at`, clears `grace_period_ends_at` and `daily_limit_override`, and empties `feature_configs`, then reloads so the client re-hydrates as a new trial account.
 - End states are read from `user_settings.feature_configs` and `ai_requests.model` through `admin`, and from the fake provider's recorded `model`.
 

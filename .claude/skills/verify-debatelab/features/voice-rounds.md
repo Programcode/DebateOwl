@@ -17,7 +17,7 @@ Sparring and Crossfire can run as spoken rounds. The student speaks through the 
 
 Preconditions:
 
-- Doctor passes. The recipe `recipes/voice-rounds.spec.ts` covers both rounds: `bin/verify.sh drive recipes/voice-rounds`. The maintained spec is `e2e/full-stack/voice.spec.ts`.
+- Doctor passes. `e2e/full-stack/voice.spec.ts` covers a spoken Sparring round.
 - Browser automation has no microphone or speech service. `stubSpeech(page)` installs a scripted recogniser, browser voice, and microphone, and `recipes/fixtures.ts` re-exports it from `e2e/helpers/voice.ts`. Call it on the signed-in page before navigating to the tool, because init scripts apply from the next load. `say(page, words)` delivers a final recognition result. `spokenByBrowser(page)` returns everything the browser voice was asked to read.
 
 - **Set up.** Fill the round as in [practice](./practice.md), click `voice-mode`, then `Turn on voice`, then `Start round` or `start-crossfire`, then `chooseForMotion(page, "create")`.

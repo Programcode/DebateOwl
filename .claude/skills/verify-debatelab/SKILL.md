@@ -104,7 +104,7 @@ Every result, source and practice round belongs to a Current Debate or is explic
 
 ```bash
 $H drive all                                           # every recipe, both viewports
-$H drive recipes/ai-tools --project desktop-chromium   # one file, one viewport
+$H drive recipes/library --project desktop-chromium    # one file, one viewport
 $H drive e2e/full-stack/billing                        # a maintained full-stack spec
 $H drive recipes/workspace-autosave                    # needs up --collab; skips on a plain up
 $H drive e2e/workspace-collaboration                   # starts its own collaboration process; do not use up --collab
@@ -115,7 +115,7 @@ $H drive e2e/live/ --project desktop-chromium          # live mode only
 
 Fake mode also runs `e2e/full-stack/`. Live mode runs the recipes, `e2e/live/`, and only the provider-free `e2e/full-stack/` tests (the config's `grepInvert` skips the ones asserting fake text).
 
-To prove a feature without a recipe, copy `recipes/case-generation.spec.ts` to `recipes/<feature>.spec.ts` and use the selectors from the matching file in `features/`. Recipes are maintained files. Keep the ones worth keeping.
+To prove a feature without a recipe, copy `recipes/live-generation.spec.ts` to `recipes/<feature>.spec.ts` and use the selectors from the matching file in `features/`. Recipes are maintained files. Keep the ones worth keeping.
 
 **Interactive.** Run `$H user` to mint a code. It prints `DEMO_CODE=...`, and `down` deletes that user. Then point a browser tool (Playwright MCP `browser_navigate` etc.) at the printed app origin plus `/login`, choose the `Demo code` tab, fill the `Demo code` textbox, and click `Sign in with demo code`. Save your own screenshots into `.verify/artifacts/<run-id>/`. A new account shows the onboarding tour on `/app`. Its first step offers `Start debate`; to skip the tour, click `Skip tour` (`[data-test-id="button-skip"]`). Then start a debate from the header (`Start debate`, test id `current-debate-desktop` or `current-debate-mobile`) or answer the motion dialog the first tool opens: `Start debate` files the work in a new debate, `Not now, use it once` keeps it one-off. Interactive runs have no remote-Supabase guard. Doctor's local-mode check is what protects you.
 
@@ -192,6 +192,6 @@ It never touches `.verify/artifacts/` or `.verify/logs/`, and it is safe to run 
 - Demo-code users are Pro with a daily limit of 999. To test quota or tier paths, change `user_settings` through `admin` inside the recipe, as `e2e/full-stack/case-generation.spec.ts` does.
 - A `waitForResponse` timeout right after a submit click usually means a motion dialog is open. See the Current Debate note under Drive.
 - The client files a result in its debate after it renders. A `page.goto` straight after the `ai` response can drop it; wait for the result on screen (and its row, if the next step reloads) first.
-- In a voice round, wait for the opponent's reply to finish (`spokenByBrowser`) before clicking `voice-mic` again; speaking over it abandons the voice request. `recipes/voice-rounds.spec.ts` shows the wait.
+- In a voice round, wait for the opponent's reply to finish (`spokenByBrowser`) before clicking `voice-mic` again; speaking over it abandons the voice request. `e2e/full-stack/voice.spec.ts` shows the wait.
 - Account deletion is irreversible. `e2e/full-stack/account-deletion.spec.ts` deletes only the `@fullstack.test` demo user it created.
 - `scripts/dev/db-gate.sh` and this skill share two slots. An idle verification stack still occupies one; always run `down` when finished. The full gate's browser phase and `npm run verify` builds also share a local heavy-job lock; CI skips it.

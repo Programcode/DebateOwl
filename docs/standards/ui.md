@@ -8,7 +8,6 @@ Part of the [coding standards](../../CODING_STANDARDS.md). [docs/architecture.md
 - Store a translation key or error kind in state and translate at render time. English strings stored in state stay English after a reload ([#12](https://github.com/Programcode/DebateOwl/pull/12#discussion_r3893641290)).
 - Use the localized feature name everywhere in a catalog: "Interrogatorio", "Keresztkérdezés" ([#12](https://github.com/Programcode/DebateOwl/pull/12#discussion_r3893641268), [#13 review](https://github.com/Programcode/DebateOwl/pull/13#issuecomment-5477866033)). The glossary below is the one name per language for each tool, role, and format.
 - A count goes into the string as `count`, so i18next picks the plural form: `t('libraryPage.sourceCount', { count })`, never `` `${n} ${t('sources')}` ``. Format numbers and dates with `src/lib/date-format.ts`, which follows the interface language.
-- `src/test/i18n-untranslated.test.ts` fails when a Spanish or Hungarian value is identical to English. When that is intended, such as a product or format name, add it to the test's list under a reason.
 
 ### Glossary
 
