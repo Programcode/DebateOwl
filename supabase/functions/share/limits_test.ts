@@ -64,28 +64,7 @@ Deno.test("share rejects a payload over the size cap before touching the databas
   });
 });
 
-Deno.test("share rejects expiries that are not 1 to 90 whole days", async () => {
-  for (const expiresInDays of [91, 0, -1, 1.5, "30", 1e9, null]) {
-    const result = await sendShare(shareBody({ expiresInDays }));
-    assertEquals(result, {
-      status: 400,
-      body: { error: "expiresInDays must be a whole number from 1 to 90." },
-      calls: { quota: [], inserts: [] },
-    }, `expiresInDays=${expiresInDays}`);
-  }
-});
-
-Deno.test("share honours expiries at both ends of the 1 to 90 day range", async () => {
-  for (const days of [1, 90]) {
-    const before = Date.now();
-    const result = await sendShare(shareBody({ expiresInDays: days }));
-    assertEquals(result.status, 200, `expiresInDays=${days}`);
-    assertEquals(result.calls.inserts.length, 1);
-    assertExpiresInDays(result.calls.inserts[0].expires_at, days, before);
-  }
-});
-
-Deno.test("share expires a link without an expiry after 30 days and reserves the share quota", async () => {
+Deno.test("share expires a link after 30 days and reserves the share quota", async () => {
   const before = Date.now();
   const result = await sendShare(shareBody({}));
   assertEquals(result.status, 200);

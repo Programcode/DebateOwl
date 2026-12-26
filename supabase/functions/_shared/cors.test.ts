@@ -46,13 +46,8 @@ Deno.test("rejects a hostname that merely starts with localhost", () => {
   assertEquals(isDevOrigin("http://192.168.1.14:8080"), true);
 });
 
-Deno.test("only echoes a dev origin when the function opts in", () => {
-  const origin = "http://192.168.1.14:8080";
-  assertEquals(getCorsHeaders(origin)["Access-Control-Allow-Origin"], "https://debateowl.com");
-  assertEquals(
-    getCorsHeaders(origin, { allowDevOrigins: true })["Access-Control-Allow-Origin"],
-    origin,
-  );
+Deno.test("does not echo a dev origin", () => {
+  assertEquals(getCorsHeaders("http://192.168.1.14:8080")["Access-Control-Allow-Origin"], "https://debateowl.com");
 });
 
 Deno.test("carries the requested methods", () => {

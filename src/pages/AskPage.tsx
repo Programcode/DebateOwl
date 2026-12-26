@@ -445,7 +445,7 @@ export default function AskPage() {
   const handleSaveChat = async () => {
     const title = askMessages[0]?.content?.slice(0, 60) || 'Chat';
     try {
-      await saveCurrentChat(title);
+      await saveCurrentChat(title, workspace.context ? null : activeDebateId());
       toast({ title: t('ask.chatSaved', 'Chat saved'), description: t('ask.chatSavedDesc', 'You can load it from History.') });
     } catch (error) {
       console.error('Failed to save chat:', error);
@@ -491,7 +491,7 @@ export default function AskPage() {
             onStop={handleStop}
             onSend={handleSend}
             onClear={handleClear}
-            onSaveChat={askChatId ? undefined : handleSaveChat}
+            onSaveChat={askChatId && !workspace.context ? undefined : handleSaveChat}
             savedChats={savedChats.filter((chat) => (chat.debateId ?? null) === chatScope).map((chat) => ({
               id: chat.id,
               title: chat.title,

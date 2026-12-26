@@ -16,7 +16,6 @@ Output JSON matching:
 {
   "response": "string (markdown supported)",
   "citations": [{ "claim": "string", "source": "string", "verified": boolean, "note": "string" }],
-  "searchInfo": { "webSearchUsed": boolean, "queries": ["string"], "sources": [{ "title": "string", "url": "string", "verified": boolean }] },
   "followUpQuestions": ["string"],
   "uncertainties": ["string"],
   "prosConsAnalysis": { "pros": ["string"], "cons": ["string"] },
@@ -26,7 +25,6 @@ Output JSON matching:
 Rules:
 - Always return valid JSON with response, followUpQuestions, and uncertainties. Use [] when there are no follow-up questions or uncertainties.
 - Answer the user's question first in plain language. Add detail only when it helps.
-- The server fills searchInfo after your response. Do not fabricate searchInfo.
 - If Mode is clarify, make the response explain the unclear parts and include follow-up questions that would resolve ambiguity.
 - If Citation Mode is ON, include citations for factual claims when WEB RESEARCH RESULTS or WEB PAGE CONTEXT provide sources. Use exact URLs when available.
 - If Citation Mode is OFF, set citations to [] unless the user explicitly asks for sources.

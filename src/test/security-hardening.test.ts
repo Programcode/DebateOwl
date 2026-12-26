@@ -37,7 +37,7 @@ describe('security hardening regressions', () => {
     expect(migration).toContain('ON CONFLICT (user_id, usage_date) DO UPDATE');
     expect(migration).toContain("auth.role() <> 'service_role'");
     expect(entitlements).toContain('consume_ai_quota');
-    expect(importer).toContain('consume_daily_quota');
+    expect(importer).toContain('consumeDailyQuota(user.id, "import_source", DAILY_IMPORT_LIMIT)');
     expect(entitlements).toContain('Unable to verify your quota');
     expect(entitlements).not.toContain('return { allowed: true }; // Fail open');
     expect(entitlements).not.toContain('return { allowed: true };\n  } catch');
@@ -81,8 +81,8 @@ describe('security hardening regressions', () => {
     expect(modelCatalog).toContain('id: "google/gemini-3.8-flash"');
     expect(ai).toContain('function modelForRequest');
     expect(stream).toContain('isModelSelection(rawModel)');
-    expect(stream).toContain('resolveModelSelection({');
-    expect(ai).toContain('const provider: Provider = OPENROUTER_PROVIDER');
+    expect(stream).toContain('resolveModel(requestedModel, Boolean(rateLimit.canAccessProModels))');
+    expect(ai).toContain('const provider = OPENROUTER_PROVIDER');
     expect(stream).toContain('const OPENROUTER_PROVIDER = "openrouter"');
     expect(entitlements).not.toContain('api.anthropic.com');
     expect(entitlements).not.toContain('api.openai.com');
@@ -95,8 +95,7 @@ describe('security hardening regressions', () => {
     expect(stream).not.toContain('api.openai.com');
     expect(ai).toContain('Unsupported model or provider combination');
     expect(stream).toContain('Unsupported model or provider combination');
-    // SSRF-safe verification now lives in the shared research module.
-    expect(read('supabase/functions/_shared/research.ts')).toContain('Do not fetch model-provided citation URLs');
+    expect(read('supabase/functions/ai/features/ask.ts')).toContain('Never fetch a citation address the model wrote');
     expect(ai).not.toContain('fetchWithTimeout(currentUrl.toString(), { method: "HEAD"');
   });
 

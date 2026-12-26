@@ -1,10 +1,13 @@
 import {
+  AUTO_FAST,
+  AUTO_PRO,
   DEFAULT_MODEL,
   DEFAULT_PRO_MODEL,
   effectiveReasoningEffort,
   getModelCatalogEntry,
   isReasoningEffort,
   MODEL_CATALOG,
+  resolveModel,
   retiredModelSuccessor,
 } from "./model-catalog.ts";
 
@@ -61,4 +64,20 @@ Deno.test("retired model IDs resolve to catalog models without crossing into Pro
     if (retiredBasic.includes(id) && entry.isProOnly) throw new Error(`retired Basic ${id} resolves to Pro ${entry.id}`);
   }
   if (retiredModelSuccessor(DEFAULT_MODEL) !== undefined) throw new Error("a current model was treated as retired");
+});
+
+Deno.test("Auto Fast runs on Haiku for everyone, Auto Pro on Sonnet with Pro only", async () => {
+  const { quotaUnitsFor } = await import("./usage-limits.ts");
+  if (resolveModel(AUTO_FAST, false).id !== "anthropic/claude-haiku-5.5") throw new Error("Auto Fast is not Haiku");
+  if (resolveModel(AUTO_PRO, true).id !== "anthropic/claude-sonnet-5.6") throw new Error("Auto Pro is not Sonnet");
+  if (quotaUnitsFor(AUTO_FAST) !== 1 || quotaUnitsFor(AUTO_PRO) !== 2) throw new Error("an Auto choice does not cost what its model costs");
+  for (const selection of [AUTO_PRO, "anthropic/claude-opus-5.6"] as const) {
+    let refused = false;
+    try {
+      resolveModel(selection, false);
+    } catch (error) {
+      refused = error instanceof Error && error.message.includes("Pro");
+    }
+    if (!refused) throw new Error(`${selection} was accepted without Pro`);
+  }
 });

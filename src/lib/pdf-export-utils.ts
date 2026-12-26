@@ -505,8 +505,8 @@ export async function exportAttackToPdf(result: AttackOutput): Promise<boolean> 
         if (result.weaknesses?.length) {
             addSectionTitle(i18n.t('export.weaknesses'), COLORS.danger);
             const rows = result.weaknesses.map((w) => [
-                w.severity?.toUpperCase() || '',
-                w.type || '',
+                i18n.t(`attackResults.${w.severity}`).toUpperCase(),
+                i18n.t(`attackResults.types.${w.type}`),
                 w.description || '',
                 w.howOpponentAttacks || '',
             ]);
@@ -589,7 +589,7 @@ export async function exportBrainstormToPdf(result: BrainstormOutput): Promise<b
         if (result.mindmap?.length) {
             addSectionTitle(i18n.t('export.argumentCategories'));
             result.mindmap.forEach((category) => {
-                addParagraph(`📁 ${category.category}`);
+                addParagraph(category.category);
                 if (category.items?.length) {
                     const items = category.items.map((i) => `${i.title}: ${i.description}`);
                     addBulletList(items);

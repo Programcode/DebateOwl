@@ -7,8 +7,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
 import {
   deriveSparringIntegritySecret,
   type SparringDatabase,
-  type SparringDatabaseSchema,
 } from "./sparring-persistence.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import { loadAuthorizedWorkspaceContext } from "../_shared/workspace-context.ts";
 
 // Generate unique request ID for tracing
@@ -32,33 +32,10 @@ export const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 export const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 export const supabase = createClient(supabaseUrl, supabaseServiceKey);
 export const workspaceDatabase = supabase as unknown as Parameters<typeof loadAuthorizedWorkspaceContext>[0];
-export const sparringSupabase = createClient<SparringDatabaseSchema>(supabaseUrl, supabaseServiceKey);
+export const sparringDatabase = supabase as unknown as SparringDatabase;
 export const sparringIntegritySecret = Deno.env.get("SPARRING_INTEGRITY_SECRET")?.trim()
   || await deriveSparringIntegritySecret(supabaseServiceKey);
 
-export function narrowSparringDatabase(database: object): SparringDatabase {
-  return database as SparringDatabase;
-}
-
-async function activePrompt(feature: string): Promise<string | null> {
-  const { data } = await supabase
-    .from("global_prompts")
-    .select("prompt_text")
-    .eq("feature", feature)
-    .eq("is_active", true)
-    .maybeSingle();
-  return data?.prompt_text || null;
-}
-
-/** The admin's prompt for this feature, else the one for all features. */
-export async function getGlobalPrompt(feature: string): Promise<string | null> {
-  const [featurePrompt, allPrompt] = await Promise.all([activePrompt(feature), activePrompt("all")]);
-  return featurePrompt ?? allPrompt;
-}
-
 export function badRequest(message: string, corsHeaders: Record<string, string>, status = 400) {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  return jsonResponse({ error: message }, status, corsHeaders);
 }

@@ -140,6 +140,19 @@ Deno.test("malformed factoid entries fail closed without throwing", () => {
   if (citation.verified !== "unverified") throw new Error("malformed citation must not remain verified");
 });
 
+/** A 200 whose body never arrives and fails once the request is aborted, as fetch does. */
+function stalledResponse(signal: AbortSignal | null | undefined, onRead: () => void, onAbort: () => void): Response {
+  return new Response(new ReadableStream({
+    start(controller) {
+      signal?.addEventListener("abort", () => {
+        onAbort();
+        controller.error(signal.reason);
+      }, { once: true });
+    },
+    pull: onRead,
+  }, { highWaterMark: 0 }));
+}
+
 async function assertStalledJsonReadCancels(
   request: (signal: AbortSignal) => Promise<unknown>,
 ): Promise<void> {
@@ -149,20 +162,7 @@ async function assertStalledJsonReadCancels(
   const bodyStarted = new Promise<void>((resolve) => bodyStartedResolve = resolve);
   const bodyAborted = new Promise<void>((resolve) => bodyAbortedResolve = resolve);
 
-  globalThis.fetch = ((_input: Request | URL | string, init?: RequestInit) => Promise.resolve({
-    ok: true,
-    json: () => {
-      bodyStartedResolve();
-      return new Promise<never>((_resolve, reject) => {
-        const onAbort = () => {
-          bodyAbortedResolve();
-          reject(init?.signal?.reason ?? new DOMException("The operation was aborted", "AbortError"));
-        };
-        if (init?.signal?.aborted) onAbort();
-        else init?.signal?.addEventListener("abort", onAbort, { once: true });
-      });
-    },
-  } as unknown as Response)) as typeof fetch;
+  globalThis.fetch = ((_input: Request | URL | string, init?: RequestInit) => Promise.resolve(stalledResponse(init?.signal, bodyStartedResolve, bodyAbortedResolve))) as typeof fetch;
 
   try {
     const caller = new AbortController();
@@ -295,7 +295,6 @@ Deno.test("filtered research retries without domain filters when Exa returns no 
 
   try {
     const result = await deepResearch("federal procurement reform", "United States", {
-      provider: "openrouter",
       model: "test-model",
       reasoningEffort: "low",
       callModel: async () => ({ output: { queries: [] } }),
@@ -352,7 +351,6 @@ Deno.test("research reports every billed Exa call, none for error statuses, and 
   const usages: NormalizedUsage[] = [];
   try {
     await deepResearch("federal procurement reform", "United States", {
-      provider: "openrouter",
       model: "test-model",
       reasoningEffort: "low",
       callModel: async () => ({ output: { queries: [] } }),
@@ -387,20 +385,7 @@ Deno.test("JSON body timeout cancels a read that stalled after headers", async (
   const bodyStarted = new Promise<void>((resolve) => bodyStartedResolve = resolve);
   const bodyAborted = new Promise<void>((resolve) => bodyAbortedResolve = resolve);
 
-  globalThis.fetch = ((_input: Request | URL | string, init?: RequestInit) => Promise.resolve({
-    ok: true,
-    json: () => {
-      bodyStartedResolve();
-      return new Promise<never>((_resolve, reject) => {
-        const onAbort = () => {
-          bodyAbortedResolve();
-          reject(init?.signal?.reason ?? new DOMException("The operation was aborted", "AbortError"));
-        };
-        if (init?.signal?.aborted) onAbort();
-        else init?.signal?.addEventListener("abort", onAbort, { once: true });
-      });
-    },
-  } as unknown as Response)) as typeof fetch;
+  globalThis.fetch = ((_input: Request | URL | string, init?: RequestInit) => Promise.resolve(stalledResponse(init?.signal, bodyStartedResolve, bodyAbortedResolve))) as typeof fetch;
 
   try {
     const startedAt = performance.now();
@@ -480,17 +465,8 @@ Deno.test("JSON helper aborts a loopback response body read", async () => {
 
 Deno.test("JSON helper consumes non-OK error bodies within the same timeout", async () => {
   const originalFetch = globalThis.fetch;
-  let bodyStartedResolve!: () => void;
-  const bodyStarted = new Promise<void>((resolve) => bodyStartedResolve = resolve);
 
-  globalThis.fetch = ((_input: Request | URL | string) => Promise.resolve({
-    ok: false,
-    status: 429,
-    text: () => {
-      bodyStartedResolve();
-      return Promise.resolve("provider throttled");
-    },
-  } as unknown as Response)) as typeof fetch;
+  globalThis.fetch = (() => Promise.resolve(new Response("provider throttled", { status: 429 }))) as typeof fetch;
 
   try {
     const result = await fetchJsonWithTimeout(
@@ -499,10 +475,6 @@ Deno.test("JSON helper consumes non-OK error bodies within the same timeout", as
       50,
       undefined,
     );
-    await Promise.race([
-      bodyStarted,
-      new Promise<void>((_, reject) => setTimeout(() => reject(new Error("non-OK body was not read")), 100)),
-    ]);
     if (result.response.status !== 429 || result.errorBody !== "provider throttled") {
       throw new Error(`non-OK body was not preserved: ${JSON.stringify(result)}`);
     }
@@ -572,7 +544,6 @@ Deno.test("research timeout stays bounded and marks accounting incomplete", asyn
   let providerCompletedAt: number | undefined;
   let timeoutMarked = false;
   const deps = {
-    provider: "openrouter" as const,
     model: "test-model",
     reasoningEffort: "low" as const,
     onTimeout: () => {
@@ -620,7 +591,7 @@ Deno.test("research preserves queries for search while keeping them out of logs"
   }) as typeof fetch;
   try {
     await deepResearch("PRIVATE_CLAIM", "Global", {
-      provider: "openrouter", model: "openai/gpt-6-luna", reasoningEffort: "low",
+      model: "openai/gpt-6-luna", reasoningEffort: "low",
       callModel: () => Promise.resolve({ output: { queries: ["PRIVATE_FOLLOWUP"] } }),
     }, { maxSeedQueries: 1, maxFollowUpQueries: 1, maxUrlsToRead: 0, overallTimeoutMs: 1000 });
     if (!queries.some((query) => query.includes("PRIVATE_CLAIM")) || !queries.includes("PRIVATE_FOLLOWUP")) throw new Error("search queries changed");
@@ -652,7 +623,7 @@ Deno.test("research in Hungarian searches Hungarian sources first, asks for them
       });
     }) as typeof fetch;
     const research = await deepResearch("homework primary schools", "", {
-      provider: "openrouter", model: "test-model", reasoningEffort: "low",
+      model: "test-model", reasoningEffort: "low",
       callModel: ({ messages }) => {
         prompts.push(messages[0].content);
         return Promise.resolve({ output: { queries: [] } });

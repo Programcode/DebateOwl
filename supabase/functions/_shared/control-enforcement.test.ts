@@ -177,7 +177,7 @@ Deno.test("brainstorm output mode deletes non-requested shapes", () => {
     mindmap: [{ category: "c", items: [] }],
     buckets: [{ name: "b", ideas: [] }],
   };
-  enforceBrainstormControls(output, "both", "mindmap");
+  enforceBrainstormControls(output, "mindmap");
   if (!("mindmap" in output)) throw new Error("requested shape deleted");
   if ("topFive" in output || "buckets" in output) throw new Error("non-requested shapes kept");
 });

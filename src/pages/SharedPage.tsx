@@ -28,6 +28,9 @@ interface SharedItem {
     view_count: number;
 }
 
+/** Shared types whose name in `debate.kinds` differs. */
+const KIND_KEYS: Record<string, string> = { generate: 'case', sources: 'source' };
+
 /**
  * Shared data is public input, so it is checked against the tool's schema before the
  * tool's own result view renders it. Anything else falls back to plain readable text.
@@ -179,7 +182,7 @@ export default function SharedPage() {
             <header className="mb-6 space-y-2">
                 <h1 className="wrap-break-word text-3xl font-bold leading-tight tracking-tight">{item.title || t('sharedPage.title')}</h1>
                 <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                    <Badge variant="secondary">{item.item_type}</Badge>
+                    <Badge variant="secondary">{t(`debate.kinds.${KIND_KEYS[item.item_type] ?? item.item_type}`)}</Badge>
                     {t('sharedPage.sharedOn')} {formatEuropeanDate(item.created_at)}
                     <span>• {t('sharedPage.viewCount', { count: item.view_count })}</span>
                 </p>

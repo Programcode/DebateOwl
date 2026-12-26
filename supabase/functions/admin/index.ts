@@ -10,6 +10,7 @@ import { generateDemoCode, hashDemoCode, isCreatableDemoRole } from "../_shared/
 import { collectAdminUsagePages, getKnownCost, hasUnknownCost, isNonAiActivity } from "../_shared/admin-cost.ts";
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 
 // SECURITY: Allow specific origins for CORS
 
@@ -31,45 +32,14 @@ type UsageByUserRow = {
     unknownCostRequests?: number;
 };
 
-async function getAuthEmailMap(userIds: string[]): Promise<{ resolved: Map<string, string>; failed: string[] }> {
-    const wantedIds = new Set(userIds.filter(Boolean));
+async function getAuthEmailMap(userIds: string[]): Promise<Map<string, string>> {
     const emails = new Map<string, string>();
-    const failed = new Set<string>();
-    if (wantedIds.size === 0) return { resolved: emails, failed: [] };
-
-    await Promise.all([...wantedIds].map(async (listedUserId) => {
-        const { data, error } = await supabase.auth.admin.getUserById(listedUserId);
-        const email = data?.user?.email;
-        if (error) {
-            console.warn("[ADMIN] Failed to fetch top-user email", listedUserId, error.message);
-            failed.add(listedUserId);
-            return;
-        }
-        if (email) emails.set(listedUserId, email);
+    await Promise.all([...new Set(userIds.filter(Boolean))].map(async (userId) => {
+        const { data, error } = await supabase.auth.admin.getUserById(userId);
+        if (error) console.warn("[ADMIN] Failed to fetch top-user email", userId, error.message);
+        else if (data.user?.email) emails.set(userId, data.user.email);
     }));
-
-    if (emails.size === wantedIds.size) return { resolved: emails, failed: [] };
-
-    for (let page = 1; page <= 10 && emails.size < wantedIds.size; page += 1) {
-        const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error) {
-            console.warn("[ADMIN] Failed to list auth users for top-user emails", error.message);
-            break;
-        }
-
-        for (const authUser of data?.users || []) {
-            if (wantedIds.has(authUser.id) && authUser.email) {
-                emails.set(authUser.id, authUser.email);
-                failed.delete(authUser.id);
-            }
-        }
-
-        if (!data?.users || data.users.length < 1000) break;
-    }
-
-    const unresolved = [...wantedIds].filter((id) => !emails.has(id));
-    unresolved.forEach((id) => failed.add(id));
-    return { resolved: emails, failed: [...failed] };
+    return emails;
 }
 
 async function isAdmin(userId: string): Promise<boolean> {
@@ -89,7 +59,7 @@ async function assertCurrentAdmin(userId: string) {
 
 export async function handleRequest(req: Request): Promise<Response> {
     const origin = req.headers.get("origin");
-    const corsHeaders = getCorsHeaders(origin, { methods: "POST, GET, OPTIONS" });
+    const corsHeaders = getCorsHeaders(origin, { methods: "GET, POST, OPTIONS" });
 
     if (req.method === "OPTIONS") {
         return new Response("ok", { headers: corsHeaders });
@@ -108,10 +78,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     // Check if user is admin
     const admin = await isAdmin(user.id);
     if (!admin) {
-        return new Response(JSON.stringify({ error: "Admin access required" }), {
-            status: 403,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return jsonResponse({ error: "Admin access required" }, 403, corsHeaders);
     }
 
     const url = new URL(req.url);
@@ -130,9 +97,7 @@ export async function handleRequest(req: Request): Promise<Response> {
                 throw new Error("Failed to list announcements");
             }
 
-            return new Response(JSON.stringify({ announcements: data ?? [] }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ announcements: data ?? [] }, 200, corsHeaders);
         }
 
         // POST /admin?action=create-announcement - Create an all-user or targeted announcement
@@ -141,18 +106,12 @@ export async function handleRequest(req: Request): Promise<Response> {
             try {
                 body = await req.json();
             } catch {
-                return new Response(JSON.stringify({ error: "Request body must be valid JSON" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Request body must be valid JSON" }, 400, corsHeaders);
             }
 
             const validated = validateCreateAnnouncement(body);
             if (!validated.ok) {
-                return new Response(JSON.stringify({ error: validated.error }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: validated.error }, 400, corsHeaders);
             }
 
             const { value } = validated;
@@ -175,10 +134,7 @@ export async function handleRequest(req: Request): Promise<Response> {
                 throw new Error("Failed to create announcement");
             }
 
-            return new Response(JSON.stringify({ announcement: data }), {
-                status: 201,
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ announcement: data }, 201, corsHeaders);
         }
 
         // POST /admin?action=deactivate-announcement - Stop delivery without deleting dismissal history
@@ -187,18 +143,12 @@ export async function handleRequest(req: Request): Promise<Response> {
             try {
                 body = await req.json();
             } catch {
-                return new Response(JSON.stringify({ error: "Request body must be valid JSON" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Request body must be valid JSON" }, 400, corsHeaders);
             }
 
             const announcementId = validateAnnouncementId(body);
             if (!announcementId.ok) {
-                return new Response(JSON.stringify({ error: announcementId.error }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: announcementId.error }, 400, corsHeaders);
             }
 
             const { data, error } = await supabase
@@ -214,15 +164,10 @@ export async function handleRequest(req: Request): Promise<Response> {
                 throw new Error("Failed to deactivate announcement");
             }
             if (!data) {
-                return new Response(JSON.stringify({ error: "Active announcement not found" }), {
-                    status: 404,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Active announcement not found" }, 404, corsHeaders);
             }
 
-            return new Response(JSON.stringify({ announcement: data }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ announcement: data }, 200, corsHeaders);
         }
 
         // POST /admin?action=delete-announcement - Remove an announcement and its dismissals
@@ -231,18 +176,12 @@ export async function handleRequest(req: Request): Promise<Response> {
             try {
                 body = await req.json();
             } catch {
-                return new Response(JSON.stringify({ error: "Request body must be valid JSON" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Request body must be valid JSON" }, 400, corsHeaders);
             }
 
             const announcementId = validateAnnouncementId(body);
             if (!announcementId.ok) {
-                return new Response(JSON.stringify({ error: announcementId.error }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: announcementId.error }, 400, corsHeaders);
             }
 
             const { data, error } = await supabase
@@ -257,15 +196,10 @@ export async function handleRequest(req: Request): Promise<Response> {
                 throw new Error("Failed to delete announcement");
             }
             if (!data) {
-                return new Response(JSON.stringify({ error: "Announcement not found" }), {
-                    status: 404,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Announcement not found" }, 404, corsHeaders);
             }
 
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ success: true }, 200, corsHeaders);
         }
 
         // GET /admin?action=stats - Get usage statistics
@@ -362,20 +296,17 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             const byUserWithEmail = byUser.map((row) => ({
                 ...row,
-                email: row.email || userEmails.resolved.get(row.user_id) || null,
+                email: row.email || userEmails.get(row.user_id) || null,
             }));
 
-            return new Response(JSON.stringify({
+            return jsonResponse({
                 totals: { requests: totalRequests, cost: totalCost, successRate, unknownCostRequests },
                 daily: daily || [],
                 byFeature: featureCounts,
                 byFeatureCost,
                 byModel,
                 byUser: byUserWithEmail,
-                emailLookupFailures: userEmails.failed.length,
-            }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            }, 200, corsHeaders);
         }
 
         // GET /admin?action=users - One page of users with usage.
@@ -400,11 +331,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                         .select("*", { count: "exact", head: true })
                         .eq("user_id", u.id);
 
-                    const { data: limits } = await supabase
-                        .from("rate_limits")
-                        .select("limit_type, limit_value")
-                        .eq("user_id", u.id);
-
                     const { data: role } = await supabase
                         .from("user_roles")
                         .select("role")
@@ -413,7 +339,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
                     const { data: settings } = await supabase
                         .from("user_settings")
-                        .select("subscription_tier, trial_ends_at, grace_period_ends_at, daily_limit_override")
+                        .select("subscription_tier, trial_ends_at, grace_period_ends_at")
                         .eq("user_id", u.id)
                         .maybeSingle();
 
@@ -421,21 +347,16 @@ export async function handleRequest(req: Request): Promise<Response> {
                         id: u.id,
                         email: u.email,
                         createdAt: u.created_at,
-                        lastSignIn: u.last_sign_in_at,
                         requestCount: count || 0,
-                        limits: limits || [],
                         role: role?.role || "user",
                         subscriptionTier: settings?.subscription_tier || null,
                         trialEndsAt: settings?.trial_ends_at || null,
                         gracePeriodEndsAt: settings?.grace_period_ends_at || null,
-                        dailyLimitOverride: settings?.daily_limit_override ?? null,
                     };
                 })
             );
 
-            return new Response(JSON.stringify({ users: enrichedUsers, page, perPage, hasMore }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ users: enrichedUsers, page, perPage, hasMore }, 200, corsHeaders);
         }
 
         // GET /admin?action=demo-codes - List demo codes without hashes or raw codes
@@ -448,9 +369,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (error) throw error;
 
-            return new Response(JSON.stringify({ codes: data || [] }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ codes: data || [] }, 200, corsHeaders);
         }
 
         // POST /admin?action=create-demo-code - Create a code and return its raw value once
@@ -458,10 +377,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             await assertCurrentAdmin(user.id);
             const body = await req.json().catch(() => ({}));
             if (!body || typeof body !== "object" || Array.isArray(body)) {
-                return new Response(JSON.stringify({ error: "Request body must be a JSON object" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Request body must be a JSON object" }, 400, corsHeaders);
             }
             const label = typeof body.label === "string" ? body.label.trim() : "";
             const requestedEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -470,35 +386,23 @@ export async function handleRequest(req: Request): Promise<Response> {
             const rawExpiresAt = body.expiresAt;
 
             if (!label || label.length > 120) {
-                return new Response(JSON.stringify({ error: "Label is required and must be 120 characters or fewer" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Label is required and must be 120 characters or fewer" }, 400, corsHeaders);
             }
 
             if (requestedEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail) || requestedEmail.length > 254)) {
-                return new Response(JSON.stringify({ error: "Invalid demo email" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Invalid demo email" }, 400, corsHeaders);
             }
 
             // Self-service demo codes always provision an ordinary user.
             if (!isCreatableDemoRole(role)) {
-                return new Response(JSON.stringify({ error: "Demo codes may only use the user role" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Demo codes may only use the user role" }, 400, corsHeaders);
             }
 
             let maxUses: number | null = null;
             if (rawMaxUses !== undefined && rawMaxUses !== null && rawMaxUses !== "") {
                 maxUses = Number(rawMaxUses);
                 if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000) {
-                    return new Response(JSON.stringify({ error: "Max uses must be a positive integer" }), {
-                        status: 400,
-                        headers: { ...corsHeaders, "Content-Type": "application/json" },
-                    });
+                    return jsonResponse({ error: "Max uses must be a positive integer" }, 400, corsHeaders);
                 }
             }
 
@@ -506,10 +410,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             if (rawExpiresAt !== undefined && rawExpiresAt !== null && rawExpiresAt !== "") {
                 const parsedExpiresAt = new Date(rawExpiresAt);
                 if (typeof rawExpiresAt !== "string" || Number.isNaN(parsedExpiresAt.getTime()) || parsedExpiresAt.getTime() <= Date.now()) {
-                    return new Response(JSON.stringify({ error: "Expiry must be a future date" }), {
-                        status: 400,
-                        headers: { ...corsHeaders, "Content-Type": "application/json" },
-                    });
+                    return jsonResponse({ error: "Expiry must be a future date" }, 400, corsHeaders);
                 }
                 expiresAt = parsedExpiresAt.toISOString();
             }
@@ -519,10 +420,7 @@ export async function handleRequest(req: Request): Promise<Response> {
                 : { data: null, error: null };
             if (duplicateError) throw duplicateError;
             if (duplicateEmail) {
-                return new Response(JSON.stringify({ error: "A demo code already uses that email" }), {
-                    status: 409,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "A demo code already uses that email" }, 409, corsHeaders);
             }
 
             let rawCode = "";
@@ -554,10 +452,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (!createdCode) throw new Error("Could not create demo code");
 
-            return new Response(JSON.stringify({ code: rawCode, demoCode: createdCode }), {
-                status: 201,
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ code: rawCode, demoCode: createdCode }, 201, corsHeaders);
         }
 
         // POST /admin?action=disable-demo-code - Disable a code without deleting its audit data
@@ -566,10 +461,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             const body = await req.json().catch(() => ({}));
             const id = typeof body.id === "string" ? body.id.trim() : "";
             if (!id) {
-                return new Response(JSON.stringify({ error: "Demo code ID is required" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Demo code ID is required" }, 400, corsHeaders);
             }
 
             const { data, error } = await supabase
@@ -580,15 +472,10 @@ export async function handleRequest(req: Request): Promise<Response> {
                 .maybeSingle();
             if (error) throw error;
             if (!data) {
-                return new Response(JSON.stringify({ error: "Demo code not found" }), {
-                    status: 404,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Demo code not found" }, 404, corsHeaders);
             }
 
-            return new Response(JSON.stringify({ demoCode: data }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ demoCode: data }, 200, corsHeaders);
         }
 
         // POST /admin?action=reset-demo-code - Reset usage while preserving the code's status
@@ -597,10 +484,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             const body = await req.json().catch(() => ({}));
             const id = typeof body.id === "string" ? body.id.trim() : "";
             if (!id) {
-                return new Response(JSON.stringify({ error: "Demo code ID is required" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Demo code ID is required" }, 400, corsHeaders);
             }
 
             const { data, error } = await supabase
@@ -611,68 +495,10 @@ export async function handleRequest(req: Request): Promise<Response> {
                 .maybeSingle();
             if (error) throw error;
             if (!data) {
-                return new Response(JSON.stringify({ error: "Demo code not found" }), {
-                    status: 404,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Demo code not found" }, 404, corsHeaders);
             }
 
-            return new Response(JSON.stringify({ demoCode: data }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
-        }
-
-        // POST /admin?action=set-limit - Set rate limit
-        if (action === "set-limit" && req.method === "POST") {
-            const body = await req.json();
-            const { userId, limitType, limitValue } = body;
-
-            if (!limitType || !Number.isInteger(limitValue) || limitValue < 0) {
-                return new Response(JSON.stringify({ error: "Invalid limit parameters" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            let error;
-            const payload = {
-                user_id: userId || null,
-                limit_type: limitType,
-                limit_value: limitValue,
-                updated_at: new Date().toISOString(),
-            };
-            await assertCurrentAdmin(user.id);
-
-            if (userId) {
-                ({ error } = await supabase
-                    .from("rate_limits")
-                    .upsert(payload, { onConflict: "user_id,limit_type" }));
-            } else {
-                const { data: existing } = await supabase
-                    .from("rate_limits")
-                    .select("id")
-                    .is("user_id", null)
-                    .eq("limit_type", limitType)
-                    .order("updated_at", { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
-
-                ({ error } = existing
-                    ? await supabase.from("rate_limits").update(payload).eq("id", existing.id)
-                    : await supabase.from("rate_limits").insert(payload));
-            }
-
-            if (error) {
-                console.error("[ADMIN] Database operation failed:", error.message.slice(0, 2000));
-                return new Response(JSON.stringify({ error: "Internal server error" }), {
-                    status: 500,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ demoCode: data }, 200, corsHeaders);
         }
 
         // POST /admin?action=set-role - Set user role
@@ -681,17 +507,11 @@ export async function handleRequest(req: Request): Promise<Response> {
             const { userId, role } = body;
 
             if (!userId || !["user", "admin", "banned"].includes(role)) {
-                return new Response(JSON.stringify({ error: "Invalid role parameters" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Invalid role parameters" }, 400, corsHeaders);
             }
 
             if (userId === user.id && role !== "admin") {
-                return new Response(JSON.stringify({ error: "Admins cannot remove or ban their own admin account" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Admins cannot remove or ban their own admin account" }, 400, corsHeaders);
             }
 
             await assertCurrentAdmin(user.id);
@@ -705,15 +525,10 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (error) {
                 console.error("[ADMIN] Database operation failed:", error.message.slice(0, 2000));
-                return new Response(JSON.stringify({ error: "Internal server error" }), {
-                    status: 500,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
             }
 
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ success: true }, 200, corsHeaders);
         }
 
         // POST /admin?action=grant-trial - Gift a trial / pro extension to a user
@@ -727,18 +542,12 @@ export async function handleRequest(req: Request): Promise<Response> {
             };
 
             if (!userId || !Number.isInteger(days) || days < 1 || days > 365) {
-                return new Response(JSON.stringify({ error: "Invalid grant parameters" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Invalid grant parameters" }, 400, corsHeaders);
             }
 
             const { data: targetUser, error: targetError } = await supabase.auth.admin.getUserById(userId);
             if (targetError || !targetUser?.user) {
-                return new Response(JSON.stringify({ error: "Target user not found" }), {
-                    status: 404,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Target user not found" }, 404, corsHeaders);
             }
 
             const now = new Date();
@@ -761,10 +570,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (updateError) {
                 console.error("[ADMIN] Database operation failed:", updateError.message.slice(0, 2000));
-                return new Response(JSON.stringify({ error: "Internal server error" }), {
-                    status: 500,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
             }
 
             const { error: auditError } = await supabase
@@ -782,125 +588,13 @@ export async function handleRequest(req: Request): Promise<Response> {
                 console.warn("[ADMIN] grant-trial audit insert failed", auditError.message);
             }
 
-            return new Response(JSON.stringify({
+            return jsonResponse({
                 success: true,
                 user_id: userId,
                 subscription_tier: "trial",
                 trial_ends_at: trialEndsAt.toISOString(),
                 daily_limit_override: updatePayload.daily_limit_override ?? null,
-            }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
-        }
-
-        // GET /admin?action=limits - Get deduplicated rate limits (most recent per type)
-        if (action === "limits") {
-            const { data, error } = await supabase.rpc("get_active_rate_limits");
-
-            if (error) {
-                console.warn("[ADMIN] get_active_rate_limits failed:", error.message);
-                // Same column set the RPC returns. updated_at is not on this table.
-                const { data: fallbackData, error: fallbackError } = await supabase
-                    .from("rate_limits")
-                    .select("id, user_id, limit_type, limit_value, created_at")
-                    .order("created_at", { ascending: false });
-                if (fallbackError) console.warn("[ADMIN] rate_limits lookup failed:", fallbackError.message);
-
-                return new Response(JSON.stringify({ limits: fallbackData || [] }), {
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            return new Response(JSON.stringify({ limits: data || [] }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
-        }
-
-        // GET /admin?action=global-prompts - Get all global prompts
-        if (action === "global-prompts") {
-            const { data } = await supabase
-                .from("global_prompts")
-                .select("*")
-                .order("feature");
-
-            return new Response(JSON.stringify({ prompts: data || [] }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
-        }
-
-        // POST /admin?action=set-prompt - Set a global prompt
-        if (action === "set-prompt" && req.method === "POST") {
-            const body = await req.json();
-            const { feature, promptText, isActive } = body;
-
-            if (!feature || typeof promptText !== "string") {
-                return new Response(JSON.stringify({ error: "Invalid prompt parameters" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            const validFeatures = ["generate", "attack", "brainstorm", "factoids", "ask", "all"];
-            if (!validFeatures.includes(feature)) {
-                return new Response(JSON.stringify({ error: "Invalid feature type" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            await assertCurrentAdmin(user.id);
-            const { error } = await supabase
-                .from("global_prompts")
-                .upsert({
-                    feature,
-                    prompt_text: promptText,
-                    is_active: isActive !== false,
-                    created_by: user.id,
-                    updated_at: new Date().toISOString(),
-                }, { onConflict: "feature" });
-
-            if (error) {
-                console.error("[ADMIN] Database operation failed:", error.message.slice(0, 2000));
-                return new Response(JSON.stringify({ error: "Internal server error" }), {
-                    status: 500,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
-        }
-
-        // DELETE /admin?action=delete-prompt - Delete a global prompt
-        if (action === "delete-prompt" && req.method === "POST") {
-            const body = await req.json();
-            const { feature } = body;
-
-            if (!feature) {
-                return new Response(JSON.stringify({ error: "Feature is required" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            await assertCurrentAdmin(user.id);
-            const { error } = await supabase
-                .from("global_prompts")
-                .delete()
-                .eq("feature", feature);
-
-            if (error) {
-                console.error("[ADMIN] Database operation failed:", error.message.slice(0, 2000));
-                return new Response(JSON.stringify({ error: "Internal server error" }), {
-                    status: 500,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
-            }
-
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            }, 200, corsHeaders);
         }
 
         // GET /admin?action=promo-codes - List all promo codes
@@ -910,9 +604,7 @@ export async function handleRequest(req: Request): Promise<Response> {
                 .select("*")
                 .order("created_at", { ascending: false });
 
-            return new Response(JSON.stringify({ codes: data || [] }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ codes: data || [] }, 200, corsHeaders);
         }
 
         // POST /admin?action=create-promo - Create a promo code
@@ -921,28 +613,19 @@ export async function handleRequest(req: Request): Promise<Response> {
             const { code, type, config, maxRedemptions } = body;
 
             if (!code || !type) {
-                return new Response(JSON.stringify({ error: "Code and type are required" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Code and type are required" }, 400, corsHeaders);
             }
 
             const validTypes = ["extended_trial", "extra_limit", "discount", "free_month", "lifetime_pro"];
             if (!validTypes.includes(type)) {
-                return new Response(JSON.stringify({ error: "Invalid promo type" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Invalid promo type" }, 400, corsHeaders);
             }
 
             // A discount is useless without the Stripe promotion code Checkout
             // applies for it; redeem_promo_code_atomic refuses one without it.
             const stripePromotionCode = config?.stripe_promotion_code;
             if (type === "discount" && (typeof stripePromotionCode !== "string" || !/^promo_[A-Za-z0-9]+$/.test(stripePromotionCode))) {
-                return new Response(JSON.stringify({ error: "A discount code needs a Stripe promotion code ID (promo_...)" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "A discount code needs a Stripe promotion code ID (promo_...)" }, 400, corsHeaders);
             }
 
             await assertCurrentAdmin(user.id);
@@ -956,15 +639,10 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (error) {
                 console.error("[ADMIN] Database operation failed:", error.message.slice(0, 2000));
-                return new Response(JSON.stringify({ error: "Internal server error" }), {
-                    status: 500,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
             }
 
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ success: true }, 200, corsHeaders);
         }
 
         // POST /admin?action=toggle-promo - Enable/disable a promo code
@@ -973,10 +651,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             const { id, isActive } = body;
 
             if (!id) {
-                return new Response(JSON.stringify({ error: "Promo code ID is required" }), {
-                    status: 400,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Promo code ID is required" }, 400, corsHeaders);
             }
 
             await assertCurrentAdmin(user.id);
@@ -986,15 +661,10 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (error) {
                 console.error("[ADMIN] Database operation failed:", error.message.slice(0, 2000));
-                return new Response(JSON.stringify({ error: "Internal server error" }), {
-                    status: 500,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" },
-                });
+                return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
             }
 
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ success: true }, 200, corsHeaders);
         }
 
         // GET /admin?action=subscribers - List all subscribers with tier info
@@ -1007,7 +677,9 @@ export async function handleRequest(req: Request): Promise<Response> {
                 .from("subscriptions")
                 .select("user_id, stripe_customer_id, status, current_period_end");
 
-            const { data: authUsers } = await supabase.auth.admin.listUsers();
+            // Without perPage this returns 50 accounts and the rest show as "unknown".
+            const { data: authUsers, error: authUsersError } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+            if (authUsersError) throw authUsersError;
             const emailMap = new Map<string, string>();
             authUsers?.users?.forEach(u => emailMap.set(u.id, u.email || "unknown"));
 
@@ -1026,28 +698,17 @@ export async function handleRequest(req: Request): Promise<Response> {
                 };
             });
 
-            return new Response(JSON.stringify({ subscribers }), {
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ subscribers }, 200, corsHeaders);
         }
 
-        return new Response(JSON.stringify({ error: "Unknown action" }), {
-            status: 400,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return jsonResponse({ error: "Unknown action" }, 400, corsHeaders);
     } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
         console.error("[ADMIN API ERROR]", message.slice(0, 2000));
         if (message === "Admin role no longer active") {
-            return new Response(JSON.stringify({ error: message }), {
-                status: 403,
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ error: message }, 403, corsHeaders);
         }
-        return new Response(JSON.stringify({ error: "Internal server error" }), {
-            status: 500,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
     }
 }
 

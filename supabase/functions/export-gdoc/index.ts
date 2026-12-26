@@ -4,6 +4,7 @@
 
 import { HttpError, requireUser } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 
 
 
@@ -759,13 +760,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     } catch (error) {
         if (!(error instanceof HttpError)) throw error;
         console.warn("[GDOC] Authentication rejected:", error.message);
-        return new Response(JSON.stringify({
+        return jsonResponse({
             error: "Unauthorized",
             details: error.message
-        }), {
-            status: error.status,
-            headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
+        }, error.status, corsHeaders);
     }
     console.log("[GDOC] JWT validated successfully, userId:", userId);
 
@@ -775,10 +773,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         const rawMode = typeof body.mode === "string" ? body.mode : "generate";
         const validModes: ExportMode[] = ["generate", "attack", "brainstorm", "factoids"];
         if (!validModes.includes(rawMode as ExportMode)) {
-            return new Response(JSON.stringify({ error: "Invalid export mode" }), {
-                status: 400,
-                headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
+            return jsonResponse({ error: "Invalid export mode" }, 400, corsHeaders);
         }
         const mode = rawMode as ExportMode;
         const data = body.data || body.caseData; // Support both new and legacy format
@@ -788,30 +783,21 @@ export async function handleRequest(req: Request): Promise<Response> {
         // through this endpoint from a browser. Re-authentication obtains a
         // new short-lived provider token when it expires.
         if ('refreshToken' in body) {
-            return new Response(JSON.stringify({ error: "Refresh tokens are not accepted" }), {
-                status: 400,
-                headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
+            return jsonResponse({ error: "Refresh tokens are not accepted" }, 400, corsHeaders);
         }
 
         if (!data) {
-            return new Response(JSON.stringify({ error: "Missing data" }), {
-                status: 400,
-                headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
+            return jsonResponse({ error: "Missing data" }, 400, corsHeaders);
         }
 
         // Early debug logging
         console.log(`[GDOC] Request received: mode=${mode}, hasToken=${!!accessToken}`);
 
         if (!accessToken) {
-            return new Response(JSON.stringify({
+            return jsonResponse({
                 error: "Missing Google access token. Please sign out and sign back in to grant Drive access.",
                 code: "NO_TOKEN"
-            }), {
-                status: 401,
-                headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
+            }, 401, corsHeaders);
         }
 
         console.log(`[GDOC] Export authorized: mode=${mode}`);
@@ -864,41 +850,32 @@ export async function handleRequest(req: Request): Promise<Response> {
             }
 
             if (createDocResponse.status === 401 || createDocResponse.status === 403) {
-                return new Response(JSON.stringify({
+                return jsonResponse({
                     error: createDocResponse.status === 403
                         ? "Google Drive permission is missing or insufficient. Connect Google Drive and try again."
                         : "Google authentication expired. Re-authenticate with Google and try again.",
                     code: createDocResponse.status === 403 ? "DRIVE_SCOPE_REQUIRED" : "AUTH_EXPIRED",
                     googleStatus: createDocResponse.status,
                     googleReason,
-                }), {
-                    status: createDocResponse.status,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" }
-                });
+                }, createDocResponse.status, corsHeaders);
             }
 
-            return new Response(JSON.stringify({
+            return jsonResponse({
                 error: "Failed to create Google Doc",
                 code: "GOOGLE_DOC_CREATE_FAILED",
                 googleStatus: createDocResponse.status,
                 googleReason,
-            }), {
-                status: 502,
-                headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
+            }, 502, corsHeaders);
         }
 
         const docData = await createDocResponse.json();
         const documentId = docData.documentId;
         if (typeof documentId !== "string" || documentId.length === 0) {
             console.error("[GDOC] Create document response missing documentId:", JSON.stringify(docData));
-            return new Response(JSON.stringify({
+            return jsonResponse({
                 error: "Google did not return a document ID. Re-authenticate with Google and try again.",
                 code: "MISSING_DOCUMENT_ID"
-            }), {
-                status: 502,
-                headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
+            }, 502, corsHeaders);
         }
         const documentUrl = `https://docs.google.com/document/d/${documentId}/edit`;
 
@@ -923,36 +900,27 @@ export async function handleRequest(req: Request): Promise<Response> {
                 console.error("[GDOC] Failed to update document:", errorText.slice(0, 2000));
                 // The empty document already exists in the student's Drive.
                 // Reporting success opened that blank file as if the export worked.
-                return new Response(JSON.stringify({
+                return jsonResponse({
                     success: false,
                     error: "The Google Doc was created, but its content could not be saved. Try the export again.",
                     code: "DOCUMENT_UPDATE_FAILED",
                     documentUrl,
                     documentId,
-                }), {
-                    status: 502,
-                    headers: { ...corsHeaders, "Content-Type": "application/json" }
-                });
+                }, 502, corsHeaders);
             }
         }
 
         console.log(`[GDOC] Document ready: ${documentUrl}`);
 
-        return new Response(JSON.stringify({
+        return jsonResponse({
             success: true,
             documentUrl,
             documentId,
-        }), {
-            status: 200,
-            headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
+        }, 200, corsHeaders);
 
     } catch (error) {
         console.error("[GDOC] Error:", error);
-        return new Response(JSON.stringify({ error: "Internal server error" }), {
-            status: 500,
-            headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
+        return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
     }
 }
 

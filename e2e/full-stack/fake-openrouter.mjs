@@ -300,7 +300,7 @@ const crossfire = (user) => {
 
 // Order matters only where one marker could appear inside another prompt.
 const routes = [
-  ["research-decision", "You decide whether a debate coaching answer needs live web research", () => ({ shouldSearch: false, query: "" })],
+  ["research-query", "You write the web search query for a debate coaching question", () => ({ query: "" })],
   ["research-queries", "generate 2-3 follow-up search queries", () => ({ queries: [] })],
   ["generate", "Generate a tournament-ready debate case", (user) => generate(user)],
   ["generate", "You plan debate cases for school debaters", casePlan],

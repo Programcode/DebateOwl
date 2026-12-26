@@ -28,9 +28,7 @@ export function hasUnknownCost(row: AdminCostRow): boolean {
 
 export function getKnownCost(row: AdminCostRow): number {
   if (!isCostableAiRequest(row) || hasUnknownCost(row)) return 0;
-  if (!isKnownCostValue(row.cost_usd)) return 0;
-  const cost = Number(row.cost_usd);
-  return Number.isFinite(cost) ? cost : 0;
+  return Number(row.cost_usd);
 }
 
 export async function collectAdminUsagePages<T>(
