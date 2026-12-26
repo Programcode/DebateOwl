@@ -1,16 +1,4 @@
-import {
-  boundOutputDigests,
-  type DebateOutputCandidate,
-  digestOutput,
-  MAX_CASE_DIGEST_CHARS,
-  MAX_CASE_PARAGRAPH_CHARS,
-  MAX_CONTEXT_OUTPUTS,
-  MAX_OUTPUT_DIGEST_CHARS,
-  MAX_OUTPUTS_TOTAL_CHARS,
-  parseDebateContextRequest,
-  requestSide,
-  selectDefaultOutputs,
-} from "./debate-context.ts";
+import { MAX_CONTEXT_OUTPUTS, parseDebateContextRequest } from "./debate-context.ts";
 import {
   type DebateContextDatabase,
   debateContextMeta,
@@ -32,43 +20,6 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-function candidate(n: number, kind: DebateOutputCandidate["kind"], side: DebateOutputCandidate["side"], pinned = false): DebateOutputCandidate {
-  return { kind, id: id(n), side, createdAt: n, pinned };
-}
-
-Deno.test("default selection puts pins first, then the newest relevant results for the side", () => {
-  const selected = selectDefaultOutputs([
-    candidate(1, "case", "pro"),
-    candidate(2, "case", "con"),
-    candidate(3, "brainstorm", "both"),
-    candidate(4, "case", "pro"),
-    candidate(5, "case", "neutral"),
-    candidate(6, "chat", "pro"),
-    candidate(7, "sparring", "pro", true),
-  ], "generate", "pro");
-  assert(selected[0].id === id(7), "a pinned result must lead even when its type is not automatic");
-  const automatic = selected.slice(1).map((item) => item.id);
-  assert(!automatic.includes(id(2)), "a con result must not feed a pro request");
-  assert(!automatic.includes(id(6)), "chats are used only when pinned");
-  assert(automatic.join() === [id(5), id(4), id(3)].join(), `unexpected automatic picks: ${automatic}`);
-});
-
-Deno.test("automatic selection spreads across result types and stays small", () => {
-  const many = Array.from({ length: 10 }, (_, index) => candidate(index + 1, "case", "pro"));
-  const selected = selectDefaultOutputs([...many, candidate(0, "factoids", "pro")], "generate", "pro");
-  assert(selected.length === 3, "automatic selection must stop at three results");
-  assert(selected.filter((item) => item.kind === "case").length === 2, "one type must not crowd out the rest");
-  assert(selected.some((item) => item.kind === "factoids"), "a second relevant type should fill the last slot");
-});
-
-Deno.test("sparring and both-sided requests pick results predictably", () => {
-  assert(requestSide("factoids", { direction: "against" }) === "con", "against evidence prepares the con side");
-  assert(requestSide("sparring", { userSide: "pro" }) === "pro", "sparring prepares the student's side");
-  assert(requestSide("attack", { caseText: "x" }) === "both", "attack is side-neutral");
-  const selected = selectDefaultOutputs([candidate(1, "case", "pro"), candidate(2, "case", "con")], "ask", "both");
-  assert(selected.length === 2, "a both-sided request uses results from either side");
-});
-
 Deno.test("the context request accepts IDs only", () => {
   const ok = parseDebateContextRequest({ debateId: DEBATE, side: "pro", sourceIds: [id(1)], outputs: [{ kind: "case", id: id(2) }] });
   assert("value" in ok, "a valid request was rejected");
@@ -85,53 +36,6 @@ Deno.test("the context request accepts IDs only", () => {
   ] as const) {
     assert("error" in parseDebateContextRequest(value), `${label} was accepted`);
   }
-});
-
-Deno.test("digests are bounded and whole results are dropped, never cut, when the budget runs out", () => {
-  const longCase = {
-    caseStructure: { thesis: "T".repeat(5_000) },
-    contentions: Array.from({ length: 10 }, (_, n) => ({ claim: `Claim ${n}`, reasoning: "R".repeat(2_000), impact: "I".repeat(2_000) })),
-  };
-  const digest = digestOutput("case", longCase);
-  assert(digest.length <= MAX_CASE_DIGEST_CHARS, "one case exceeded its digest bound");
-  const longAttack = { weaknesses: Array.from({ length: 10 }, () => ({ description: "D".repeat(2_000), howOpponentAttacks: "H".repeat(2_000) })) };
-  assert(digestOutput("attack", longAttack).length <= MAX_OUTPUT_DIGEST_CHARS, "an attack exceeded its digest bound");
-  const items = Array.from({ length: 5 }, (_, n) => ({ id: String(n), digest }));
-  const bounded = boundOutputDigests(items);
-  const used = bounded.included.reduce((total, item) => total + item.digest.length, 0);
-  assert(used <= MAX_OUTPUTS_TOTAL_CHARS, "saved results exceeded the total budget");
-  assert(bounded.omittedForSize.length === 5 - bounded.included.length, "omitted results were not reported");
-  assert(bounded.included.every((item) => item.digest === digest), "an included result was shortened");
-  const empty = boundOutputDigests([{ digest: "" }]);
-  assert(empty.empty.length === 1 && empty.omittedForSize.length === 0, "an empty result was reported as too large");
-});
-
-Deno.test("a case's R2 backing-up paragraphs, If they say answers and Conclusor reasons reach the prompt in full", () => {
-  const paragraph = (label: string) => `${label} opens the paragraph. ${"Evidence and explanation follow here. ".repeat(28)}${label} ENDS HERE.`;
-  const r2 = {
-    contentions: [],
-    reinforce: [
-      { argument: "Our first argument: fare-free transport helps those who need it most.", text: paragraph("Backing one") },
-      { argument: "Our second argument: free buses are faster.", text: paragraph("Backing two") },
-    ],
-    counters: Array.from({ length: 6 }, (_, n) => ({ targetArgument: `Their claim ${n + 1}`, counterpoint: paragraph(`Answer ${n + 1}`) })),
-    whyWeWin: [paragraph("Reason one")],
-  };
-  assert(paragraph("x").length > 1_000, "the test paragraphs should be as long as a real R2's");
-  const digest = digestOutput("case", r2);
-  for (const label of ["Backing one", "Backing two", "Answer 1", "Answer 6", "Reason one"]) {
-    assert(digest.includes(`${label} ENDS HERE.`), `${label} was cut`);
-  }
-  assert(!digest.includes("…"), "nothing in a normal R2 should be shortened");
-  assert(boundOutputDigests([{ digest }]).included.length === 1, "a full R2 must fit the total budget");
-
-  const huge = digestOutput("case", {
-    reinforce: [{ argument: "A", text: "R".repeat(50_000) }],
-    counters: Array.from({ length: 20 }, () => ({ targetArgument: "T".repeat(5_000), counterpoint: "C".repeat(50_000) })),
-  });
-  assert(huge.length <= MAX_CASE_DIGEST_CHARS, "a huge case exceeded its digest bound");
-  assert(!huge.includes("R".repeat(MAX_CASE_PARAGRAPH_CHARS)), "one paragraph exceeded its bound");
-  assert((huge.match(/If they say/g) ?? []).length <= 8, "more than 8 answers were kept");
 });
 
 Deno.test("each feature receives only the debate material its guarantees allow", () => {

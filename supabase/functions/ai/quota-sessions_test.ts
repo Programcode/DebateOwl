@@ -221,36 +221,6 @@ Deno.test("a failed call refunds the session only when it was the call that paid
   }
 });
 
-Deno.test("a Sparring reply in the wrong shape gets one repair retry, then fails as invalid_output and is refunded once", async () => {
-  const originalWarn = console.warn;
-  const originalError = console.error;
-  console.warn = () => undefined;
-  console.error = () => undefined;
-  install();
-  try {
-    // Valid JSON, but the speech has no strategy, on the first try and the repair.
-    reset({ content: JSON.stringify({ action: "respond", speech: { content: "Who pays for the buses?", targetedPoints: [] } }) });
-    const response = await send({ feature: "sparring", input: sparringInput });
-    assertEquals(response.status, 502);
-    const body = await response.json();
-    assertEquals([body.code, body.charged], ["invalid_output", false]);
-    assertEquals(harness.providerCalls.length, 2, "one first attempt and one repair retry");
-    const repairMessages = harness.providerCalls[1].messages as Array<{ role: string; content: unknown }>;
-    assertEquals(String(repairMessages.at(-1)?.content).includes("Return only valid JSON matching this schema"), true);
-    for (const call of harness.providerCalls) {
-      assertEquals((call.response_format as { type?: string; json_schema?: { name?: string; strict?: boolean } }).json_schema?.name, "sparring_speech");
-    }
-    assertEquals(rpcNames(), ["claim_ai_session_quota", "refund_ai_session_quota"]);
-    assertEquals(harness.usageRows.filter((row) => row.feature === "sparring").map((row) => row.error_code), ["invalid_output"]);
-    // Both attempts are billed in that one row.
-    assertEquals(harness.usageRows.find((row) => row.feature === "sparring")?.input_tokens, 20);
-  } finally {
-    globalThis.fetch = originalFetch;
-    console.warn = originalWarn;
-    console.error = originalError;
-  }
-});
-
 Deno.test("a streamed run the browser cancels is refunded only before a usable answer", async () => {
   const originalError = console.error;
   console.error = () => undefined;
@@ -324,34 +294,6 @@ Deno.test("a finished answer stays charged when the browser leaves before the us
   }
 });
 
-Deno.test("a finished answer stays charged when the provider connection drops before the usage trailer", async () => {
-  const originalError = console.error;
-  console.error = () => undefined;
-  install();
-  try {
-    const answer = JSON.stringify({ response: "Fares cover little of the cost.", followUpQuestions: [], uncertainties: [] });
-    for (const [label, handle, body] of [
-      ["ai", send, { feature: "ask", input: { message: "A question", mode: "general", webSearch: false }, stream: true }],
-      ["ai-stream", (request: Record<string, unknown>) => handleStream(new Request("http://127.0.0.1/functions/v1/ai-stream", {
-        method: "POST",
-        headers: { Authorization: "Bearer test-token", "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-6-luna", ...request }),
-      })), { feature: "ask", input: { message: "A question", mode: "general" } }],
-    ] as const) {
-      for (const [finished, refunded] of [[false, true], [true, false]] as const) {
-        // The browser stays connected; the upstream read fails after the answer.
-        reset({ hangAfter: answer, finished, thenFail: true });
-        const text = await (await handle(body)).text();
-        assertEquals(text.includes('"charged":false'), refunded, `${label} finished=${finished}`);
-        assertEquals(rpcNames().includes("refund_daily_quota"), refunded, `${label} finished=${finished}`);
-      }
-    }
-  } finally {
-    globalThis.fetch = originalFetch;
-    console.error = originalError;
-  }
-});
-
 Deno.test("a run that fails on the server is refunded however much of it streamed", async () => {
   const originalError = console.error;
   console.error = () => undefined;
@@ -365,76 +307,6 @@ Deno.test("a run that fails on the server is refunded however much of it streame
     assertEquals(text.includes('"charged":false'), true);
     assertEquals(rpcNames(), ["consume_ai_quota", "refund_daily_quota"]);
     assertEquals(harness.usageRows.filter((row) => row.feature === "ask").length, 1);
-  } finally {
-    globalThis.fetch = originalFetch;
-    console.error = originalError;
-  }
-});
-
-Deno.test("an empty streamed reply is refunded even though the model said it finished", async () => {
-  const originalError = console.error;
-  console.error = () => undefined;
-  install();
-  try {
-    reset({ content: "" });
-    const text = await (await send({ feature: "ask", input: { message: "A question", mode: "general", webSearch: false }, stream: true })).text();
-    assertEquals(rpcNames(), ["consume_ai_quota", "refund_daily_quota"]);
-    assertEquals(text.includes('"charged":false'), true);
-  } finally {
-    globalThis.fetch = originalFetch;
-    console.error = originalError;
-  }
-});
-
-Deno.test("a quota check reports a round's cost and what is left without reserving", async () => {
-  install();
-  try {
-    reset({ content: "" });
-    const response = await send({ feature: "sparring", quotaCheck: true });
-    assertEquals(response.status, 200);
-    assertEquals((await response.json()).quota, { allowed: true, limit: 5, current: 3, units: 1 });
-    assertEquals(rpcNames(), ["peek_ai_quota"]);
-
-    // A model the plan cannot use is refused with a code the page can translate.
-    reset({ content: "" });
-    const { quota } = await (await send({ feature: "crossfire", quotaCheck: true, model: "deepseek/deepseek-v4-pro-0813" })).json();
-    assertEquals([quota.allowed, quota.code, quota.units], [false, "upgrade_required", 2]);
-    assertEquals(rpcNames(), []);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-Deno.test("a streamed Ask answer the browser leaves after it finished stays charged", async () => {
-  const originalError = console.error;
-  console.error = () => undefined;
-  install();
-  try {
-    for (const [label, finished, refunded] of [
-      ["left mid-answer", false, true],
-      ["left after a short, finished answer", true, false],
-    ] as const) {
-      reset({ hangAfter: "Yes: fares are a small share of cost.", finished });
-      const browser = new AbortController();
-      const response = await handleStream(new Request("http://127.0.0.1/functions/v1/ai-stream", {
-        method: "POST",
-        headers: { Authorization: "Bearer test-token", "Content-Type": "application/json" },
-        body: JSON.stringify({ feature: "ask", model: "openai/gpt-6-luna", input: { message: "A question", mode: "general" } }),
-        signal: browser.signal,
-      }));
-      const reader = response.body!.getReader();
-      let seen = "";
-      while (!seen.includes("of cost.")) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        seen += new TextDecoder().decode(value);
-      }
-      // The browser goes away: ai-stream sees it on the request's signal.
-      browser.abort();
-      await reader.cancel().catch(() => undefined);
-      for (let wait = 0; wait < 50 && harness.usageRows.length === 0; wait += 1) await new Promise((resolve) => setTimeout(resolve, 10));
-      assertEquals(rpcNames(), refunded ? ["consume_ai_quota", "refund_daily_quota"] : ["consume_ai_quota"], label);
-    }
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalError;

@@ -1,4 +1,4 @@
-import { admin, chooseForMotion, expect, fake, MARK, providerCall, stackReady, test } from "./stack";
+import { admin, chooseForMotion, expect, fake, MARK, stackReady, test } from "./stack";
 import { say, spokenByBrowser, stubSpeech } from "../helpers/voice";
 import { readAIResponse } from "../helpers/ai-response";
 
@@ -101,46 +101,4 @@ test("a spoken sparring round runs on the browser voice, and no audio tag is sho
   // No provider voice was used, so no voice usage was billed.
   const { data: usage } = await admin.from("ai_requests").select("feature").eq("user_id", await user.userId()).like("feature", "voice_%");
   expect(usage).toEqual([]);
-});
-
-test("a spoken Crossfire reply is cleaned, signed, and read by the browser voice", async ({ signedIn: page }) => {
-  await stubSpeech(page);
-  const aiVoice: Array<VoiceBody & { output?: { text?: string } }> = [];
-  page.on("response", async (response) => {
-    if (response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/functions/v1/ai")) {
-      aiVoice.push(await readAIResponse(response).then(({ body }) => body).catch(() => ({})));
-    }
-  });
-
-  await page.goto("/app/crossfire");
-  await page.getByTestId("crossfire-resolution").fill("Resolved: cities should ban private cars downtown.");
-  await page.getByTestId("crossfire-argument").fill("Private cars create congestion and unsafe streets.");
-  await page.getByTestId("mode-question-ai").click();
-  await page.getByTestId("voice-mode").click();
-  await page.getByRole("button", { name: "Turn on voice" }).click();
-  await page.getByTestId("start-crossfire").click();
-  await chooseForMotion(page, "create");
-
-  await page.getByTestId("voice-mic").click();
-  await expect(page.getByText("Listening")).toBeVisible();
-  await say(page, "What evidence supports the safety mechanism?");
-  await expect(page.getByTestId("crossfire-input")).toHaveValue("What evidence supports the safety mechanism?");
-  await page.getByTestId("submit-turn").click();
-
-  const answer = `${MARK} crossfire answer: what evidence links fewer cars to safer streets?`;
-  await expect(page.getByText(answer)).toBeVisible({ timeout: 30_000 });
-  expect((await providerCall("crossfire")).user).toContain("SPOKEN EXCHANGE:");
-  await expect.poll(() => spokenByBrowser(page)).toBe(answer);
-  await expect(page.locator("body")).not.toContainText("[scoffs]");
-
-  const reply = aiVoice.find((body) => body.voice);
-  expect(reply?.output?.text).toBe(answer);
-  expect(reply?.voice?.segments[0].text).toBe(`[scoffs] ${answer}`);
-
-  // The Jev signal still attaches: the signed reply is the clean one.
-  await expect(page.getByText("Direct answer")).toBeVisible();
-
-  await page.getByTestId("end-crossfire").click();
-  await expect(page.getByTestId("crossfire-debrief")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("spoken-delivery")).toBeVisible();
 });

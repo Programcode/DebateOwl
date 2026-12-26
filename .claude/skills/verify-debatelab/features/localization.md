@@ -19,7 +19,6 @@ The interface runs in English, Spanish and Hungarian. Every page names itself in
 ## Driving it with verify.sh + Playwright
 
 ```bash
-$H drive recipes/localization   # loc-server-error, against the real function
 CI=1 PORT=18080 npx playwright test e2e/localization.spec.ts --project=desktop-chromium --project=mobile-chromium   # the rest, no backend
 ```
 

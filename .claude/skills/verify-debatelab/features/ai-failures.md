@@ -17,9 +17,9 @@ When an AI request fails, the tool says why in one plain sentence and offers the
 
 ## Driving it with verify.sh + Playwright
 
-- `bin/verify.sh drive recipes/ai-failures` runs each sub-feature in its own test, on both viewports.
+- No recipe covers these. Break the request by hand (a refused session, a blocked network call, an account at its limit) and check each sub-feature on both viewports.
 - The recipe forces each failure in the browser with `page.route`: a 401 JSON answer for `functions/v1/ai` (letting a round's `quotaCheck` through) or `functions/v1/ai-stream`, or `route.abort("internetdisconnected")` for a network failure. The limit step sets `daily_limit_override: 0` through `admin`.
-- Provider failures with Retry are `gen-error` in `recipes/case-generation.spec.ts`; the Ask limit with Retry is `usage-ask-not-sent` in `recipes/usage-limits.spec.ts`.
+- A provider failure with Retry is in `e2e/full-stack/case-generation.spec.ts`.
 
 ## Gotchas
 

@@ -26,7 +26,7 @@ Live practice modes. Sparring runs a multi-speech round against an AI opponent a
 
 Preconditions:
 
-- Doctor passes. The user is signed in. The recipe is `recipes/practice.spec.ts`.
+- Doctor passes. The user is signed in. `e2e/full-stack/practice.spec.ts` covers a judged Sparring round and a Crossfire debrief.
 
 - **Start a sparring round.** On `/app/sparring`, fill the field labelled `Motion`. Open the combobox named `Round format` and choose the option matching `Lincoln-Douglas · 5 speeches`. Click `Start round`. A new account has no Current Debate, so `Start a debate with this motion?` opens: `chooseForMotion(page, "create")`.
 - **Speeches.** For each user turn, fill the textbox named `Draft for <turn>` (`Affirmative constructive`, `First affirmative rebuttal`, `Second affirmative rebuttal`) and click `Submit speech`. Each turn opens with a stopped clock (test id `sparring-ready`, button `Start speaking`); filling the draft starts it. After each of the first two, the last `FAKE-PROVIDER opponent speech` is visible.

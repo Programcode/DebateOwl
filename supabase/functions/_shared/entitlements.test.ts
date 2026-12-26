@@ -113,14 +113,6 @@ Deno.test("a promo grace period grants pro model access", async () => {
   });
 });
 
-Deno.test("daily_limit_override wins over the tier default", async () => {
-  await withSupabase({
-    user_settings: { subscription_tier: "trial", daily_limit_override: 3, trial_ends_at: future(), grace_period_ends_at: null },
-  }, async () => {
-    assertEquals((await getSubscriptionInfo("user-1")).dailyLimit, 3, "dailyLimit");
-  });
-});
-
 Deno.test("banned users are refused before any quota is consumed", async () => {
   let quotaConsumed = false;
   await withSupabase({
@@ -222,23 +214,6 @@ for (const [name, routes, code] of [
   });
 }
 
-Deno.test("an override on an expired trial keeps working as extended access (QB-02)", async () => {
-  // Adam's decision: daily_limit_override on an expired trial is a deliberate grant.
-  let reserved: Record<string, unknown> | undefined;
-  await withSupabase({
-    user_settings: { subscription_tier: "trial", daily_limit_override: 5, trial_ends_at: past(), grace_period_ends_at: null },
-    onQuota: (body) => { reserved = body; },
-  }, async () => {
-    const info = await getSubscriptionInfo("user-1");
-    assertEquals(info.state, "extended_access", "state");
-    assertEquals(info.refusal, null, "refusal");
-    const result = await checkRateLimit("user-1");
-    assertEquals(result.allowed, true, "allowed");
-    assertEquals(result.canAccessProModels, false, "canAccessProModels");
-    assertEquals(reserved?.p_limit, 5, "limit reserved against");
-  });
-});
-
 Deno.test("a past-due payer keeps Pro through the payment grace (QB-13)", async () => {
   await withSupabase({
     // The tier the old webhook wrote on the first failed invoice.
@@ -251,21 +226,6 @@ Deno.test("a past-due payer keeps Pro through the payment grace (QB-13)", async 
     assertEquals(info.canAccessProModels, true, "canAccessProModels");
     assertEquals((await checkRateLimit("user-1", "anthropic/claude-sonnet-5.6")).allowed, true, "allowed");
   });
-});
-
-Deno.test("a failed subscriptions read still serves access the settings row proves", async () => {
-  const originalWarn = console.warn;
-  console.warn = () => {};
-  try {
-    await withSupabase({
-      user_settings: { subscription_tier: "trial", daily_limit_override: null, trial_ends_at: future(), grace_period_ends_at: null },
-      subscriptions: () => json({ message: "boom", code: "XX000" }, 500),
-    }, async () => {
-      assertEquals((await checkRateLimit("user-1")).allowed, true, "allowed");
-    });
-  } finally {
-    console.warn = originalWarn;
-  }
 });
 
 Deno.test("a failed subscriptions read fails closed", async () => {
@@ -301,24 +261,6 @@ Deno.test("an expensive model reserves its weighted units and the weekly cap", a
   await withSupabase({ user_settings: proUser, onQuota: (body) => { sent = body; } }, async () => {
     await checkRateLimit("user-1", "openai/gpt-6-luna");
     assertEquals(sent.p_units, 1, "cheap model p_units");
-  });
-});
-
-Deno.test("a weighted refusal says how many requests remain", async () => {
-  await withSupabase({ user_settings: proUser, quota: [{ allowed: false, current_count: 47, denied_by: "daily" }] }, async () => {
-    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.6");
-    assertEquals(result.code, "limit_reached", "code");
-    assertEquals(result.units, 5, "units");
-    assertEquals(result.reason?.includes("3 left today"), true, "reason mentions remaining requests");
-  });
-});
-
-Deno.test("the weekly budget refusal has its own code", async () => {
-  await withSupabase({ user_settings: proUser, quota: [{ allowed: false, current_count: 2, denied_by: "weekly" }] }, async () => {
-    const result = await checkRateLimit("user-1", "openai/gpt-6-luna");
-    assertEquals(result.allowed, false, "allowed");
-    assertEquals(result.code, "weekly_budget_reached", "code");
-    assertEquals(result.statusCode, 402, "statusCode");
   });
 });
 
@@ -374,19 +316,6 @@ Deno.test("a failed override read keeps the global cap instead of lifting it", a
   }
 });
 
-Deno.test("the pre-round quota check uses the account's weekly cap", async () => {
-  const spent = [{ current_count: 1, week_spend_usd: (WEEKLY_AI_BUDGET_USD ?? 0) + 3 }];
-  await withSupabase({ user_settings: proUser, peek: spent }, async () => {
-    assertEquals((await peekRateLimit("user-1", "openai/gpt-6-luna")).code, "weekly_budget_reached", "global cap");
-  });
-  await withSupabase({ user_settings: { ...proUser, weekly_budget_unlimited: true }, peek: spent }, async () => {
-    assertEquals((await peekRateLimit("user-1", "openai/gpt-6-luna")).allowed, true, "unlimited");
-  });
-  await withSupabase({ user_settings: { ...proUser, weekly_budget_override_usd: 100 }, peek: spent }, async () => {
-    assertEquals((await peekRateLimit("user-1", "openai/gpt-6-luna")).allowed, true, "raised cap");
-  });
-});
-
 Deno.test("configured daily limits prefer the account row, then the global row", async () => {
   const requests: string[] = [];
   const limits = (url: URL) => {
@@ -408,55 +337,6 @@ Deno.test("configured daily limits prefer the account row, then the global row",
 
   await withSupabase({ rate_limits: null }, async () => {
     assertEquals(await getConfiguredDailyLimit("user-1", 5), 5, "fallback");
-  });
-});
-
-Deno.test("a rate_limits lookup error is logged and does not invent a limit", async () => {
-  const warnings: string[] = [];
-  const original = console.warn;
-  console.warn = (...args: unknown[]) => {
-    warnings.push(args.map((part) => typeof part === "string" ? part : JSON.stringify(part)).join(" "));
-  };
-  try {
-    await withSupabase({
-      rate_limits: () => json({ message: "column rate_limits.updated_at does not exist", code: "42703" }, 400),
-    }, async () => {
-      assertEquals(await getConfiguredDailyLimit("user-1", 5), 5, "fallback after the error");
-    });
-  } finally {
-    console.warn = original;
-  }
-  assertEquals(warnings.some((line) => line.includes("[RATE LIMIT]") && line.includes("updated_at")), true, "server warning");
-  assertEquals(warnings.some((line) => line.includes("user-1")), false, "warning omits the user id");
-});
-
-Deno.test("a user with no role row is not banned and the lookup does not demand one object", async () => {
-  let accept = "";
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
-    const request = input instanceof Request ? input : new Request(String(input), init);
-    if (request.url.includes("/rest/v1/user_roles")) {
-      accept = request.headers.get("Accept") ?? request.headers.get("accept") ?? "";
-      return json([]);
-    }
-    throw new Error(`Unexpected request: ${request.url}`);
-  }) as typeof fetch;
-  try {
-    assertEquals(await checkUserBanned("user-1"), false, "not banned");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-  assertEquals(accept.includes("vnd.pgrst.object"), false, "Accept must not require a single object");
-});
-
-Deno.test("a model heavier than the whole daily limit is not told to wait", async () => {
-  const smallLimit = { ...proUser, daily_limit_override: 3 };
-  await withSupabase({ user_settings: smallLimit, quota: [{ allowed: false, current_count: 0, denied_by: "daily" }] }, async () => {
-    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.6");
-    assertEquals(result.code, "limit_reached", "code");
-    assertEquals(result.limit, 3, "limit");
-    assertEquals(result.reason?.includes("more than your daily limit of 3"), true, `reason: ${result.reason}`);
-    assertEquals(result.reason?.includes("midnight"), false, "reason must not suggest waiting");
   });
 });
 

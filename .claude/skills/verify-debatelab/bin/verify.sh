@@ -339,7 +339,7 @@ cmd_drive() {
   load_state
   local recipe="${1:?usage: verify.sh drive <all|recipes/<name>|e2e/<path>> [playwright args]}"; shift
   cmd_doctor >/dev/null || { cmd_doctor || true; fail "doctor failed; not driving a broken stack (fix it, or down + up)"; }
-  # Filters are path substrings: `recipes/ai-tools`, `e2e/live/`, `all` (every recipe).
+  # Filters are path substrings: `recipes/library`, `e2e/live/`, `all` (every recipe).
   local filter="${recipe%.spec.ts}"
   [ "$recipe" = all ] && filter="verify-debatelab/recipes/"
   local name; name="$(basename "$filter")"

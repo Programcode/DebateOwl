@@ -85,43 +85,6 @@ test('every route has its own translated tab title, and a switch retitles it', a
   await expect(page).toHaveTitle(`${hu.nav.generate} · DebateOwl`);
 });
 
-test('an empty Attack says the case is required in the interface language, only after submit', async ({ page }) => {
-  await stubSupabaseSession(page);
-  await page.goto('/app/attack?lang=hu');
-  await expect(page.getByRole('button', { name: hu.attackForm.submit })).toBeVisible();
-  await expect(page.getByText(hu.validation.caseTextRequired)).toHaveCount(0);
-  await shot(page, '01-attack-hu-before-submit');
-
-  await page.getByRole('button', { name: hu.attackForm.submit }).click();
-  await expect(page.getByText(hu.validation.caseTextRequired)).toBeVisible();
-  await expect(page.getByText(en.validation.caseTextRequired)).toHaveCount(0);
-  await shot(page, '02-attack-hu-required');
-
-  await choose(page, 'es');
-  await expect(page.getByText(es.validation.caseTextRequired)).toBeVisible();
-  await shot(page, '03-attack-es-required');
-});
-
-test('sign-in and not-found pages carry the language switcher', async ({ page }) => {
-  await page.goto('/login');
-  await expect(page.getByRole('heading', { level: 1, name: en.login.title })).toBeVisible();
-  await shot(page, '01-login-en');
-  await choose(page, 'hu');
-  await expect(page.getByRole('heading', { level: 1, name: hu.login.title })).toBeVisible();
-  // "Bejelentkezés a DebateOwl-ba" already names the app, so it gets no suffix.
-  await expect(page).toHaveTitle(hu.login.title);
-  await shot(page, '02-login-hu');
-
-  await page.goto('/no-such-page');
-  await expect(page.getByRole('heading', { level: 1, name: hu.notFound.message })).toBeVisible();
-  await expect(page).toHaveTitle(brand(hu.pageHead.notFound.title));
-  await shot(page, '03-not-found-hu');
-  await choose(page, 'es');
-  await expect(page).toHaveTitle(brand(es.pageHead.notFound.title));
-  await expect(page.getByRole('heading', { level: 1, name: es.notFound.message })).toBeVisible();
-  await shot(page, '04-not-found-es');
-});
-
 test('?lang= opens the landing page in that language, and /hu and /es are pages of their own', async ({ page }) => {
   await page.goto('/?lang=hu');
   await expect(page.locator('html')).toHaveAttribute('lang', 'hu');

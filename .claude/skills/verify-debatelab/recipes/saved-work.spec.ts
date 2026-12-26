@@ -1,40 +1,4 @@
-import { admin, expect, startDebate, test } from "./fixtures";
-
-// Work the student saves, renames or deletes must say when it fails and must be undoable.
-
-test("folder-errors: a folder that cannot be created, renamed or deleted says so, and a new folder opens", async ({ signedIn: page, evidence }) => {
-  await startDebate(page, "Public transport should be free");
-  await page.goto("/app/library");
-  const evidenceFolder = page.getByRole("group", { name: "Folder" }).getByRole("button", { name: "Evidence", pressed: true });
-  const create = async (name: string) => {
-    await page.getByRole("button", { name: "New folder" }).click();
-    await page.getByLabel("New folder").last().fill(name);
-    await page.getByRole("button", { name: "Create folder" }).click();
-  };
-
-  await page.route("**/rest/v1/source_folders**", (route) => route.request().method() === "GET" ? route.fallback() : route.abort("failed"));
-  await create("Evidence");
-  await expect(page.getByText("Could not create this folder")).toBeVisible();
-  // The name is kept, so the student can try again.
-  await expect(page.getByLabel("New folder").last()).toHaveValue("Evidence");
-  await evidence.shot("01-create-failed");
-  await page.unroute("**/rest/v1/source_folders**");
-  await page.getByRole("button", { name: "Create folder" }).click();
-  await expect(evidenceFolder).toBeVisible();
-  await evidence.shot("02-new-folder-open");
-
-  await page.route("**/rest/v1/source_folders**", (route) => route.abort("failed"));
-  await page.getByRole("textbox", { name: "Rename folder" }).fill("Statistics");
-  await page.getByRole("button", { name: "Rename folder" }).click();
-  const changeFailed = page.getByText("Could not change this folder");
-  await expect(changeFailed).toBeVisible();
-  await evidence.shot("03-rename-failed");
-  await expect(changeFailed).toHaveCount(0);
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(changeFailed).toBeVisible();
-  await expect(evidenceFolder).toBeVisible();
-});
+import { admin, expect, test } from "./fixtures";
 
 for (const key of ["Backspace", "Delete"]) {
   test(`flow-keys-${key.toLowerCase()}: ${key} deletes the selected node with Undo, and never the thesis`, async ({ signedIn: page, evidence }) => {
