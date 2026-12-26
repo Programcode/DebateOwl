@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { useRoutePrefetch } from '@/hooks/use-route-prefetch';
 import { useCurrentDebate } from '@/lib/stores/debate-store';
 import { navSectionFor } from '@/components/layout/nav-sections';
+import { focusLandmark } from '@/components/layout/focus-landmark';
 import { MAIN_CONTENT_ID } from '@/components/layout/SkipLink';
 import { PHONE_TAB_MEDIA, isTextEntry, keyboardIsOpen, keyboardOverlap } from '@/components/layout/phone-tab-bar';
 
@@ -65,12 +66,7 @@ function textEntryFocused() {
 
 function moveFocusToMain() {
   const main = document.getElementById(MAIN_CONTENT_ID);
-  if (!(main instanceof HTMLElement)) return;
-  if (!main.hasAttribute('tabindex')) {
-    main.setAttribute('tabindex', '-1');
-    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
-  }
-  main.focus({ preventScroll: true });
+  if (main) focusLandmark(main);
 }
 
 export function PhoneTabBar() {

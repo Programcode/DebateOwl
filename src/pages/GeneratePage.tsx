@@ -1,5 +1,5 @@
 // src/pages/GeneratePage.tsx
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -70,13 +70,7 @@ export default function GeneratePage() {
   const { t } = useTranslation();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const run = useToolRun('generate');
-  const results = useRevealResults();
-  // On phones the answer sits below the form; bring it into view once the model starts writing.
-  const drafting = Boolean(run.liveState.draft);
-  const revealResults = results.reveal;
-  useEffect(() => {
-    if (drafting) revealResults();
-  }, [drafting, revealResults]);
+  const results = useRevealResults(Boolean(run.liveState.draft));
   const lastRun = useRef<{ data: GenerateInput; debateId: string | null } | null>(null);
   const [saveTitle, setSaveTitle] = useState('');
   const [discoveredSources, setDiscoveredSources] = useState<DiscoveredSource[]>([]);
@@ -103,12 +97,11 @@ export default function GeneratePage() {
   const handleSubmit = (data: GenerateInput) => debateGate.run(data.motion, (target) => void submitGenerate(data, target.debateId));
 
   const submitGenerate = async (data: GenerateInput, debateId: string | null) => {
-    const target = { debateId };
     lastRun.current = { data, debateId };
     const signal = run.start();
     setGenerateLoading(true);
     try {
-      const { result, discoveredSources: sources } = await generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : target.debateId, signal, run.live());
+      const { result, discoveredSources: sources } = await generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
       // Always stamp with real local time and motion
@@ -120,11 +113,11 @@ export default function GeneratePage() {
       setGenerateResult(result);
       setRecordedCaseId(null);
       setRestoredSnapshot(false);
-      setResultDebateId(target.debateId);
-      setGenerateResultDebateId(target.debateId);
+      setResultDebateId(debateId);
+      setGenerateResultDebateId(debateId);
       await workspace.attach(data, result);
-      if (target.debateId) {
-        const recordedId = await recordInDebate(() => recordResult('case', { title: data.motion, input: data, output: result, debateId: target.debateId, side: data.side }));
+      if (debateId) {
+        const recordedId = await recordInDebate(() => recordResult('case', { title: data.motion, input: data, output: result, debateId, side: data.side }));
         setRecordedCaseId(recordedId);
         if (recordedId) markResultSaved(result);
       }

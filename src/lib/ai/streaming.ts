@@ -24,7 +24,6 @@ export interface AskStreamOptions {
 
 export interface AskStreamHandlers {
   onDelta: (text: string) => void;
-  onFinal?: (output: AskOutput) => void;
   signal?: AbortSignal;
 }
 
@@ -146,13 +145,6 @@ export async function streamAskChat(
     return parsed.data;
   };
 
-  const acceptFinal = (output: unknown, current: AskOutput | null): AskOutput | null => {
-    if (current) return current;
-    const parsed = parseFinalOutput(output);
-    handlers.onFinal?.(parsed);
-    return parsed;
-  };
-
   const mapStreamingError = (message: string, payload?: Record<string, unknown>, status?: number): ReturnType<typeof mapAIError> =>
     mapAIError({ message, context: { status } }, requestId, provider, config.model, payload);
 
@@ -223,7 +215,7 @@ export async function streamAskChat(
           const enrichedOutput = finalEvent.output && typeof finalEvent.output === 'object' && !Array.isArray(finalEvent.output)
             ? { ...finalEvent.output, model: resolvedModel, provider }
             : finalEvent.output;
-          finalOutput = acceptFinal(enrichedOutput, finalOutput);
+          finalOutput ??= parseFinalOutput(enrichedOutput);
         }
 
         if (event.event === 'error') {

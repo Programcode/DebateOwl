@@ -4,6 +4,7 @@ import { useOnlineStatus } from '@/hooks/use-online-status';
 import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSparringStore } from '@/lib/stores/sparring-store';
+import { useFileExport } from '@/components/features/export/use-file-export';
 import { useSettingsStore } from '@/lib/stores/settings-store';
 import { AIError, generateSparringTurn, isAISubscriptionError, isInvalidOutputError, judgeSparringSession } from '@/lib/ai/client';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
@@ -59,6 +60,7 @@ export default function SparringPage() {
   const workspace = useWorkspaceToolScope('sparring');
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
   const { t } = useTranslation();
+  const exportFile = useFileExport();
   const navigate = useNavigate();
   const location = useLocation();
   const subError = useSubscriptionError('sparring');
@@ -373,11 +375,10 @@ export default function SparringPage() {
     }
     // A round was restored or started elsewhere while the check ran: never replace it.
     if (useSparringStore.getState().currentSession !== roundBefore) return;
-    const target = { debateId };
     artifactRequestIdRef.current = crypto.randomUUID();
     try {
       opponentVoice.beginRound();
-      startSession({ ...values, debateId: target.debateId });
+      startSession({ ...values, debateId });
     } catch (error) {
       console.warn('[Sparring] Could not open the round:', error);
       setStartError(t('sparring.setup.startFailed', 'Could not open the round. Try again.'));
@@ -408,18 +409,6 @@ export default function SparringPage() {
     setSubmissionError(result ? null : t('sparring.round.speechRejected', 'This speech could not be submitted. Check the timer and length, then try again.'));
   };
 
-  const handleExportDocx = () => {
-    if (session) void import('@/lib/export-utils')
-      .then(({ exportSparringToDocx }) => exportSparringToDocx(session))
-      .catch((): undefined => undefined);
-  };
-
-  const handleExportPdf = () => {
-    if (session) void import('@/lib/pdf-export-utils')
-      .then(({ exportSparringToPdf }) => exportSparringToPdf(session))
-      .catch((): undefined => undefined);
-  };
-
   if (!session) {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8 sm:py-10')}>
@@ -447,7 +436,13 @@ export default function SparringPage() {
       <div className={cn(stateMotionClass, 'container px-4 py-8 sm:py-10')}>
         <WorkspaceToolScope context={workspace.context} />
         {voiceActive && <OpponentVoiceBar className="mx-auto mb-4 max-w-6xl" />}
-        <SparringScorecard session={session} scorecard={session.scorecard} onRestart={handleRestart} onExport={handleExportDocx} onExportPdf={handleExportPdf} />
+        <SparringScorecard
+          session={session}
+          scorecard={session.scorecard}
+          onRestart={handleRestart}
+          onExport={() => void exportFile('DOCX', async () => (await import('@/lib/export-utils')).exportSparringToDocx(session))}
+          onExportPdf={() => void exportFile('PDF', async () => (await import('@/lib/pdf-export-utils')).exportSparringToPdf(session))}
+        />
       </div>
     );
   }
@@ -456,7 +451,7 @@ export default function SparringPage() {
     <div className={cn(stateMotionClass, 'container px-4 py-6 sm:py-8')}>
       <WorkspaceToolScope context={workspace.context} />
       <div className="mb-4 flex items-center justify-between gap-3">
-        <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/app')} className="-ml-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('sparring.round.backToWorkspace', 'Back to workspace')}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/app')} className="-ml-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{workspace.context ? t('sparring.round.backToWorkspace', 'Back to workspace') : t('sparring.round.backToTools')}</Button>
         <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', !isOnline && 'text-amber-600 dark:text-amber-400')}><CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />{t('sparring.round.draftSavedNotice', 'Drafts save in this tab')}</span>
       </div>
       {session.voice && !workspace.context && !voiceAvailability.available && (

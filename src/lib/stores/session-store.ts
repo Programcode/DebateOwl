@@ -115,8 +115,9 @@ export interface RecordResultInput {
   title: string;
   input: unknown;
   output: unknown;
-  debateId: string;
-  side: DebateSide;
+  /** Null, with no side, for one-off work the student saves. */
+  debateId: string | null;
+  side: DebateSide | null;
 }
 
 export interface FlowchartData {
@@ -158,9 +159,6 @@ export interface SessionState {
   savedFlowcharts: SavedItem<FlowchartData>[];
   savedCrossfires: SavedItem<unknown>[];
   autosavedCases: SavedItem<GenerateOutput>[];
-  autosavedAttacks: SavedItem<AttackOutput>[];
-  autosavedBrainstorms: SavedItem<BrainstormOutput>[];
-  autosavedFactoids: SavedItem<FactoidsOutput>[];
   sourceFolders: string[];
   sourceLibrary: Source[];
 
@@ -190,7 +188,6 @@ export interface SessionState {
 
   setAttackResult: (result: AttackOutput | null) => void;
   setAttackLoading: (loading: boolean) => void;
-  saveCurrentAttack: (title: string) => Promise<void>;
   loadSavedAttack: (id: string) => void;
 
   setBrainstormResult: (result: BrainstormOutput | null) => void;
@@ -209,7 +206,8 @@ export interface SessionState {
   setAskStreamingAssistant: (message: StreamingAskMessage | null) => void;
   appendAskStreamingDelta: (text: string) => void;
   clearAskMessages: () => void;
-  saveCurrentChat: (title: string) => Promise<void>;
+  /** Saves a chat nothing records yet, one-off included. Later messages join the saved chat. */
+  saveCurrentChat: (title: string, debateId: string | null) => Promise<void>;
   loadSavedChat: (id: string) => void;
 
   saveFlowchart: (title: string, data: FlowchartData, debateId?: string | null) => Promise<void>;
@@ -315,9 +313,6 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
     savedFlowcharts: [],
     savedCrossfires: [],
     autosavedCases: [],
-    autosavedAttacks: [],
-    autosavedBrainstorms: [],
-    autosavedFactoids: [],
     askChatId: null,
     askChatDebateId: null,
     askPersistedCount: 0,
@@ -344,7 +339,10 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
  * binding then clears them.
  */
 export function mergePersistedSessionState(persistedState: unknown, currentState: SessionState): SessionState {
-  const saved = persistedState && typeof persistedState === 'object' ? persistedState as Partial<SessionState> : {};
+  const saved: Record<string, unknown> = isRecord(persistedState) ? { ...persistedState } : {};
+  // Lists the app no longer keeps. Left in, they would be saved again on every
+  // visit and stay in a shared browser after another account signs in.
+  for (const key of ['autosavedAttacks', 'autosavedBrainstorms', 'autosavedFactoids']) delete saved[key];
   const savedOwner = typeof saved.ownerUserId === 'string' ? saved.ownerUserId : null;
   if (currentState.ownerUserId && savedOwner !== currentState.ownerUserId) return currentState;
   return { ...currentState, ...saved, ownerUserId: savedOwner ?? currentState.ownerUserId };
@@ -366,29 +364,9 @@ function signInRequired(action: string): Error {
   return new Error(`Sign in to ${action}`);
 }
 
-type EqQuery = {
-  eq: (column: string, value: unknown) => unknown;
-};
+type EqQuery<T> = { eq: (column: string, value: string) => T };
 
-async function applyUserScopedIdFilter(query: EqQuery, userId: string | null, id: string): Promise<unknown> {
-  if (userId) {
-    const scoped = query.eq('user_id', userId);
-    if (scoped && typeof (scoped as EqQuery).eq === 'function') {
-      return (scoped as EqQuery).eq('id', id);
-    }
-  }
-  return query.eq('id', id);
-}
-
-async function applyUserScopedColumnFilter(query: EqQuery, userId: string | null, column: string, value: string): Promise<unknown> {
-  if (userId) {
-    const scoped = query.eq('user_id', userId);
-    if (scoped && typeof (scoped as EqQuery).eq === 'function') {
-      return (scoped as EqQuery).eq(column, value);
-    }
-  }
-  return query.eq(column, value);
-}
+const ownRow = <T extends EqQuery<T>>(query: T, userId: string, id: string): T => query.eq('user_id', userId).eq('id', id);
 
 function throwOnWriteError(result: unknown, action: string): void {
   if (!result || typeof result !== 'object' || !('error' in result)) return;
@@ -460,7 +438,7 @@ export class DebateRequiredError extends Error {
 
 /** Thrown when the debate already has a source for the same web page. */
 export class DuplicateSourceError extends Error {
-  constructor(readonly existingId: string) {
+  constructor() {
     super('This page is already in the debate\'s Library');
     this.name = 'DuplicateSourceError';
   }
@@ -644,9 +622,6 @@ export const useSessionStore = create<SessionState>()(
       savedFlowcharts: [] as SavedItem<FlowchartData>[],
       savedCrossfires: [] as SavedItem<unknown>[],
       autosavedCases: [] as SavedItem<GenerateOutput>[],
-      autosavedAttacks: [] as SavedItem<AttackOutput>[],
-      autosavedBrainstorms: [] as SavedItem<BrainstormOutput>[],
-      autosavedFactoids: [] as SavedItem<FactoidsOutput>[],
       sourceFolders: ['General'] as string[],
       sourceLibrary: [] as Source[],
 
@@ -674,10 +649,7 @@ export const useSessionStore = create<SessionState>()(
         if (!debateId) throw new DebateRequiredError();
         // One row per web page per debate. Undo puts back a row that was just deleted.
         const url = source.metadata?.url ?? source.origin;
-        if (!restoredId) {
-          const known = findSavedPage(get().sourceLibrary, debateId, url);
-          if (known) throw new DuplicateSourceError(known.id);
-        }
+        if (!restoredId && findSavedPage(get().sourceLibrary, debateId, url)) throw new DuplicateSourceError();
         // Other actions copy rows as they change them, so the shown row is found
         // again by its id. A restored row is pending too until its insert lands.
         const localId = `${PENDING_SOURCE_PREFIX}${restoredId ?? generateId()}`;
@@ -707,7 +679,7 @@ export const useSessionStore = create<SessionState>()(
               origin: row.origin ?? undefined,
               metadata: parseSourceProvenance(row.metadata),
             }) === key);
-            if (match) throw new DuplicateSourceError(match.id);
+            if (match) throw new DuplicateSourceError();
           }
 
           const folderResult = await supabase
@@ -818,7 +790,7 @@ export const useSessionStore = create<SessionState>()(
               .upsert({ user_id: userId, name: normalizedPatch.folder }, { onConflict: 'user_id,name' });
             throwOnWriteError(folderResult, 'save source folder');
           }
-          throwOnWriteError(await applyUserScopedIdFilter(supabase.from('sources').update(row), userId, id), 'update source');
+          throwOnWriteError(await ownRow(supabase.from('sources').update(row), userId, id), 'update source');
         };
         const activeWrite = changesActive ? beginSourceActiveWrite([id], patch.isActive!, write) : null;
         const previousFolders = get().sourceFolders;
@@ -883,7 +855,7 @@ export const useSessionStore = create<SessionState>()(
           const userId = await getUserId();
           if (!userId) throw signInRequired('save this source');
           await Promise.all(Array.from(updates.values()).map(async (source) => {
-            const result = await applyUserScopedIdFilter(
+            const result = await ownRow(
               supabase.from('sources').update({ metadata: source.metadata ?? null }),
               userId,
               source.id,
@@ -928,7 +900,7 @@ export const useSessionStore = create<SessionState>()(
         );
         if (!usedElsewhere) {
           throwOnWriteError(
-            await applyUserScopedColumnFilter(supabase.from('source_folders').delete(), userId, 'name', from),
+            await supabase.from('source_folders').delete().eq('user_id', userId).eq('name', from),
             'delete renamed source folder',
           );
         }
@@ -967,7 +939,7 @@ export const useSessionStore = create<SessionState>()(
         }
         if (!usedElsewhere) {
           throwOnWriteError(
-            await applyUserScopedColumnFilter(supabase.from('source_folders').delete(), userId, 'name', folder),
+            await supabase.from('source_folders').delete().eq('user_id', userId).eq('name', folder),
             'delete source folder',
           );
         }
@@ -999,7 +971,7 @@ export const useSessionStore = create<SessionState>()(
         if (isPendingSource({ id })) throw new Error('[SessionStore] This source is still saving');
         const userId = await getUserId();
         if (!userId) throw signInRequired('delete this source');
-        const result = await applyUserScopedIdFilter(supabase.from('sources').delete(), userId, id);
+        const result = await ownRow(supabase.from('sources').delete(), userId, id);
         throwOnWriteError(result, 'delete source');
         set((state) => ({ sourceLibrary: state.sourceLibrary.filter((source) => source.id !== id) }));
       },
@@ -1015,7 +987,7 @@ export const useSessionStore = create<SessionState>()(
           const userId = await getUserId();
           if (!userId) throw signInRequired('update this source');
           throwOnWriteError(
-            await applyUserScopedIdFilter(supabase.from('sources').update({ is_active: nextValue }), userId, id),
+            await ownRow(supabase.from('sources').update({ is_active: nextValue }), userId, id),
             'toggle source activity',
           );
         });
@@ -1052,19 +1024,8 @@ export const useSessionStore = create<SessionState>()(
       setGenerateLoading: (loading) => set({ generateLoading: loading }),
       setGenerateRegeneratingSection: (section) => set({ generateRegeneratingSection: section }),
       saveCurrentCase: async (title) => {
-        const current = get().generateResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this case');
-        const { data, error } = await supabase
-          .from('cases')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save case');
-        if (!data) throw new Error('[SessionStore] Failed to save case: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedCases: [savedItem, ...state.savedCases] }));
+        const output = get().generateResult;
+        if (output) await get().recordResult('case', { title, input: {}, output, debateId: null, side: null });
       },
       deleteSavedCase: async (id) => {
         const previous = get().savedCases;
@@ -1074,7 +1035,7 @@ export const useSessionStore = create<SessionState>()(
           // A missing session must not report success for a row the server still has.
           if (!userId) throw new Error('[SessionStore] Could not confirm the signed-in user to delete a case');
           throwOnWriteError(
-            await applyUserScopedIdFilter(supabase.from('cases').delete(), userId, id),
+            await ownRow(supabase.from('cases').delete(), userId, id),
             'delete case',
           );
         } catch (error) {
@@ -1100,84 +1061,29 @@ export const useSessionStore = create<SessionState>()(
         });
       },
 
-      setAttackResult: (result) => {
-        set({ attackResult: result });
-        if (result) {
-          const item: SavedItem<AttackOutput> = { id: generateId(), data: result, createdAt: Date.now(), title: result.overallAssessment?.summary?.slice(0, 60) || 'Attack' };
-          set((state) => ({ autosavedAttacks: [item, ...state.autosavedAttacks].slice(0, 3) }));
-        }
-      },
+      setAttackResult: (result) => set({ attackResult: result }),
       setAttackLoading: (loading) => set({ attackLoading: loading }),
-      saveCurrentAttack: async (title) => {
-        const current = get().attackResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this attack');
-        const { data, error } = await supabase
-          .from('attacks')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save attack');
-        if (!data) throw new Error('[SessionStore] Failed to save attack: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedAttacks: [savedItem, ...state.savedAttacks] }));
-      },
       loadSavedAttack: (id) => {
         const item = get().savedAttacks.find((c) => c.id === id);
         if (item) set({ attackResult: item.data });
       },
 
-      setBrainstormResult: (result) => {
-        set({ brainstormResult: result });
-        if (result) {
-          const item: SavedItem<BrainstormOutput> = { id: generateId(), data: result, createdAt: Date.now(), title: i18n.t('generatedArtifacts.brainstormTitle') };
-          set((state) => ({ autosavedBrainstorms: [item, ...state.autosavedBrainstorms].slice(0, 3) }));
-        }
-      },
+      setBrainstormResult: (result) => set({ brainstormResult: result }),
       setBrainstormLoading: (loading) => set({ brainstormLoading: loading }),
       saveCurrentBrainstorm: async (title) => {
-        const current = get().brainstormResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this brainstorm');
-        const { data, error } = await supabase
-          .from('brainstorms')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save brainstorm');
-        if (!data) throw new Error('[SessionStore] Failed to save brainstorm: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedBrainstorms: [savedItem, ...state.savedBrainstorms] }));
+        const output = get().brainstormResult;
+        if (output) await get().recordResult('brainstorm', { title, input: {}, output, debateId: null, side: null });
       },
       loadSavedBrainstorm: (id) => {
         const item = get().savedBrainstorms.find((c) => c.id === id);
         if (item) set({ brainstormResult: item.data });
       },
 
-      setFactoidsResult: (result) => {
-        set({ factoidsResult: result });
-        if (result) {
-          const item: SavedItem<FactoidsOutput> = { id: generateId(), data: result, createdAt: Date.now(), title: i18n.t('generatedArtifacts.factoidsTitle') };
-          set((state) => ({ autosavedFactoids: [item, ...state.autosavedFactoids].slice(0, 3) }));
-        }
-      },
+      setFactoidsResult: (result) => set({ factoidsResult: result }),
       setFactoidsLoading: (loading) => set({ factoidsLoading: loading }),
       saveCurrentFactoids: async (title) => {
-        const current = get().factoidsResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save these factoids');
-        const { data, error } = await supabase
-          .from('factoids')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save factoids');
-        if (!data) throw new Error('[SessionStore] Failed to save factoids: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedFactoids: [savedItem, ...state.savedFactoids] }));
+        const output = get().factoidsResult;
+        if (output) await get().recordResult('factoids', { title, input: {}, output, debateId: null, side: null });
       },
       loadSavedFactoids: (id) => {
         const item = get().savedFactoids.find((c) => c.id === id);
@@ -1198,31 +1104,7 @@ export const useSessionStore = create<SessionState>()(
           : state.askStreamingAssistant,
       })),
       clearAskMessages: () => set({ askMessages: [], askStreamingAssistant: null, askLoading: false, askChatId: null, askChatDebateId: null, askPersistedCount: 0 }),
-      saveCurrentChat: async (title) => {
-        const current = get().askMessages;
-        if (current.length === 0) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this chat');
-        const { data: chat, error } = await supabase
-          .from('chats')
-          .insert({ user_id: userId, title })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save chat');
-        if (!chat) throw new Error('[SessionStore] Failed to save chat: No record returned');
-
-        const rows = current.map((message) => ({
-          chat_id: chat.id,
-          role: message.role,
-          content: message.content,
-          output: message.output || null,
-          created_at: new Date(message.timestamp).toISOString(),
-        }));
-        const messagesResult = await supabase.from('messages').insert(rows);
-        throwOnWriteError(messagesResult, 'save chat messages');
-        const savedItem = { id: chat.id, data: current, createdAt: toTimestamp(chat.created_at), title: chat.title };
-        set((state) => ({ savedChats: [savedItem, ...state.savedChats] }));
-      },
+      saveCurrentChat: (title, debateId) => queueAskSync(debateId, title),
       loadSavedChat: (id) => {
         const item = get().savedChats.find((c) => c.id === id);
         // Continuing a chat appends to it where it already lives; an unsorted
@@ -1261,13 +1143,13 @@ export const useSessionStore = create<SessionState>()(
 
       recordResult: async (kind, { title, input, output, debateId, side }) => {
         const userId = await getUserId();
-        if (!userId) throw signInRequired('save results to a debate');
+        if (!userId) throw signInRequired('save this result');
         const { data, error } = await supabase
           .from(RESULT_TABLES[kind])
           .insert({ user_id: userId, debate_id: debateId, side, title: title.slice(0, 300) || 'Untitled', input: input ?? {}, output })
           .select('id,title,output,created_at,debate_id,side')
           .single();
-        throwOnWriteError({ error }, `save ${kind} to debate`);
+        throwOnWriteError({ error }, `save ${kind}`);
         if (!data) throw new Error(`[SessionStore] Failed to save ${kind}: No record returned`);
         const item = savedFromRow(data as SupabaseSavedRow<unknown>);
         const list = RESULT_LISTS[kind];
@@ -1280,7 +1162,7 @@ export const useSessionStore = create<SessionState>()(
         const userId = await getUserId();
         if (!userId) throw signInRequired('update this result');
         throwOnWriteError(
-          await applyUserScopedIdFilter(supabase.from(RESULT_TABLES[kind]).update({ output }), userId, id),
+          await ownRow(supabase.from(RESULT_TABLES[kind]).update({ output }), userId, id),
           `update ${kind}`,
         );
         const list = RESULT_LISTS[kind];
@@ -1293,7 +1175,7 @@ export const useSessionStore = create<SessionState>()(
         const userId = await getUserId();
         if (!userId) throw signInRequired('delete this result');
         throwOnWriteError(
-          await applyUserScopedIdFilter(supabase.from(RESULT_TABLES[kind]).delete(), userId, id),
+          await ownRow(supabase.from(RESULT_TABLES[kind]).delete(), userId, id),
           `delete ${kind}`,
         );
         const list = RESULT_LISTS[kind];
@@ -1318,11 +1200,7 @@ export const useSessionStore = create<SessionState>()(
         markDebateActivity(debateId);
       },
 
-      syncAskChat: (debateId): Promise<void> => {
-        // Serialized so two quick replies cannot create two chats.
-        askSyncQueue = askSyncQueue.catch((): void => undefined).then((): Promise<void> => syncAskChatNow(debateId));
-        return askSyncQueue;
-      },
+      syncAskChat: (debateId) => queueAskSync(debateId),
 
       deleteSavedFlowchart: async (id) => {
         // Write first: the page offers Undo (a fresh save) only once the row is really gone.
@@ -1333,7 +1211,7 @@ export const useSessionStore = create<SessionState>()(
         if (session) {
           const userId = await getUserId();
           if (!userId) throw new Error('[SessionStore] Could not confirm the signed-in user to delete a flowchart');
-          const result = await applyUserScopedIdFilter(supabase.from('flowcharts').delete(), userId, id);
+          const result = await ownRow(supabase.from('flowcharts').delete(), userId, id);
           throwOnWriteError(result, 'delete flowchart');
         }
         set((state) => ({ savedFlowcharts: state.savedFlowcharts.filter((c) => c.id !== id) }));
@@ -1481,9 +1359,6 @@ export const useSessionStore = create<SessionState>()(
           savedFlowcharts: [],
           savedCrossfires: [],
           autosavedCases: [],
-          autosavedAttacks: [],
-          autosavedBrainstorms: [],
-          autosavedFactoids: [],
           sourceFolders: ['General'],
           sourceLibrary: [],
           askChatId: null,
@@ -1527,7 +1402,7 @@ export const useSessionStore = create<SessionState>()(
         const state = { ...(persistedState as Record<string, unknown>) };
         for (const key of [
           'savedCases', 'savedAttacks', 'savedBrainstorms', 'savedFactoids', 'savedChats', 'savedFlowcharts',
-          'autosavedCases', 'autosavedAttacks', 'autosavedBrainstorms', 'autosavedFactoids', 'sourceLibrary', 'sourceFolders',
+          'autosavedCases', 'sourceLibrary', 'sourceFolders',
           // An open pre-upgrade conversation would otherwise be copied into the first debate.
           'askMessages',
         ]) delete state[key];
@@ -1558,12 +1433,19 @@ export const useSessionStore = create<SessionState>()(
 
 let askSyncQueue: Promise<void> = Promise.resolve();
 
-async function syncAskChatNow(debateId: string | null): Promise<void> {
+// Serialized so two quick replies, or a save during one, cannot create two chats.
+function queueAskSync(debateId: string | null, saveAs?: string): Promise<void> {
+  askSyncQueue = askSyncQueue.catch((): void => undefined).then((): Promise<void> => syncAskChatNow(debateId, saveAs));
+  return askSyncQueue;
+}
+
+async function syncAskChatNow(debateId: string | null, saveAs?: string): Promise<void> {
   const get = useSessionStore.getState;
   const set = useSessionStore.setState;
   const { askMessages, askChatId, askChatDebateId, askPersistedCount } = get();
   if (askMessages.length === 0 || askPersistedCount >= askMessages.length) return;
-  if (!askChatId && !debateId) return;
+  // One-off chats are stored only when the student saves them.
+  if (!askChatId && !debateId && !saveAs) return;
   const userId = await getUserId();
   if (!userId) throw signInRequired('save this chat');
   // Clearing or replacing the conversation while a write is in flight must not
@@ -1575,7 +1457,7 @@ async function syncAskChatNow(debateId: string | null): Promise<void> {
   let chatId = askChatId;
   let chatDebateId = askChatId ? askChatDebateId : debateId;
   if (!chatId) {
-    const title = askMessages.find((message) => message.role === 'user')?.content.slice(0, 60) || 'Chat';
+    const title = saveAs || askMessages.find((message) => message.role === 'user')?.content.slice(0, 60) || 'Chat';
     const { data: chat, error } = await supabase
       .from('chats')
       .insert({ user_id: userId, debate_id: debateId, side: 'neutral', title })

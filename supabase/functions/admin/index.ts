@@ -6,7 +6,7 @@ import {
     validateAnnouncementId,
     validateCreateAnnouncement,
 } from "../_shared/announcements.ts";
-import { generateDemoCode, hashDemoCode, isCreatableDemoRole } from "../_shared/demo-code.ts";
+import { generateDemoCode, hashDemoCode } from "../_shared/demo-code.ts";
 import { collectAdminUsagePages, getKnownCost, hasUnknownCost, isNonAiActivity } from "../_shared/admin-cost.ts";
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
@@ -32,45 +32,14 @@ type UsageByUserRow = {
     unknownCostRequests?: number;
 };
 
-async function getAuthEmailMap(userIds: string[]): Promise<{ resolved: Map<string, string>; failed: string[] }> {
-    const wantedIds = new Set(userIds.filter(Boolean));
+async function getAuthEmailMap(userIds: string[]): Promise<Map<string, string>> {
     const emails = new Map<string, string>();
-    const failed = new Set<string>();
-    if (wantedIds.size === 0) return { resolved: emails, failed: [] };
-
-    await Promise.all([...wantedIds].map(async (listedUserId) => {
-        const { data, error } = await supabase.auth.admin.getUserById(listedUserId);
-        const email = data?.user?.email;
-        if (error) {
-            console.warn("[ADMIN] Failed to fetch top-user email", listedUserId, error.message);
-            failed.add(listedUserId);
-            return;
-        }
-        if (email) emails.set(listedUserId, email);
+    await Promise.all([...new Set(userIds.filter(Boolean))].map(async (userId) => {
+        const { data, error } = await supabase.auth.admin.getUserById(userId);
+        if (error) console.warn("[ADMIN] Failed to fetch top-user email", userId, error.message);
+        else if (data.user?.email) emails.set(userId, data.user.email);
     }));
-
-    if (emails.size === wantedIds.size) return { resolved: emails, failed: [] };
-
-    for (let page = 1; page <= 10 && emails.size < wantedIds.size; page += 1) {
-        const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error) {
-            console.warn("[ADMIN] Failed to list auth users for top-user emails", error.message);
-            break;
-        }
-
-        for (const authUser of data?.users || []) {
-            if (wantedIds.has(authUser.id) && authUser.email) {
-                emails.set(authUser.id, authUser.email);
-                failed.delete(authUser.id);
-            }
-        }
-
-        if (!data?.users || data.users.length < 1000) break;
-    }
-
-    const unresolved = [...wantedIds].filter((id) => !emails.has(id));
-    unresolved.forEach((id) => failed.add(id));
-    return { resolved: emails, failed: [...failed] };
+    return emails;
 }
 
 async function isAdmin(userId: string): Promise<boolean> {
@@ -80,12 +49,6 @@ async function isAdmin(userId: string): Promise<boolean> {
         .eq("user_id", userId)
         .maybeSingle();
     return data?.role === "admin";
-}
-
-async function assertCurrentAdmin(userId: string) {
-    if (!(await isAdmin(userId))) {
-        throw new Error("Admin role no longer active");
-    }
 }
 
 export async function handleRequest(req: Request): Promise<Response> {
@@ -327,7 +290,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             const byUserWithEmail = byUser.map((row) => ({
                 ...row,
-                email: row.email || userEmails.resolved.get(row.user_id) || null,
+                email: row.email || userEmails.get(row.user_id) || null,
             }));
 
             return jsonResponse({
@@ -337,7 +300,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 byFeatureCost,
                 byModel,
                 byUser: byUserWithEmail,
-                emailLookupFailures: userEmails.failed.length,
             }, 200, corsHeaders);
         }
 
@@ -363,11 +325,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                         .select("*", { count: "exact", head: true })
                         .eq("user_id", u.id);
 
-                    const { data: limits } = await supabase
-                        .from("rate_limits")
-                        .select("limit_type, limit_value")
-                        .eq("user_id", u.id);
-
                     const { data: role } = await supabase
                         .from("user_roles")
                         .select("role")
@@ -376,7 +333,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
                     const { data: settings } = await supabase
                         .from("user_settings")
-                        .select("subscription_tier, trial_ends_at, grace_period_ends_at, daily_limit_override")
+                        .select("subscription_tier, trial_ends_at, grace_period_ends_at")
                         .eq("user_id", u.id)
                         .maybeSingle();
 
@@ -384,14 +341,11 @@ export async function handleRequest(req: Request): Promise<Response> {
                         id: u.id,
                         email: u.email,
                         createdAt: u.created_at,
-                        lastSignIn: u.last_sign_in_at,
                         requestCount: count || 0,
-                        limits: limits || [],
                         role: role?.role || "user",
                         subscriptionTier: settings?.subscription_tier || null,
                         trialEndsAt: settings?.trial_ends_at || null,
                         gracePeriodEndsAt: settings?.grace_period_ends_at || null,
-                        dailyLimitOverride: settings?.daily_limit_override ?? null,
                     };
                 })
             );
@@ -401,7 +355,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // GET /admin?action=demo-codes - List demo codes without hashes or raw codes
         if (action === "demo-codes" && req.method === "GET") {
-            await assertCurrentAdmin(user.id);
             const { data, error } = await supabase
                 .from("demo_access_codes")
                 .select(ADMIN_DEMO_CODE_COLUMNS)
@@ -414,14 +367,12 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // POST /admin?action=create-demo-code - Create a code and return its raw value once
         if (action === "create-demo-code" && req.method === "POST") {
-            await assertCurrentAdmin(user.id);
             const body = await req.json().catch(() => ({}));
             if (!body || typeof body !== "object" || Array.isArray(body)) {
                 return jsonResponse({ error: "Request body must be a JSON object" }, 400, corsHeaders);
             }
             const label = typeof body.label === "string" ? body.label.trim() : "";
             const requestedEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-            const role = body.role ?? "user";
             const rawMaxUses = body.maxUses;
             const rawExpiresAt = body.expiresAt;
 
@@ -431,11 +382,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (requestedEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail) || requestedEmail.length > 254)) {
                 return jsonResponse({ error: "Invalid demo email" }, 400, corsHeaders);
-            }
-
-            // Self-service demo codes always provision an ordinary user.
-            if (!isCreatableDemoRole(role)) {
-                return jsonResponse({ error: "Demo codes may only use the user role" }, 400, corsHeaders);
             }
 
             let maxUses: number | null = null;
@@ -475,7 +421,7 @@ export async function handleRequest(req: Request): Promise<Response> {
                         code_hash: codeHash,
                         label,
                         email,
-                        role,
+                        role: "user",
                         expires_at: expiresAt,
                         max_uses: maxUses,
                         created_by: user.id,
@@ -497,7 +443,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // POST /admin?action=disable-demo-code - Disable a code without deleting its audit data
         if (action === "disable-demo-code" && req.method === "POST") {
-            await assertCurrentAdmin(user.id);
             const body = await req.json().catch(() => ({}));
             const id = typeof body.id === "string" ? body.id.trim() : "";
             if (!id) {
@@ -520,7 +465,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // POST /admin?action=reset-demo-code - Reset usage while preserving the code's status
         if (action === "reset-demo-code" && req.method === "POST") {
-            await assertCurrentAdmin(user.id);
             const body = await req.json().catch(() => ({}));
             const id = typeof body.id === "string" ? body.id.trim() : "";
             if (!id) {
@@ -554,7 +498,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 return jsonResponse({ error: "Admins cannot remove or ban their own admin account" }, 400, corsHeaders);
             }
 
-            await assertCurrentAdmin(user.id);
             const { error } = await supabase
                 .from("user_roles")
                 .upsert({
@@ -574,10 +517,9 @@ export async function handleRequest(req: Request): Promise<Response> {
         // POST /admin?action=grant-trial - Gift a trial / pro extension to a user
         if (action === "grant-trial" && req.method === "POST") {
             const body = await req.json();
-            const { userId, days = 30, dailyLimit, notes } = body as {
+            const { userId, days = 30, notes } = body as {
                 userId?: string;
                 days?: number;
-                dailyLimit?: number;
                 notes?: string;
             };
 
@@ -593,17 +535,23 @@ export async function handleRequest(req: Request): Promise<Response> {
             const now = new Date();
             const trialEndsAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
+            // Pro from a promo or demo code lives in these two columns, so a gift
+            // leaves them alone while that Pro still runs. The trial runs beside it
+            // and only matters if it ends later.
+            const { data: current, error: currentError } = await supabase
+                .from("user_settings")
+                .select("subscription_tier, grace_period_ends_at")
+                .eq("user_id", userId)
+                .maybeSingle();
+            if (currentError) throw currentError;
+            const keepsPro = current?.subscription_tier === "pro" && Date.parse(current.grace_period_ends_at ?? "") > now.getTime();
+
             const updatePayload: Record<string, unknown> = {
                 user_id: userId,
-                subscription_tier: "trial",
                 trial_ends_at: trialEndsAt.toISOString(),
-                grace_period_ends_at: null,
+                ...(keepsPro ? {} : { subscription_tier: "trial", grace_period_ends_at: null }),
             };
-            if (Number.isInteger(dailyLimit) && (dailyLimit as number) > 0) {
-                updatePayload.daily_limit_override = dailyLimit;
-            }
 
-            await assertCurrentAdmin(user.id);
             const { error: updateError } = await supabase
                 .from("user_settings")
                 .upsert(updatePayload, { onConflict: "user_id" });
@@ -631,9 +579,8 @@ export async function handleRequest(req: Request): Promise<Response> {
             return jsonResponse({
                 success: true,
                 user_id: userId,
-                subscription_tier: "trial",
+                subscription_tier: keepsPro ? "pro" : "trial",
                 trial_ends_at: trialEndsAt.toISOString(),
-                daily_limit_override: updatePayload.daily_limit_override ?? null,
             }, 200, corsHeaders);
         }
 
@@ -668,7 +615,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 return jsonResponse({ error: "A discount code needs a Stripe promotion code ID (promo_...)" }, 400, corsHeaders);
             }
 
-            await assertCurrentAdmin(user.id);
             const { error } = await supabase.from("promo_codes").insert({
                 code: code.toUpperCase(),
                 type,
@@ -694,7 +640,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 return jsonResponse({ error: "Promo code ID is required" }, 400, corsHeaders);
             }
 
-            await assertCurrentAdmin(user.id);
             const { error } = await supabase.from("promo_codes").update({
                 is_active: isActive,
             }).eq("id", id);
@@ -717,7 +662,9 @@ export async function handleRequest(req: Request): Promise<Response> {
                 .from("subscriptions")
                 .select("user_id, stripe_customer_id, status, current_period_end");
 
-            const { data: authUsers } = await supabase.auth.admin.listUsers();
+            // Without perPage this returns 50 accounts and the rest show as "unknown".
+            const { data: authUsers, error: authUsersError } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+            if (authUsersError) throw authUsersError;
             const emailMap = new Map<string, string>();
             authUsers?.users?.forEach(u => emailMap.set(u.id, u.email || "unknown"));
 
@@ -743,9 +690,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
         console.error("[ADMIN API ERROR]", message.slice(0, 2000));
-        if (message === "Admin role no longer active") {
-            return jsonResponse({ error: message }, 403, corsHeaders);
-        }
         return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
     }
 }

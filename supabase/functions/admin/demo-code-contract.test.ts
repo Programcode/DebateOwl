@@ -5,7 +5,7 @@ for (const [key, value] of Object.entries({
 })) Deno.env.set(key, value);
 
 const { handleRequest } = await import("./index.ts");
-const { getDemoLoginRole, hashDemoCode, isCreatableDemoRole } = await import("../_shared/demo-code.ts");
+const { getDemoLoginRole, hashDemoCode } = await import("../_shared/demo-code.ts");
 
 async function createDemoCode(body: Record<string, unknown>) {
   const inserts: Array<Record<string, unknown>> = [];
@@ -34,7 +34,7 @@ async function createDemoCode(body: Record<string, unknown>) {
   }
 }
 
-Deno.test("create-demo-code returns the raw code once, stores only its hash, and refuses other roles", async () => {
+Deno.test("create-demo-code returns the raw code once, stores only its hash, and always creates an ordinary user", async () => {
   const { inserts, response, payload } = await createDemoCode({ label: "Tournament room" });
   if (response.status !== 201) throw new Error(`create returned ${response.status}: ${JSON.stringify(payload)}`);
   const code = payload.code ?? "";
@@ -49,15 +49,9 @@ Deno.test("create-demo-code returns the raw code once, stores only its hash, and
     throw new Error("the raw code, or the assigned email, reveals the code in the stored row");
   }
 
-  const refused = await createDemoCode({ label: "Tournament room", role: "admin" });
-  if (refused.response.status !== 400 || refused.inserts.length !== 0) {
-    throw new Error(`admin-role demo code returned ${refused.response.status} with ${refused.inserts.length} inserts`);
-  }
-});
-
-Deno.test("create-demo-code only accepts the user role", () => {
-  if (!isCreatableDemoRole("user") || isCreatableDemoRole("admin") || isCreatableDemoRole("banned")) {
-    throw new Error("demo codes must create ordinary users");
+  const asAdmin = await createDemoCode({ label: "Tournament room", role: "admin" });
+  if (asAdmin.inserts.some((inserted) => inserted.role !== "user")) {
+    throw new Error("a requested role must never reach the stored demo code");
   }
 });
 

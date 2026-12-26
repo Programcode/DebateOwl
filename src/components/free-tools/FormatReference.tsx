@@ -1,12 +1,11 @@
 import { formatDuration, type RoundFormat } from '@/lib/free-tools/formats';
 
 /** A format's speech order as a plain table, with prep, what varies, and where the numbers come from. */
-export function FormatReference({ format, headingLevel = 3 }: { format: RoundFormat; headingLevel?: 2 | 3 }) {
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+export function FormatReference({ format }: { format: RoundFormat }) {
   const hasPoi = format.segments.some((segment) => segment.poi);
   return (
     <section aria-labelledby={`format-${format.id}`} className="mt-8">
-      <Heading id={`format-${format.id}`}>{format.name}</Heading>
+      <h3 id={`format-${format.id}`}>{format.name}</h3>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
