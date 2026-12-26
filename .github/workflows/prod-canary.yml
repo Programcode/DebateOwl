@@ -16,6 +16,9 @@ permissions:
   contents: read
   # Reads the Vercel production deployment of the pushed commit.
   deployments: read
+  # Reads Vercel's commit status: a deploy it refuses (the 100-a-day limit)
+  # never becomes a deployment.
+  statuses: read
 
 concurrency:
   group: production-canary
@@ -59,6 +62,12 @@ jobs:
                 echo "::error::Vercel's production deployment of ${SHA} ended in ${state}."
                 exit 1 ;;
             esac
+            refused="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/status" \
+              --jq '[.statuses[] | select(.context == "Vercel – debate-navigator" and (.state == "failure" or .state == "error"))][0].description // ""')"
+            if [ -n "$refused" ]; then
+              echo "::error::Vercel did not deploy ${SHA}, so the live site still runs an older commit: ${refused}"
+              exit 1
+            fi
             sleep 15
           done
           echo "::error::No successful production deployment of ${SHA} after 15 minutes."
