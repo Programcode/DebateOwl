@@ -341,7 +341,7 @@ cmd_drive() {
   export VERIFY_ARTIFACT_DIR="$ARTIFACTS/$run_id" VERIFY_HEAD="$(git rev-parse HEAD)"
   mkdir -p "$VERIFY_ARTIFACT_DIR"
   local status=0
-  npx playwright test --config "$SKILL_DIR/playwright.verify.config.ts" "$filter" "$@" || status=$?
+  python3 "$REPO/scripts/dev/lib/steady-network.py" npx playwright test --config "$SKILL_DIR/playwright.verify.config.ts" "$filter" "$@" || status=$?
   say "EVIDENCE $VERIFY_ARTIFACT_DIR (exit $status)"
   return "$status"
 }

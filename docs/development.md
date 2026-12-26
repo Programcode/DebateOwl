@@ -193,6 +193,10 @@ Choose a free explicit development port. Do not point browser automation at an u
 
 Use the required `CI=1`, `PORT`, and `PLAYWRIGHT_BASE_URL` values. Playwright sets `reuseExistingServer: false`.
 
+### Browser tests fail with `ERR_NETWORK_CHANGED`
+
+Another Docker container started or stopped while Chrome was loading the page. `verify.sh drive`, `npm run verify` and the full database gate already guard against it. When you run Playwright directly, put `python3 scripts/dev/lib/steady-network.py` in front of the command.
+
 ### Local Supabase will not start
 
 Check whether another worktree owns the default containers or ports. Coordinate and stop the existing local stack rather than deleting containers blindly.
