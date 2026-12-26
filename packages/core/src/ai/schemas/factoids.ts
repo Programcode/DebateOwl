@@ -20,7 +20,6 @@ export const CitationSchema = z.object({
   date: z.string().optional(),
   url: SafeWebUrlSchema.optional(),
   verified: z.enum(['verified', 'unverified', 'pending']),
-  verifiedAt: z.string().optional(),
 });
 
 export const FactoidSchema = z.object({

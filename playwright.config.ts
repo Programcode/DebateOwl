@@ -36,11 +36,16 @@ export default defineConfig({
   // shared CI runner it has measured over 3.5s from document to the component
   // that owns the heading, which overruns the 5s default.
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
+  // Tests that open five or more pages take 20 to 45s on GitHub's slower runners.
+  timeout: process.env.CI ? 60_000 : 30_000,
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    // 'retain-on-failure' records every test and discards the passing ones. With
+    // little CPU to spare, that doubled test times and caused timeouts. CI retries,
+    // so it records the first retry instead.
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    video: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
     locale: 'en-US',
   },
   projects: [

@@ -20,7 +20,7 @@ export function nextCheckoutConfirmation(input: {
   if (input.checkout === 'canceled') return 'canceled';
   if (input.checkout !== 'success') return 'ignore';
   if (input.loading) return 'wait';
-  if (input.tier === 'pro' || input.tier === 'legacy_free') return 'confirmed';
+  if (input.tier === 'pro') return 'confirmed';
   if (input.elapsedMs >= CHECKOUT_CONFIRM_WINDOW_MS) return 'slow';
   return 'poll';
 }

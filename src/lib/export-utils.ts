@@ -7,8 +7,8 @@ import type { FactoidsOutput } from './ai/schemas/factoids';
 import type { SparringSession } from './stores/sparring-store';
 import { formatEuropeanDate, formatEuropeanDateTime } from './date-format';
 import { captureProductEvent } from '@/lib/observability';
+import { formatDuration } from '@/lib/free-tools/formats';
 import {
-  formatSparringDuration,
   getSparringCategoryLabel,
   getSparringFormatLabel,
   getSparringSideLabel,
@@ -50,12 +50,12 @@ export async function exportCaseToDocx(result: GenerateOutput): Promise<boolean>
       ? i18n.t('export.proposition')
       : result.metadata.side === 'con'
         ? i18n.t('export.opposition')
-        : 'Unknown';
-    const formatLabel = result.metadata.format ? result.metadata.format.toUpperCase() : 'UNKNOWN';
+        : i18n.t('export.unknown');
+    const formatLabel = result.metadata.format?.toUpperCase() || i18n.t('export.unknown');
     const generatedAtDate = result.metadata.generatedAt ? new Date(result.metadata.generatedAt) : null;
     const generatedAtText = generatedAtDate && !Number.isNaN(generatedAtDate.getTime())
       ? formatEuropeanDate(generatedAtDate)
-      : 'Unknown';
+      : i18n.t('export.unknown');
 
     const heading = (text: string, before = 0) =>
       new Paragraph({ text: text.toUpperCase(), heading: HeadingLevel.HEADING_2, ...(before ? { spacing: { before } } : {}) });
@@ -119,9 +119,9 @@ export async function exportCaseToDocx(result: GenerateOutput): Promise<boolean>
               children: [
                 new TextRun({ text: `${i18n.t('export.side')}: `, bold: true }),
                 new TextRun(sideLabel),
-                new TextRun({ text: " | Format: ", bold: true }),
+                new TextRun({ text: ` | ${i18n.t('export.sparringFormat')}: `, bold: true }),
                 new TextRun(formatLabel),
-                new TextRun({ text: " | Date: ", bold: true }),
+                new TextRun({ text: ` | ${i18n.t('export.date')}: `, bold: true }),
                 new TextRun(generatedAtText),
               ],
               spacing: { after: 400 },
@@ -169,7 +169,7 @@ export async function exportAttackToDocx(result: AttackOutput): Promise<boolean>
     const weaknessesSection = weaknesses.length > 0
       ? weaknesses.flatMap((w, i) => [
         new Paragraph({
-          children: [new TextRun({ text: `${i + 1}. [${w.severity?.toUpperCase()}] ${w.description}`, bold: true })],
+          children: [new TextRun({ text: `${i + 1}. [${i18n.t(`attackResults.${w.severity}`).toUpperCase()}] ${w.description}`, bold: true })],
           spacing: { before: 200, after: 100 },
         }),
         new Paragraph({
@@ -194,7 +194,7 @@ export async function exportAttackToDocx(result: AttackOutput): Promise<boolean>
           children: [new TextRun({ text: f.name, bold: true })],
           spacing: { before: 100, after: 50 },
         }),
-        new Paragraph({ text: `Location: ${f.location}`, spacing: { after: 50 } }),
+        new Paragraph({ text: `${i18n.t('export.location')}: ${f.location}`, spacing: { after: 50 } }),
         new Paragraph({ text: f.explanation, spacing: { after: 150 } }),
       ])
       : [new Paragraph({ text: i18n.t('export.noFallacies'), spacing: { after: 200 } })];
@@ -203,11 +203,11 @@ export async function exportAttackToDocx(result: AttackOutput): Promise<boolean>
     const crossExSection = crossEx.length > 0
       ? crossEx.flatMap((q, i) => [
         new Paragraph({
-          children: [new TextRun({ text: `Q${i + 1}: ${q.question}`, bold: true })],
+          children: [new TextRun({ text: `${i + 1}. ${q.question}`, bold: true })],
           spacing: { before: 100, after: 50 },
         }),
-        new Paragraph({ text: `Purpose: ${q.purpose}`, spacing: { after: 50 } }),
-        new Paragraph({ text: `Expected Trap: ${q.expectedTrap}`, spacing: { after: 150 } }),
+        new Paragraph({ text: `${i18n.t('export.purpose')}: ${q.purpose}`, spacing: { after: 50 } }),
+        new Paragraph({ text: `${i18n.t('export.expectedTrap')}: ${q.expectedTrap}`, spacing: { after: 150 } }),
       ])
       : [new Paragraph({ text: i18n.t('export.noCrossEx'), spacing: { after: 200 } })];
 
@@ -271,10 +271,10 @@ export async function exportBrainstormToDocx(result: BrainstormOutput): Promise<
     // Top Five
     const topFive = result.topFive || [];
     if (topFive.length > 0) {
-      children.push(new Paragraph({ text: "TOP 5 ARGUMENT ANGLES", heading: HeadingLevel.HEADING_2 }));
+      children.push(new Paragraph({ text: i18n.t('export.topArgumentAngles').toUpperCase(), heading: HeadingLevel.HEADING_2 }));
       topFive.forEach(item => {
         children.push(new Paragraph({
-          children: [new TextRun({ text: `#${item.rank}: ${item.idea?.title || 'Untitled'}`, bold: true })],
+          children: [new TextRun({ text: `#${item.rank}: ${item.idea?.title || i18n.t('brainstormResults.untitled')}`, bold: true })],
           spacing: { before: 150, after: 50 },
         }));
         children.push(new Paragraph({ text: item.idea?.description || '', spacing: { after: 50 } }));
@@ -288,7 +288,7 @@ export async function exportBrainstormToDocx(result: BrainstormOutput): Promise<
     // Mind Map
     const mindmap = result.mindmap || [];
     if (mindmap.length > 0) {
-      children.push(new Paragraph({ text: "ARGUMENT MAP", heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }));
+      children.push(new Paragraph({ text: i18n.t('export.argumentCategories').toUpperCase(), heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }));
       mindmap.forEach(category => {
         children.push(new Paragraph({
           children: [new TextRun({ text: category.category, bold: true })],
@@ -306,7 +306,7 @@ export async function exportBrainstormToDocx(result: BrainstormOutput): Promise<
     // Buckets
     const buckets = result.buckets || [];
     if (buckets.length > 0) {
-      children.push(new Paragraph({ text: "ARGUMENT BUCKETS", heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }));
+      children.push(new Paragraph({ text: i18n.t('export.strategicBuckets').toUpperCase(), heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }));
       buckets.forEach(bucket => {
         children.push(new Paragraph({
           children: [new TextRun({ text: bucket.name, bold: true })],
@@ -322,7 +322,7 @@ export async function exportBrainstormToDocx(result: BrainstormOutput): Promise<
     // Next Steps
     const nextSteps = result.nextSteps || [];
     if (nextSteps.length > 0) {
-      children.push(new Paragraph({ text: "NEXT STEPS", heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }));
+      children.push(new Paragraph({ text: i18n.t('export.recommendedNextSteps').toUpperCase(), heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }));
       nextSteps.forEach((step, i) => {
         children.push(new Paragraph({ text: `${i + 1}. ${step}`, spacing: { after: 75 } }));
       });
@@ -372,7 +372,7 @@ export async function exportFactoidsToDocx(result: FactoidsOutput): Promise<bool
         new Paragraph({
           children: [
             new TextRun({ text: `${i18n.t('export.source')}: `, italics: true }),
-            new TextRun(`${f.citation?.title || 'Unknown'} - ${f.citation?.publisher || 'Unknown'}`),
+            new TextRun(`${f.citation?.title || i18n.t('export.unknown')} - ${f.citation?.publisher || i18n.t('export.unknown')}`),
           ],
           spacing: { after: 200 },
         }),
@@ -394,10 +394,10 @@ export async function exportFactoidsToDocx(result: FactoidsOutput): Promise<bool
             alignment: AlignmentType.CENTER,
             spacing: { after: 400 },
           }),
-          new Paragraph({ text: "FACTS & EVIDENCE", heading: HeadingLevel.HEADING_2 }),
+          new Paragraph({ text: i18n.t('export.keyFactsAndEvidence').toUpperCase(), heading: HeadingLevel.HEADING_2 }),
           ...factoidsSection,
           ...(warningsSection.length > 0 ? [
-            new Paragraph({ text: "WARNINGS", heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }),
+            new Paragraph({ text: i18n.t('export.warnings').toUpperCase(), heading: HeadingLevel.HEADING_2, spacing: { before: 400 } }),
             ...warningsSection,
           ] : []),
         ],
@@ -550,7 +550,7 @@ export async function exportSparringToDocx(session: SparringSession): Promise<bo
       [i18n.t('export.side'), getSparringSideLabel(session.userSide)],
       [i18n.t('export.sparringDifficulty'), i18n.t(`sparring.difficulty.${session.difficulty}`, session.difficulty)],
       [i18n.t('export.sparringCompleted'), formatEuropeanDateTime(session.updatedAt)],
-      [i18n.t('export.sparringTimeUsed'), `${formatSparringDuration(totalTimeUsedSeconds)} / ${formatSparringDuration(totalTimeLimitSeconds)}`],
+      [i18n.t('export.sparringTimeUsed'), `${formatDuration(totalTimeUsedSeconds)} / ${formatDuration(totalTimeLimitSeconds)}`],
     ].map(([label, value]) => new Paragraph({
       children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value)],
       spacing: { after: 100 },
@@ -611,7 +611,7 @@ export async function exportSparringToDocx(session: SparringSession): Promise<bo
             new TextRun({ text: `${i18n.t('export.side')}: `, bold: true }),
             new TextRun(getSparringSideLabel(speech.side)),
             new TextRun({ text: `   ${i18n.t('export.sparringTimeUsed')}: `, bold: true }),
-            new TextRun(`${formatSparringDuration(speech.timeUsedSeconds)} / ${formatSparringDuration(speech.timeLimitSeconds)}`),
+            new TextRun(`${formatDuration(speech.timeUsedSeconds)} / ${formatDuration(speech.timeLimitSeconds)}`),
           ],
           spacing: { after: 75 },
         }),

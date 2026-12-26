@@ -13,7 +13,6 @@ const STATE_BADGES: Record<BillingStateName, { labelKey: string; color: string }
   pro: { labelKey: 'settings.tierPro', color: 'border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300' },
   pro_canceling: { labelKey: 'settings.tierPro', color: 'border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300' },
   payment_failed: { labelKey: 'settings.tierPaymentFailed', color: 'border-destructive/30 bg-destructive/10 text-destructive' },
-  legacy_free: { labelKey: 'settings.tierLegacyFree', color: 'border-success/30 bg-success/15 text-success-text' },
   trial_ended: { labelKey: 'settings.tierExpired', color: 'border-destructive/30 bg-destructive/10 text-destructive' },
   subscription_ended: { labelKey: 'settings.tierExpired', color: 'border-destructive/30 bg-destructive/10 text-destructive' },
 };

@@ -13,9 +13,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "btn-primary",
+        default: "",
         accent: "btn-accent",
-        success: "btn-success",
         destructive: "btn-destructive",
         outline: "btn-outline",
         secondary: "btn-secondary",

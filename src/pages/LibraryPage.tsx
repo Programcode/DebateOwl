@@ -240,6 +240,7 @@ export default function LibraryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [folderRenameValue, setFolderRenameValue] = useState('');
   const [sortBy, setSortBy] = useState<'smart' | 'mostUsed' | 'importance' | 'strength' | 'newest' | 'oldest' | 'title' | 'folder'>('smart');
   const [importUrl, setImportUrl] = useState('');
@@ -272,7 +273,7 @@ export default function LibraryPage() {
     content: content.trim() ? undefined : t('libraryPage.contentRequired', 'Add the source text.'),
   });
 
-  const showSaveError = (error: unknown) => {
+  const showSaveError = (error: unknown, title = t('libraryPage.saveFailed', 'Could not save this source.')) => {
     if (error instanceof DuplicateSourceError) {
       toast({
         title: t('libraryPage.duplicateSource', 'Source already in library'),
@@ -282,7 +283,7 @@ export default function LibraryPage() {
       return;
     }
     toast({
-      title: t('libraryPage.saveFailed', 'Could not save this source.'),
+      title,
       description: error instanceof DebateRequiredError
         ? t('debate.sourceNeedsDebate', 'Start or select a debate before saving sources.')
         : browserIsOffline() || isBrowserNetworkFailure(error)
@@ -392,7 +393,7 @@ export default function LibraryPage() {
     const trimmedOrigin = importPreview.origin?.trim();
     // Web pages are matched by their normalized URL in the store; files by name here.
     if (importPreview.type === 'file' && trimmedOrigin && sourceLibrary.some(existing => existing.origin?.trim().toLowerCase() === trimmedOrigin.toLowerCase())) {
-      showSaveError(new DuplicateSourceError(''));
+      showSaveError(new DuplicateSourceError());
       return;
     }
     setIsSavingSource(true);
@@ -551,11 +552,21 @@ export default function LibraryPage() {
   useEffect(() => {
     setFolderRenameValue(selectedFolder === 'all' ? '' : selectedFolder);
   }, [selectedFolder]);
-  const handleCreateFolder = () => {
+  const showFolderError = (error: unknown) => showSaveError(error, t('libraryPage.folderUpdateFailed', 'Could not change this folder'));
+  const handleCreateFolder = async () => {
     const folder = newFolderName.trim();
-    if (!folder) return;
-    void createSourceFolder(folder);
-    setNewSource({ ...newSource, folder });
+    if (!folder || isCreatingFolder) return;
+    setIsCreatingFolder(true);
+    try {
+      // The folder opens only once it exists; selecting it earlier falls back to all sources.
+      await createSourceFolder(folder);
+    } catch (error) {
+      showSaveError(error, t('libraryPage.folderCreateFailed', 'Could not create this folder'));
+      return;
+    } finally {
+      setIsCreatingFolder(false);
+    }
+    setNewSource((source) => ({ ...source, folder }));
     setSelectedFolder(folder);
     setNewFolderName('');
     setNewFolderOpen(false);
@@ -611,11 +622,16 @@ export default function LibraryPage() {
       setMergeTarget(nextName);
       return;
     }
-    await renameFolderTo(selectedFolder, nextName);
+    await renameFolderTo(selectedFolder, nextName).catch(showFolderError);
   };
   const handleDeleteSelectedFolder = async () => {
     if (selectedFolder === 'all' || selectedFolder === 'General') return;
-    await deleteSourceFolder(selectedFolder, 'move-to-general');
+    try {
+      await deleteSourceFolder(selectedFolder, 'move-to-general');
+    } catch (error) {
+      showFolderError(error);
+      return;
+    }
     setSelectedFolder('General');
     toast({ title: t('libraryPage.folderDeleted', 'Folder deleted'), description: t('libraryPage.folderDeletedDesc', 'Sources were moved to General.') });
   };
@@ -743,14 +759,14 @@ export default function LibraryPage() {
                         value={newFolderName}
                         onChange={(e) => setNewFolderName(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleCreateFolder();
+                          if (e.key === 'Enter') void handleCreateFolder();
                         }}
                       />
                       <Button
                         type="button"
                         size="icon"
-                        onClick={handleCreateFolder}
-                        disabled={!newFolderName.trim()}
+                        onClick={() => void handleCreateFolder()}
+                        disabled={!newFolderName.trim() || isCreatingFolder}
                         aria-label={t('libraryPage.createFolder', 'Create folder')}
                       >
                         <Check className="h-4 w-4" />
@@ -1036,7 +1052,7 @@ export default function LibraryPage() {
                           <Pencil className="h-4 w-4" />
                         </Button>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button type="button" variant="outline" size="sm" onClick={() => void handleSetSelectedFolderActive(true)}>
                           <ShieldCheck className="mr-2 h-4 w-4" />
                           {t('libraryPage.activateFolder', 'Activate')}
