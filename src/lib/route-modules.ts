@@ -36,7 +36,6 @@ export const routeLoaders = {
   "/about": cacheLoader(() => import("@/pages/AboutPage")),
   "/contact": cacheLoader(() => import("@/pages/ContactPage")),
   "/press": cacheLoader(() => import("@/pages/PressPage")),
-  "/expocit/sources": cacheLoader(() => import("@/pages/SourcesPage")),
   "/ai-debate": cacheLoader(() => import("@/pages/AiDebatePage")),
   "/motion": cacheLoader(() => import("@/pages/DailyMotionArchivePage")),
   "/motion/:number": cacheLoader(() => import("@/pages/DailyMotionPage")),
