@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, useEffect } fr
 import { useTranslation } from 'react-i18next';
 import ReactFlow, {
     Node,
+    Edge,
     Controls,
     ControlButton,
     Background,
@@ -200,6 +201,8 @@ function CanvasControlsBar() {
 }
 
 const FIT_VIEW: FitViewOptions = { padding: 0.2 };
+// React Flow only listens for Backspace; Windows and Linux students press Delete, as the help text says.
+const DELETE_KEYS = ['Backspace', 'Delete'];
 
 // Toolbar buttons show only their icon on phones; the text stays as their name.
 const COMPACT_LABEL = 'sr-only sm:not-sr-only';
@@ -297,6 +300,9 @@ export default function FlowchartPage() {
             target: nodeTitles.get(edge.target) || edge.target,
         }),
     })), [edges, nodeTitles, t]);
+
+    // Every chart hangs off its thesis, so the keyboard cannot delete it either. Saved charts keep plain nodes.
+    const canvasNodes = useMemo(() => nodes.map((node) => (node.id === 'thesis' ? { ...node, deletable: false } : node)), [nodes]);
 
     // Save/Load dialog states
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
@@ -546,28 +552,49 @@ export default function FlowchartPage() {
         setIsAddDialogOpen(true);
     }, [t]);
 
-    // Deleting a node acts at once; Undo puts the node and its edges back.
-    const deleteSelectedNode = useCallback(() => {
-        if (!selectedNode || selectedNode === 'thesis') return;
-        const removedNode = nodes.find((n) => n.id === selectedNode);
-        if (!removedNode) return;
-        const removedEdges = edges.filter((e) => e.source === selectedNode || e.target === selectedNode);
-        setNodes((nds) => nds.filter((n) => n.id !== selectedNode));
-        setEdges((eds) => eds.filter((e) => e.source !== selectedNode && e.target !== selectedNode));
-        setSelectedNode(null);
+    // Deleting acts at once; Undo puts the nodes and edges back.
+    const offerUndo = useCallback((label: string, removedNodes: Node<FlowNodeData>[], removedEdges: Edge[]) => {
         const version = chartVersion.current;
-        const undo = toast(t('flowchart.nodeDeletedNamed', { label: nodeLabel(removedNode.data, t), defaultValue: 'Deleted {{label}}' }), {
+        const undo = toast(t('flowchart.nodeDeletedNamed', { label, defaultValue: 'Deleted {{label}}' }), {
             action: {
                 label: t('common.undo', 'Undo'),
                 onClick: () => {
                     if (chartVersion.current !== version) return;
-                    setNodes((nds) => (nds.some((n) => n.id === removedNode.id) ? nds : [...nds, removedNode]));
+                    setNodes((nds) => [...nds, ...removedNodes.filter((node) => !nds.some((n) => n.id === node.id))]);
                     setEdges((eds) => [...eds, ...removedEdges.filter((edge) => !eds.some((e) => e.id === edge.id))]);
                 },
             },
         });
         undoToasts.current.add(undo);
-    }, [selectedNode, nodes, edges, setNodes, setEdges, t]);
+    }, [setNodes, setEdges, t]);
+
+    // The keyboard and the Delete button both end here. `nodes` and `edges` still hold what is going.
+    const handleNodesDelete = useCallback((removed: Node[]) => {
+        const ids = new Set(removed.map((node) => node.id));
+        const removedNodes = nodes.filter((node) => ids.has(node.id));
+        setSelectedNode((current) => (current && ids.has(current) ? null : current));
+        offerUndo(
+            removedNodes.map((node) => nodeLabel(node.data, t)).join(', '),
+            removedNodes,
+            // An edge selected with the nodes went with them.
+            edges.filter((edge) => ids.has(edge.source) || ids.has(edge.target) || edge.selected),
+        );
+    }, [nodes, edges, offerUndo, t]);
+
+    const handleEdgesDelete = useCallback((removed: Edge[]) => {
+        // A selected node takes its edges with it, and its own Undo brings them back.
+        if (nodes.some((node) => node.selected && node.id !== 'thesis')) return;
+        const ids = new Set(removed.map((edge) => edge.id));
+        offerUndo(removed.map((edge) => edge.ariaLabel).join(', '), [], edges.filter((edge) => ids.has(edge.id)));
+    }, [nodes, edges, offerUndo]);
+
+    const deleteSelectedNode = useCallback(() => {
+        const removedNode = nodes.find((node) => node.id === selectedNode);
+        if (!removedNode || removedNode.id === 'thesis') return;
+        setNodes((nds) => nds.filter((n) => n.id !== removedNode.id));
+        setEdges((eds) => eds.filter((e) => e.source !== removedNode.id && e.target !== removedNode.id));
+        handleNodesDelete([removedNode]);
+    }, [selectedNode, nodes, setNodes, setEdges, handleNodesDelete]);
 
     const autoLayout = useCallback(() => {
         const lanes: Record<NodeType, number> = {
@@ -915,11 +942,14 @@ export default function FlowchartPage() {
                             // The page scrolls under the wheel; zoom uses pinch, the controls, or Ctrl+wheel.
                             zoomOnScroll={false}
                             preventScrolling={false}
-                            nodes={nodes}
+                            nodes={canvasNodes}
                             edges={labelledEdges}
                             onNodesChange={onNodesChange}
                             onEdgesChange={onEdgesChange}
                             onConnect={onConnect}
+                            deleteKeyCode={DELETE_KEYS}
+                            onNodesDelete={handleNodesDelete}
+                            onEdgesDelete={handleEdgesDelete}
                             onNodeClick={(_, node) => setSelectedNode(node.id)}
                             onNodeDoubleClick={(_, node) => openEditDialog(node as Node<FlowNodeData>)}
                             onPaneClick={() => setSelectedNode(null)}
