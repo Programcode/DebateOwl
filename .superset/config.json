@@ -1,5 +1,0 @@
-{
-  "setup": ["./.superset/install.sh"],
-  "run": ["./.superset/dev.sh"],
-  "teardown": ["./.superset/teardown.sh"]
-}

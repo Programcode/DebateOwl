@@ -17,7 +17,7 @@ A pull request gets one check, [`.github/workflows/deploy.yml`](../.github/workf
 - `check`, on every pull request and every push to `main`: `npm run docs:check`, `npm run lint`, `npm run typecheck`, the guards (`npm test`), `npm run test:edge` under Deno 2.9.6, and `npm run build`. The build fails on broken links, JSON-LD, heading order and bundle boundaries, so this job is what catches a broken build before Vercel does.
 - `browser-smoke`, on pull requests only: the Playwright tests tagged `@smoke` on desktop Chromium, port `18080`. They check that the app boots, that sign-in works, that every public and signed-in page renders without errors, and that the first-run tour starts a debate.
 
-[`.github/workflows/database.yml`](../.github/workflows/database.yml) runs on pull requests that change migrations, `supabase/tests/`, the seed, `supabase/config.toml`, the database scripts, or the gate. The pull-request job runs `./.superset/db-gate.sh --db-only`, which starts Postgres alone and runs pgTAP and the concurrency scripts, in about 2 minutes.
+[`.github/workflows/database.yml`](../.github/workflows/database.yml) runs on pull requests that change migrations, `supabase/tests/`, the seed, `supabase/config.toml`, the database scripts, or the gate. The pull-request job runs `scripts/dev/db-gate.sh --db-only`, which starts Postgres alone and runs pgTAP and the concurrency scripts, in about 2 minutes.
 
 Weekly and on-demand suites, staggered so no two start local Supabase on the same day (each start pulls the Supabase images from `public.ecr.aws`, whose anonymous data limit failed the Database run on 2026-10-30):
 
@@ -35,7 +35,7 @@ See [testing.md](testing.md) for what each proves. A week is a long time for a r
 
 ## When GitHub Actions cannot run
 
-If Actions jobs fail within 2 to 5 seconds with no runner and no logs, Actions is usually unavailable or blocked by billing. Nothing ran, so nothing passed or failed. Until Actions is restored, run `npm run verify` and `./.superset/db-gate.sh` locally at the final head, record the exact results in the PR, and say that CI did not run. Do not describe a local pass as green CI.
+If Actions jobs fail within 2 to 5 seconds with no runner and no logs, Actions is usually unavailable or blocked by billing. Nothing ran, so nothing passed or failed. Until Actions is restored, run `npm run verify` and `scripts/dev/db-gate.sh` locally at the final head, record the exact results in the PR, and say that CI did not run. Do not describe a local pass as green CI.
 
 ## Frontend hosting on Vercel
 

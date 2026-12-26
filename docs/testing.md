@@ -110,12 +110,12 @@ Run this after `npm run build`; `npm run verify` runs it right after its build s
 ## Credential-free browser gate
 
 ```bash
-P=$(bash .superset/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e
+P=$(bash scripts/dev/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e
 ```
 
 Pull requests run only tests tagged `@smoke` on desktop Chromium (`npm run test:e2e:smoke`, 26 tests): the startup shell, Login, every public and signed-in page in English, and the first-run tour. Each test pays a full page load from the dev server, about 6 seconds on a 2-CPU runner, so the set stays small enough for a 3-minute check. Tool journeys (Crossfire, Sparring, the free tools, layout regressions) run in the weekly suite. Tag a test `@smoke` only when a break there would stop most users and nothing else on the pull request would catch it.
 
-`.superset/e2e-port.sh` gives each worktree its own port from `18100-18179`, recorded in `~/.superset/debatelab-ports/allocations.json`, so two worktrees can run the gate at once. Without `PORT`, Playwright falls back to `18080`. Playwright starts a new Vite server on that port and runs:
+`scripts/dev/e2e-port.sh` gives each worktree its own port from `18100-18179`, remembered across runs, so two worktrees can run the gate at once. Without `PORT`, Playwright falls back to `18080`. Playwright starts a new Vite server on that port and runs:
 
 - desktop Chromium at 1280 by 800
 - mobile Chromium using the Pixel 5 device profile
@@ -167,19 +167,13 @@ Requirements:
 - Supabase CLI 2.121.0, pinned in `package.json` (`npm ci` installs it)
 - a free local stack slot (two worktrees can run at once)
 
-In Superset, run:
+Run:
 
 ```bash
-./.superset/db-gate.sh
+scripts/dev/db-gate.sh
 ```
 
-The wrapper acquires the first free local stack slot, starts local Supabase without the services no test uses (Studio, postgres-meta, analytics, the pooler and Realtime; the list is `SUPABASE_START_EXCLUDE` in `.superset/lib/slot.sh`), runs `npm run test:db`, then holds that slot while a controlled Mailpit relay, collaboration process, fake model provider, and Vite client run the real-Auth desktop/mobile workspace and full-stack feature journeys. The `Database` workflow runs this full gate weekly and on demand, and retains its logs and browser traces on failure. It stops every owned process and the stack on exit, including after failure. To run only the database portion under the same slot lock, use `./.superset/db-gate.sh --db-only`: it starts Postgres alone (`supabase db start`), which pgTAP and the database scripts need and nothing more, in about 35 seconds locally. Pull requests that change the schema run this. Outside Superset, run it with:
-
-```bash
-npx supabase db start
-npm run test:db
-npx supabase stop --no-backup
-```
+The wrapper acquires the first free local stack slot, starts local Supabase without the services no test uses (Studio, postgres-meta, analytics, the pooler and Realtime; the list is `SUPABASE_START_EXCLUDE` in `scripts/dev/lib/slot.sh`), runs `npm run test:db`, then holds that slot while a controlled Mailpit relay, collaboration process, fake model provider, and Vite client run the real-Auth desktop/mobile workspace and full-stack feature journeys. The `Database` workflow runs this full gate weekly and on demand, and retains its logs and browser traces on failure. It stops every owned process and the stack on exit, including after failure. To run only the database portion under the same slot lock, use `scripts/dev/db-gate.sh --db-only`: it starts Postgres alone (`supabase db start`), which pgTAP and the database scripts need and nothing more, in about 35 seconds locally. Pull requests that change the schema run this.
 
 The stack replays migrations and runs pgTAP tests. The browser portion creates isolated local users and deletes them, captures mail only in local Mailpit, restarts the collaboration process, and proves recovery and revocation. `CREATE INDEX CONCURRENTLY` requires the stated CLI floor so it runs outside the migration batch.
 
@@ -212,7 +206,7 @@ To check one feature by hand, or keep evidence for a change, use the same stack 
 ### Live provider journeys
 
 ```bash
-LIVE_PROVIDERS=1 LIVE_OPENROUTER_API_KEY=... LIVE_EXA_API_KEY=... ./.superset/db-gate.sh
+LIVE_PROVIDERS=1 LIVE_OPENROUTER_API_KEY=... LIVE_EXA_API_KEY=... scripts/dev/db-gate.sh
 ```
 
 Live mode uses the same locked stack but skips pgTAP and the fake-provider specs. It runs `e2e/live/` on desktop Chromium against real OpenRouter, Jev, and Exa. Imported web pages are fetched live too. The fake provider becomes a recording proxy. It forwards every chat call to OpenRouter with the model pinned to `LIVE_MODEL` (default `anthropic/claude-haiku-5.5`; CI reads the `LIVE_MODEL` repository variable, which is unset), passes Jev decisions through unchanged, sends at most `MAX_CONCURRENT_UPSTREAM` (4) chat calls at once because production shares the Anthropic account's limit, and refuses calls past `MAX_UPSTREAM_CALLS` (200). Every rewritten call leaves pinned to the Anthropic provider with `allow_fallbacks: false`, so it bills DebateOwl's Anthropic key (BYOK in OpenRouter) and never OpenRouter credits. The gate, `verify.sh`, and the proxy refuse a `LIVE_MODEL` outside `anthropic/`, except `as-requested` for the model matrix. The default is also the Basic catalog default, so a live run that selects it cannot be told apart from the pin by the upstream model alone; recipes check the requested model instead. Anthropic is its only provider, so an outage or an exhausted key fails the gate instead of failing over.
@@ -231,7 +225,7 @@ A live failure means the pipeline broke with this model. It does not prove how p
 ### Model matrix
 
 ```bash
-LIVE_PROVIDERS=1 LIVE_MODEL=as-requested LIVE_OPENROUTER_API_KEY=... LIVE_EXA_API_KEY=... ./.superset/db-gate.sh
+LIVE_PROVIDERS=1 LIVE_MODEL=as-requested LIVE_OPENROUTER_API_KEY=... LIVE_EXA_API_KEY=... scripts/dev/db-gate.sh
 ```
 
 `LIVE_MODEL=as-requested` switches the gate to `e2e/model-matrix/`. The proxy forwards whatever model the Edge Function chose, and the spec picks each model in `MODEL_CATALOG` from the Generate page's model menu and generates one researched case. A model that exhausts the `ai` function's shared 130-second request budget or returns invalid JSON fails its test. Each test prints the provider latency (`latency <model>: <ms>`) so the run log shows how close each model gets to the budget.
@@ -295,7 +289,7 @@ The last two checks are the only production writes, and they touch only the cana
 
 `.github/workflows/prod-canary.yml` runs after every push to `main`, daily at 06:41 UTC, and on demand. A push run first waits, up to 15 minutes, for Vercel's production deployment of that commit to the `debate-navigator` project (GitHub environment `Production – debate-navigator`), and skips when `main` moves on first, because the newer commit's run checks the newer deployment. Main can deploy more than 10 times a day, so push runs set `CANARY_AI_REQUESTS=false` and skip the two AI checks. The signed-in session check still runs after every deployment. Only the daily and manual runs make real AI requests: two per run, plus at most two retries. It reads the password and email from secrets and the public anon key from the `PROD_SUPABASE_ANON_KEY` repository variable.
 
-Local gates support two simultaneous worktrees. Slot 1 keeps ports beginning at `54321` and `~/.superset/debatelab-db.lock`; slot 2 adds 100 to every enabled port and uses `~/.superset/debatelab-db.slot2.lock`. [`.superset/lib/slot.sh`](../.superset/lib/slot.sh) owns the port and subnet table. Each slot reserves a Docker subnet (`10.254.231.0/24` or `10.254.232.0/24`) so the second stack avoids the Pi's Tailscale route. `DEBATELAB_STACK_SLOTS=1` restores single-slot allocation. Both entry points wait up to 600 seconds when all enabled slots are held. Stale plain files, dead owner pids, and directories without a PID older than 120 seconds are reclaimed. Python 3 standard-library kernel locks serialize recovery and PID publication; persistent `.guard` files do not claim a slot and must remain in place. Local verify builds and the full gate browser phase share `~/.superset/debatelab-heavy.lock` through `bash .superset/heavy.sh`; CI and hosts without `flock` skip this lock. The task that starts it must stop it before finishing or abandoning the run. Use `supabase stop --no-backup` unless another active task explicitly owns the same stack.
+Local gates support two simultaneous worktrees. Slot 1's Supabase ports begin at `24320`, below the range the system gives outgoing connections; slot 2 adds 100 to every enabled port. [`scripts/dev/lib/slot.sh`](../scripts/dev/lib/slot.sh) owns the port and subnet table. Each slot reserves a Docker subnet (`10.254.231.0/24` or `10.254.232.0/24`) so the second stack avoids the Pi's Tailscale route. `DEBATELAB_STACK_SLOTS=1` restores single-slot allocation. Both entry points wait up to 600 seconds when all enabled slots are held. Stale plain files, dead owner pids, and directories without a PID older than 120 seconds are reclaimed. Python 3 standard-library kernel locks serialize recovery and PID publication; persistent `.guard` files do not claim a slot and must remain in place. Local verify builds and the full gate browser phase share one lock through `bash scripts/dev/heavy.sh`; CI and hosts without `flock` skip this lock. The task that starts it must stop it before finishing or abandoning the run. Use `supabase stop --no-backup` unless another active task explicitly owns the same stack.
 
 Never substitute a staging or production project for this gate.
 
@@ -310,7 +304,7 @@ npx playwright install --with-deps webkit
 Run:
 
 ```bash
-P=$(bash .superset/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e:webkit
+P=$(bash scripts/dev/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e:webkit
 ```
 
 This is the Safari-engine smoke gate. State explicitly when it did not run.
@@ -379,7 +373,7 @@ Before calling CI green:
 3. wait for every required check to reach a terminal state;
 4. report billing, minutes, provider, or infrastructure failures as external exceptions rather than passes.
 
-When Actions cannot run at all, the local `npm run verify` and `./.superset/db-gate.sh` results at the final head are the evidence. Record them in the PR and state that CI did not run. See [operations.md](operations.md#when-github-actions-cannot-run).
+When Actions cannot run at all, the local `npm run verify` and `scripts/dev/db-gate.sh` results at the final head are the evidence. Record them in the PR and state that CI did not run. See [operations.md](operations.md#when-github-actions-cannot-run).
 
 ## What each result does not prove
 

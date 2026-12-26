@@ -19,7 +19,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$DIR/lib/lock.sh"
 source "$DIR/lib/slot.sh"
 source "$DIR/lib/supabase-cli.sh"
-use_pinned_supabase_cli "$(cd "$DIR/.." && pwd)"
+use_pinned_supabase_cli "$(cd "$DIR/../.." && pwd)"
 
 # LIVE_PROVIDERS=1 runs e2e/live against real OpenRouter, Jev, and Exa instead of
 # the fake provider. It needs LIVE_OPENROUTER_API_KEY and LIVE_EXA_API_KEY.
@@ -122,7 +122,7 @@ if [ -z "$mailer_host" ]; then
 fi
 LOCAL_SERVICE_ROLE_KEY="$service_role_key" \
 LOCAL_MAILER_HOST="$mailer_host" \
-  node scripts/workspace-test-env.mjs .superset/workspace-test.env "$runtime_dir/function.env"
+  node scripts/workspace-test-env.mjs scripts/dev/workspace-test.env "$runtime_dir/function.env"
 provider_mode=()
 if [ "$LIVE_PROVIDERS" = 1 ]; then
   # printf is a builtin, so the keys never appear in a process list or log.
@@ -186,6 +186,6 @@ SUPABASE_URL="$api_url" \
 SUPABASE_ANON_KEY="$anon_key" \
 FAKE_OPENROUTER_URL="$FAKE_OPENROUTER_URL" \
 LIVE_MODEL="$LIVE_MODEL" \
-DEMO_CODE_PEPPER="$(sed -n 's/^DEMO_CODE_PEPPER=//p' .superset/workspace-test.env)" \
+DEMO_CODE_PEPPER="$(sed -n 's/^DEMO_CODE_PEPPER=//p' scripts/dev/workspace-test.env)" \
 PLAYWRIGHT_BASE_URL="$app_origin" \
   bash "$DIR/heavy.sh" npx playwright test --config=playwright.workspace.config.ts "${test_selection[@]}"
