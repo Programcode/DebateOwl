@@ -4,11 +4,10 @@
 //   1. PRODUCT_IDENTITY  who the assistant is (includes humanizer rules)
 //   2. feature task      what this feature produces (per-feature schema)
 //   3. OUTPUT RULES      JSON-only contract, single-sourced
-//   4. admin             operator instructions from global_prompts
-//   5. knowledge base    the student's Library sources for this debate
-//   6. current debate    motion, side, settings, instructions, saved results
-//   7. RESEARCH_RULES    citation honesty, present only when research ran
-//   8. student material  untrusted-content rules, last so nothing above
+//   4. knowledge base    the student's Library sources for this debate
+//   5. current debate    motion, side, settings, instructions, saved results
+//   6. RESEARCH_RULES    citation honesty, present only when research ran
+//   7. student material  untrusted-content rules, last so nothing above
 //                        them in student material can countermand them
 
 import {
@@ -47,8 +46,6 @@ export interface SystemPromptOptions {
   task?: string;
   /** Rendered current-date line replacing [DATE_CONTEXT]. */
   dateContext?: string;
-  /** Admin-configured instruction from global_prompts. */
-  globalPrompt?: string | null;
   /** Saved local sources acting as primary knowledge base. */
   sources?: Array<{ title: string; content: string; origin?: string; type: string }>;
   /** The Current Debate material this request may use. */
@@ -69,9 +66,6 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
 
   const sections: string[] = [PRODUCT_IDENTITY, task, JSON_RULES];
 
-  if (options.globalPrompt) {
-    sections.push(`ADMIN-CONFIGURED INSTRUCTIONS:\n${options.globalPrompt}`);
-  }
   const hasSources = Boolean(options.sources && options.sources.length > 0);
   if (hasSources) sections.push(renderKnowledgeBase(options.sources!));
   if (options.debateContext) sections.push(renderDebateContext(options.debateContext));

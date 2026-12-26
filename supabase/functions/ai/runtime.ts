@@ -40,22 +40,6 @@ export function narrowSparringDatabase(database: object): SparringDatabase {
   return database as SparringDatabase;
 }
 
-async function activePrompt(feature: string): Promise<string | null> {
-  const { data } = await supabase
-    .from("global_prompts")
-    .select("prompt_text")
-    .eq("feature", feature)
-    .eq("is_active", true)
-    .maybeSingle();
-  return data?.prompt_text || null;
-}
-
-/** The admin's prompt for this feature, else the one for all features. */
-export async function getGlobalPrompt(feature: string): Promise<string | null> {
-  const [featurePrompt, allPrompt] = await Promise.all([activePrompt(feature), activePrompt("all")]);
-  return featurePrompt ?? allPrompt;
-}
-
 export function badRequest(message: string, corsHeaders: Record<string, string>, status = 400) {
   return new Response(JSON.stringify({ error: message }), {
     status,
