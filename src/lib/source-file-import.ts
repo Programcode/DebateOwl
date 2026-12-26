@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 
 const MAX_FILE_BYTES = 8_000_000;
@@ -14,7 +15,7 @@ export interface SourceFileImportResult {
 }
 
 export class SourceFileImportError extends Error {
-  constructor(message: string, public code: 'unsupported' | 'too-large' | 'empty' | 'parse-failed') {
+  constructor(message: string, public code: 'unsupported' | 'too-large' | 'empty') {
     super(message);
     this.name = 'SourceFileImportError';
   }
@@ -50,52 +51,22 @@ function cleanExtractedText(raw: string) {
     .trim();
 }
 
-async function readFileAsText(file: File) {
-  if (typeof file.text === 'function') {
-    return file.text();
-  }
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new SourceFileImportError('Could not read this file.', 'parse-failed'));
-    reader.readAsText(file);
-  });
-}
-
-async function readFileAsArrayBuffer(file: File) {
-  if (typeof file.arrayBuffer === 'function') {
-    return file.arrayBuffer();
-  }
-  return new Promise<ArrayBuffer>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (reader.result instanceof ArrayBuffer) {
-        resolve(reader.result);
-      } else {
-        reject(new SourceFileImportError('Could not read this file.', 'parse-failed'));
-      }
-    };
-    reader.onerror = () => reject(new SourceFileImportError('Could not read this file.', 'parse-failed'));
-    reader.readAsArrayBuffer(file);
-  });
-}
-
 function finalizeImport(file: File, fileType: SourceFileImportResult['fileType'], rawContent: string, warnings: string[] = []): SourceFileImportResult {
   let content = cleanExtractedText(rawContent);
   if (!content) {
-    throw new SourceFileImportError('No readable text was found in this file.', 'empty');
+    throw new SourceFileImportError(i18n.t('libraryPage.fileEmpty'), 'empty');
   }
   if (content.length > MAX_EXTRACTED_CHARS) {
     let cut = MAX_EXTRACTED_CHARS;
     const finalCodeUnit = content.charCodeAt(cut - 1);
     if (finalCodeUnit >= 0xD800 && finalCodeUnit <= 0xDBFF) cut -= 1;
     content = content.slice(0, cut).trim();
-    warnings.push('Large file truncated to the first readable section.');
+    warnings.push(i18n.t('libraryPage.warningTruncated'));
   }
 
   const wordCount = content.split(/\s+/).filter(Boolean).length;
   if (wordCount < 25) {
-    warnings.push('Short extraction. Review the text before saving.');
+    warnings.push(i18n.t('libraryPage.warningShort'));
   }
 
   return {
@@ -110,33 +81,22 @@ function finalizeImport(file: File, fileType: SourceFileImportResult['fileType']
 }
 
 async function readTextLikeFile(file: File, fileType: SourceFileImportResult['fileType']) {
-  const text = await readFileAsText(file);
+  const text = await file.text();
   if (fileType !== 'json') return finalizeImport(file, fileType, text);
 
   try {
     const parsed = JSON.parse(text) as unknown;
     return finalizeImport(file, fileType, JSON.stringify(parsed, null, 2));
   } catch {
-    return finalizeImport(file, fileType, text, ['Invalid JSON. Imported as raw text.']);
+    return finalizeImport(file, fileType, text, [i18n.t('libraryPage.warningInvalidJson')]);
   }
 }
 
 async function readDocxFile(file: File) {
-  try {
-    const mammoth = await import('mammoth');
-    const result = await mammoth.extractRawText({ arrayBuffer: await readFileAsArrayBuffer(file) });
-    const warnings = result.messages
-      ?.map((message) => message.message)
-      .filter(Boolean)
-      .slice(0, 3) || [];
-    return finalizeImport(file, 'docx', result.value, warnings);
-  } catch (error) {
-    if (error instanceof SourceFileImportError) throw error;
-    throw new SourceFileImportError(
-      error instanceof Error ? `Could not parse DOCX: ${error.message}` : 'Could not parse DOCX.',
-      'parse-failed',
-    );
-  }
+  const mammoth = await import('mammoth');
+  const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+  // The reader's own notes are English and technical, such as an unknown paragraph style.
+  return finalizeImport(file, 'docx', result.value, result.messages?.length ? [i18n.t('libraryPage.warningDocx')] : []);
 }
 
 async function readPdfFile(file: File) {
@@ -148,7 +108,7 @@ async function readPdfFile(file: File) {
     pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
     pdfLoadingTask = pdfjs.getDocument({
-      data: new Uint8Array(await readFileAsArrayBuffer(file)),
+      data: new Uint8Array(await file.arrayBuffer()),
       useWorkerFetch: false,
     });
     pdfDocument = await pdfLoadingTask.promise;
@@ -166,15 +126,9 @@ async function readPdfFile(file: File) {
     }
 
     const warnings = pdfDocument.numPages > maxPages
-      ? [`PDF has ${pdfDocument.numPages} pages. Imported the first ${maxPages}.`]
+      ? [i18n.t('libraryPage.warningPdfPages', { pages: pdfDocument.numPages, imported: maxPages })]
       : [];
     return finalizeImport(file, 'pdf', pages.join('\n\n'), warnings);
-  } catch (error) {
-    if (error instanceof SourceFileImportError) throw error;
-    throw new SourceFileImportError(
-      error instanceof Error ? `Could not parse PDF: ${error.message}` : 'Could not parse PDF.',
-      'parse-failed',
-    );
   } finally {
     await pdfLoadingTask?.destroy();
   }
@@ -182,12 +136,12 @@ async function readPdfFile(file: File) {
 
 export async function importSourceFile(file: File): Promise<SourceFileImportResult> {
   if (file.size > MAX_FILE_BYTES) {
-    throw new SourceFileImportError('File is too large. Import files under 8 MB.', 'too-large');
+    throw new SourceFileImportError(i18n.t('libraryPage.fileTooLarge', { megabytes: MAX_FILE_BYTES / 1_000_000 }), 'too-large');
   }
 
   const fileType = detectFileType(file);
   if (!fileType) {
-    throw new SourceFileImportError('Unsupported file type. Import TXT, Markdown, CSV, JSON, PDF, or DOCX.', 'unsupported');
+    throw new SourceFileImportError(i18n.t('libraryPage.fileUnsupported'), 'unsupported');
   }
 
   if (fileType === 'pdf') return readPdfFile(file);

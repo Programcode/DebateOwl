@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 export type RouteSkeletonVariant =
   | "public"
   | "home-grid"
@@ -13,7 +15,7 @@ type ShapeProps = {
 };
 
 const Shape = ({ className }: ShapeProps) => (
-  <span aria-hidden="true" data-route-skeleton-shape className={`route-skeleton-shape block ${className}`} />
+  <span aria-hidden="true" data-route-skeleton-shape className={cn("skeleton-shimmer block rounded-sm", className)} />
 );
 
 const PageFrame = ({ children, className }: { children: ReactNode; className: string }) => (

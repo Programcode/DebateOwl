@@ -22,11 +22,9 @@ interface ModelSelectorProps {
   showLabel?: boolean;
 }
 
-// Every catalog model routes through OpenRouter, so the provider fan-out that
-// used to wrap this collapses to one tag.
 const allModels = [
-  ...AUTO_MODEL_SELECTIONS.map((model) => ({ ...model, provider: PROVIDER_ID, providerName: 'OpenRouter', isAuto: true })),
-  ...AVAILABLE_MODELS.map((model) => ({ ...model, provider: PROVIDER_ID, providerName: 'OpenRouter', isAuto: false })),
+  ...AUTO_MODEL_SELECTIONS.map((model) => ({ ...model, isAuto: true })),
+  ...AVAILABLE_MODELS.map((model) => ({ ...model, isAuto: false })),
 ];
 
 const reasoningOptions: { value: ReasoningEffort; labelKey: string; fallback: string }[] = [
@@ -45,8 +43,8 @@ export function ModelSelector({ feature, className, showLabel = false }: ModelSe
   const automatic = isAutoModelSelection(currentModel);
   const shownModel = allModels.find((model) => model.id === currentModel) ?? allModels[0];
   const autoDescription = (id: string) => id === 'auto-fast'
-    ? t('modelSelector.autoFastDescription', 'Fast routing, usually GLM')
-    : t('modelSelector.autoProDescription', 'Routes among the strongest models');
+    ? t('modelSelector.autoFastDescription')
+    : t('modelSelector.autoProDescription');
   const currentReasoning = !automatic && (isPro || subscriptionLoading) && config?.reasoningEffort && isReasoningEffort(config.reasoningEffort)
     ? config.reasoningEffort
     : 'low';

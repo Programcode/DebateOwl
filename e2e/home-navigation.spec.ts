@@ -232,13 +232,13 @@ test('Ask composer stays above the tab bar while an announcement is up', async (
     tabBar.boundingBox(),
     page.evaluate(() => ({
       main: document.documentElement.style.getPropertyValue('--app-main-top').trim(),
-      header: document.documentElement.style.getPropertyValue('--app-header-bottom').trim(),
+      headerBottom: document.querySelector('header')!.getBoundingClientRect().bottom + window.scrollY,
     })),
   ]);
   expect(sendBox).not.toBeNull();
   expect(tabBox).not.toBeNull();
   expect(sendBox!.y + sendBox!.height).toBeLessThanOrEqual(tabBox!.y + 1);
-  expect(Number.parseFloat(tops.main)).toBeGreaterThan(Number.parseFloat(tops.header));
+  expect(Number.parseFloat(tops.main)).toBeGreaterThan(tops.headerBottom);
 });
 
 test('a toast at 700px sits above the tab bar', async ({ page }) => {

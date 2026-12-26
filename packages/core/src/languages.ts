@@ -1,7 +1,7 @@
 export const APP_LANGUAGES = {
-  en: { label: 'English', intlLocale: 'en-GB', aiName: 'English' },
-  es: { label: 'Español', intlLocale: 'es-ES', aiName: 'Spanish' },
-  hu: { label: 'Magyar', intlLocale: 'hu-HU', aiName: 'Hungarian' },
+  en: { label: 'English', intlLocale: 'en-GB' },
+  es: { label: 'Español', intlLocale: 'es-ES' },
+  hu: { label: 'Magyar', intlLocale: 'hu-HU' },
 } as const;
 
 export type AppLanguage = keyof typeof APP_LANGUAGES;
@@ -12,8 +12,4 @@ export function isAppLanguage(value: unknown): value is AppLanguage {
 
 export function toIntlLocale(language: AppLanguage): string {
   return APP_LANGUAGES[language].intlLocale;
-}
-
-export function languageName(language: AppLanguage): string {
-  return APP_LANGUAGES[language].aiName;
 }

@@ -6,7 +6,7 @@ Staging is the Supabase project `brifeyypjauyusmkptkx` (named "DebateOwl Staging
 
 ## Get in
 
-**On your phone or laptop, for a PR.** A pull request does not get a Vercel preview unless someone requests one ([operations.md](operations.md#opt-in-previews)). The preview to open is `debatelab-staging`: it is pinned to staging. Previews sit behind Vercel login, so sign in to Vercel once on each device. The permanent staging site is `https://debatelab-staging.vercel.app`, built from `main`.
+**On your phone or laptop, for a PR.** A pull request does not get a Vercel preview unless someone requests one ([operations.md](operations.md#opt-in-previews)). The preview to open is `debatelab-staging`: it is pinned to staging. Previews sit behind Vercel login, so sign in to Vercel once on each device. The permanent staging site is `https://debatelab-staging.vercel.app`, built from `main` at most every 3 hours ([below](#how-it-stays-in-sync)).
 
 **Sign in.** Two ways:
 
@@ -45,7 +45,8 @@ A user systemd timer on Adam's VPS, `debatelab-staging-sync.timer`, runs [`ops/s
 1. checks that commit out in a dedicated clone at `~/ops/debatelab-staging-sync/repo` (it never runs `npm install`);
 2. runs [`scripts/staging-sync.mjs`](../scripts/staging-sync.mjs), which refuses unless the Supabase CLI can see `brifeyypjauyusmkptkx` (by ref, so renaming the project in the dashboard doesn't break it) and `SUPABASE_PROJECT_ID`, if set, is that same ref, passes `--project-ref brifeyypjauyusmkptkx` to every CLI call, applies pending migrations, deploys new or changed Edge Functions except the hidden `workspace-invites`, and then checks that nothing is left pending. A function counts as changed when git has changed it since its last deploy, or when the source staging runs (from `supabase functions download`) differs byte for byte from the commit. The second check catches an older checkout deployed by hand;
 3. reruns the seed;
-4. sets the `staging-sync` commit status on that commit, and opens or comments on the GitHub issue **Staging is out of sync with main** when anything fails. A later successful sync closes the issue.
+4. sets the `staging-sync` commit status on that commit, and opens or comments on the GitHub issue **Staging is out of sync with main** when anything fails. A later successful sync closes the issue;
+5. deploys the staging site with the Vercel CLI, if its last attempt was at least 3 hours ago. The `debatelab-staging` project is not connected to Git, because a deploy per merge used half of Vercel's 100 deploys a day and blocked the live site. To deploy it sooner, delete `last-site-try` and `last-ok` from the state directory below and start the service.
 
 An already-synced commit is rechecked hourly, so drift from a hand deploy also shows up. A failed commit is retried hourly. The script stops instead of pushing when staging has a migration the commit lacks. It never deletes a function: one that is deployed on staging but gone from the commit fails the sync until someone runs `supabase functions delete <name> --project-ref brifeyypjauyusmkptkx`. `workspace-invites` is the exception, because it is hidden and never deployed.
 
@@ -70,7 +71,7 @@ npm run backend:status -- --project-ref brifeyypjauyusmkptkx   # read-only drift
 bash ops/staging-sync/install.sh                               # after changing run.sh or the units
 ```
 
-The unit's `PATH` names `~/.nvm/versions/node/v24.20.0/bin`, where `node` and `supabase` live. If nvm drops that version, the service fails before it can report, so update the unit and rerun `install.sh`. State lives in `~/ops/debatelab-staging-sync/state/` (`last-ok`, `last-failed`); delete a file to force a rerun.
+The unit's `PATH` names `~/.nvm/versions/node/v24.20.0/bin`, where `node`, `supabase` and `vercel` live. If nvm drops that version, the service fails before it can report, so update the unit and rerun `install.sh`. State lives in `~/ops/debatelab-staging-sync/state/` (`last-ok`, `last-failed`, `last-site`, `last-site-try`); delete a file to force a rerun.
 
 ## Rules
 

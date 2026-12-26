@@ -82,13 +82,13 @@ export function useAllDebateItems(): DebateItem[] {
   }, [savedAttacks, savedBrainstorms, savedCases, savedChats, savedCrossfires, savedFactoids, savedFlowcharts, sparringSessions]);
 }
 
-/** Loads a saved item back into its tool. Returns false when the tool cannot reopen it. */
+/** Loads a saved item back into its tool. Does nothing when the tool cannot reopen it. */
 export function useOpenDebateItem() {
   const navigate = useNavigate();
   const session = useSessionStore();
   const loadSparringSession = useSparringStore((state) => state.loadSavedSession);
 
-  return (item: DebateItem): boolean => {
+  return (item: DebateItem) => {
     switch (item.kind) {
       case 'case': session.loadSavedCase(item.id); break;
       case 'attack': session.loadSavedAttack(item.id); break;
@@ -97,14 +97,13 @@ export function useOpenDebateItem() {
       case 'chat': session.loadSavedChat(item.id); break;
       case 'flowchart': {
         const flowchart = session.savedFlowcharts.find((candidate) => candidate.id === item.id);
-        if (!flowchart) return false;
+        if (!flowchart) return;
         session.setPendingFlowchartData(flowchart.data);
         break;
       }
       case 'sparring': loadSparringSession(item.id); break;
-      case 'crossfire': return false;
+      case 'crossfire': return;
     }
     navigate(ITEM_ROUTES[item.kind]);
-    return true;
   };
 }
