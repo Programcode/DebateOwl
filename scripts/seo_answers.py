@@ -14,7 +14,7 @@ ANSWERS = {
     ),
     "debateowl-pricing": (
         "How much does {product} cost?",
-        "As of October 2026, {product} has a 3-day free trial with no credit card required, then Pro costs {pro_price}. There is no permanent free plan. Whether Pro is worth it depends on how often you prepare: if you debate every week or have a tournament coming, it covers heavy prep weeks with higher daily limits and all 10 models. If you need help only occasionally and want to stay free, a general chatbot's free tier or a free practice tool will suit you better.",
+        "As of October 2026, {product} has a 3-day free trial with no credit card required, then Pro costs {pro_price}. There is no permanent free plan. Whether Pro is worth it depends on how often you prepare: if you debate every week or have a tournament coming, it covers heavy prep weeks with higher daily limits and all 9 models. If you need help only occasionally and want to stay free, a general chatbot's free tier or a free practice tool will suit you better.",
     ),
     "debateowl-vs-chatgpt": (
         "Which is better for debate prep, {product} or ChatGPT?",

@@ -16,7 +16,6 @@ export interface ModelCatalogEntry {
 export const MODEL_CATALOG = [
   { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5", maxTokens: 128_000, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
   { id: "openai/gpt-6-luna", name: "GPT-6 Luna", maxTokens: 128_000, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
-  { id: "meta/muse-spark-1.3-contributor", name: "Muse Spark 1.3", maxTokens: 943_718, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
   { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
   { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
   { id: "openai/gpt-6.1-sol", name: "GPT-6.1 Sol", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
@@ -51,7 +50,8 @@ export const BACKGROUND_REASONING_EFFORT: ReasoningEffort = "low";
 // may still send. Both the server and the settings store resolve them here.
 // The old defaults (GPT-5.6 Luna, Claude Sonnet 5) move to the new defaults;
 // the rest move to their family's successor, so a saved Opus pick stays Opus. A Basic ID never maps to Pro,
-// so DeepSeek V4 Flash, which was Basic, moves to the Basic default.
+// so DeepSeek V4 Flash and Muse Spark 1.3 Contributor, which were Basic, move
+// to the Basic default.
 const RETIRED_MODEL_SUCCESSORS = new Map<string, ModelId>([
   ["openai/gpt-5.6-luna", DEFAULT_MODEL],
   ["deepseek/deepseek-v4-flash-0731", DEFAULT_MODEL],
@@ -59,7 +59,9 @@ const RETIRED_MODEL_SUCCESSORS = new Map<string, ModelId>([
   ["anthropic/claude-opus-5", "anthropic/claude-opus-5.5"],
   ["openai/gpt-5.6-sol", "openai/gpt-6.1-sol"],
   ["openai/gpt-5.6-terra", "openai/gpt-6.1-sol"],
-  ["meta/muse-spark-1.3", "meta/muse-spark-1.3-contributor"],
+  // OpenRouter dropped Muse Spark 1.3 Contributor in December 2026.
+  ["meta/muse-spark-1.3", DEFAULT_MODEL],
+  ["meta/muse-spark-1.3-contributor", DEFAULT_MODEL],
 ]);
 
 const MODEL_BY_ID = new Map<string, ModelCatalogEntry>(MODEL_CATALOG.map((entry) => [entry.id, entry]));

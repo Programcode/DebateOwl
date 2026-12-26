@@ -397,7 +397,7 @@ def page_ladder():
   <h2>What DebateOwl does well</h2>
   <p>{esc(CASE)}</p>
   <p>Speaker roles follow a school round. The introductor gets the opening and the headline arguments. The first refutation speaker gets the full arguments. The second speaker brings no new arguments: about two minutes backing up the team's arguments, then about four minutes on "If they say X, we answer Y" replies, usually five or six blocks. The closing speaker brings no new arguments either: two or three reasons your side won, then the closing line.</p>
-  <p>Around that case, Attack looks for the weak link in the other side, Factoids researches a claim and names sources you still have to open, Crossfire drills questions, and Sparring runs a timed round in School 4-6-6-3, Lincoln-Douglas or Public Forum and ends with a judged verdict. World Schools, British Parliamentary, Policy and Congress use the prep tools, not a full simulated round. The app is in English, Spanish and Hungarian. Pro adds expanded AI prep access, all 10 models (including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini), Active Grounding research and priority support. Evidence leads still need checking against the original source.</p>
+  <p>Around that case, Attack looks for the weak link in the other side, Factoids researches a claim and names sources you still have to open, Crossfire drills questions, and Sparring runs a timed round in School 4-6-6-3, Lincoln-Douglas or Public Forum and ends with a judged verdict. World Schools, British Parliamentary, Policy and Congress use the prep tools, not a full simulated round. The app is in English, Spanish and Hungarian. Pro adds expanded AI prep access, all 9 models (including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini), Active Grounding research and priority support. Evidence leads still need checking against the original source.</p>
   <p>The free <a href="/tools/debate-timer">debate timer</a> is separate from the app: seven formats, protected time, points-of-information knocks and prep banks, and it saves the round in the browser. See also the <a href="/ai-debate-case-generator">case generator</a>, <a href="/ai-debate-practice">practice rounds</a>, <a href="/how-to-practice-rebuttals">rebuttal practice</a> and <a href="/debateowl-pricing">pricing</a>.</p>
 </section>
 <section>
@@ -464,7 +464,7 @@ def page_price():
         ("Is ChatGPT free for debate?", "Yes. OpenAI says the free version is available to everyone. Paid plans add more access."),
     ]
     tools = [
-        ("DebateOwl", "3-day free trial, no card; the separate debate tools are free, no account", "$5/month + tax (Pro)", "All 10 models, Active Grounding, priority support. The case, the replies and timed rounds are the job.", "This site"),
+        ("DebateOwl", "3-day free trial, no card; the separate debate tools are free, no account", "$5/month + tax (Pro)", "All 9 models, Active Grounding, priority support. The case, the replies and timed rounds are the job.", "This site"),
         ("ChatGPT", "Free version available to everyone", "Go, Plus, Pro, plus Business and Enterprise (dollar prices not shown on the page we opened)", "More messages. Plus and Pro add more models and deep research. Study mode and voice are on the free plan too.", "P1"),
         ("Claude", "Free plan, $0", "Pro $20/mo monthly ($17/mo billed annually); Max from $100/mo", "More usage, Opus, Research. The free plan includes web search, memory and voice.", "P2"),
         ("PublicForumAI", "Free: 3 full practice rounds/mo, unlimited AI Flow drills, 5 AI cases/mo plus 2 Premium cases with real sources, 15 training modules", "Premium $9.99/mo or $79/yr", "Unlimited rounds, real sourced evidence with links, rounds and ballots kept. Free rounds are kept 30 days.", "P3"),
@@ -525,7 +525,7 @@ def page_price():
     <li>Voice time, on the products that meter speaking.</li>
     <li>Teacher dashboards, student analytics or class controls, on the products built for a whole class.</li>
   </ul>
-  <p>DebateOwl's $5 plan is the low monthly price that adds the prep workspace: all 10 models, Active Grounding research and priority support. Open every source before a lead goes into a speech. Active Grounding is not a promise that a citation is already checked.</p>
+  <p>DebateOwl's $5 plan is the low monthly price that adds the prep workspace: all 9 models, Active Grounding research and priority support. Open every source before a lead goes into a speech. Active Grounding is not a promise that a citation is already checked.</p>
 </section>
 <section class="steps">
   <h2>The cheapest way to prep for a tournament</h2>

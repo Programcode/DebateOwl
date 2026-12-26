@@ -70,10 +70,9 @@ test("model-basic-default: a Basic account starts on Claude Haiku 5.5 with only 
   await expect(page.getByRole("option", { name: /Claude Sonnet 5\.5/ })).toBeDisabled();
   await expect(page.getByRole("option", { name: /Gemini 3\.8 Flash/ })).toBeDisabled();
   await expect(page.getByRole("option", { name: /GPT-6 Luna/ })).toBeEnabled();
-  await expect(page.getByRole("option", { name: /Muse Spark 1\.3/ })).toBeEnabled();
   await evidence.shot("01-basic-model-list");
   await page.keyboard.press("Escape");
-  await evidence.step("Basic account: selector shows Claude Haiku 5.5; Luna and Muse Spark enabled; Opus, Sonnet and Gemini locked behind Pro");
+  await evidence.step("Basic account: selector shows Claude Haiku 5.5; Luna enabled; Opus, Sonnet and Gemini locked behind Pro");
 
   await generateOnce(page);
   const { data: usage } = await admin.from("ai_requests").select("feature,status,model").eq("user_id", userId);
@@ -96,6 +95,27 @@ test("model-retired: a saved Claude Sonnet 5 setting moves to Claude Sonnet 5.5"
     .toEqual(Array(6).fill(SONNET));
   await evidence.shot("01-retired-migrated");
   await evidence.step("Saved Sonnet 5 configs were rewritten to Sonnet 5.5 in user_settings");
+});
+
+test("model-retired-basic: a trial account's saved Muse Spark setting moves to Claude Haiku 5.5", async ({ signedIn: page, user, evidence }) => {
+  const userId = await user.userId();
+  await updateSettings(userId, {
+    subscription_tier: "trial",
+    trial_ends_at: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+    grace_period_ends_at: null,
+    daily_limit_override: null,
+    feature_configs: { generate: { provider: "openrouter", model: "meta/muse-spark-1.3-contributor", temperature: 0.7, reasoningEffort: "low" } },
+  });
+  await page.evaluate(() => localStorage.removeItem("debate-trainer-settings"));
+  await page.goto("/app/generate");
+
+  const selector = page.getByRole("combobox", { name: "Select AI model for generate" });
+  await expect(selector).toContainText("Claude Haiku 5.5");
+  await expect.poll(async () => (await settings(userId)).generate?.model, { timeout: AI_TIMEOUT }).toBe(HAIKU);
+  await selector.click();
+  await expect(page.getByRole("option", { name: /Muse Spark/ })).toHaveCount(0);
+  await evidence.shot("01-muse-retired");
+  await evidence.step("Saved Muse Spark config was rewritten to Haiku 5.5, and Muse Spark is no longer offered");
 });
 
 // QA round 3: at 375 px the Auto Fast description was squeezed into the field and clipped.
