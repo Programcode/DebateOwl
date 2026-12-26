@@ -1,5 +1,4 @@
 // src/components/features/factoids/FactoidsResults.tsx
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, AlertTriangle, CheckCircle, Search, Lightbulb, Bookmark } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -9,14 +8,11 @@ import { Progress } from '@/components/ui/progress';
 import { CountUp } from '@/components/ui/count-up';
 import type { FactoidsOutput, Factoid } from '@/lib/ai/schemas/factoids';
 import { validateUrl } from '@/lib/validation/url';
-import { toast } from 'sonner';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
 import { CopyResultButton, SaveResultAction } from '@/components/features/tools/result-actions';
 import { factoidsText } from '@/components/features/tools/result-text';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
-import { GoogleDriveAuthModal } from '@/components/features/export/GoogleDriveAuthModal';
-import { openExternalUrl } from '@/lib/native';
 import type { DiscoveredSource } from '@/lib/ai/client';
 
 
@@ -137,8 +133,6 @@ function FactoidCard({ factoid, onSave }: { factoid: Factoid, onSave?: FactoidsR
 
 export function FactoidsResults({ result, discoveredSources, onDiscuss, onSave, saved = false, saving = false, onSaveSource, onUseSuggestion }: FactoidsResultsProps) {
   const { t } = useTranslation();
-  const [isExportingGDocs, setIsExportingGDocs] = useState(false);
-  const [showDriveAuth, setShowDriveAuth] = useState(false);
   const factoids = Array.isArray(result.factoids) ? result.factoids : [];
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
   const searchSuggestions = Array.isArray(result.searchSuggestions) ? result.searchSuggestions : [];
@@ -146,67 +140,15 @@ export function FactoidsResults({ result, discoveredSources, onDiscuss, onSave, 
   const verifiedCount = displayFactoids.length;
   const totalCount = Math.max(factoids.length, 1);
 
-  const handleDocxExport = async () => {
-    try {
-      const { exportFactoidsToDocx } = await import('@/lib/export-utils');
-      const success = await exportFactoidsToDocx(result);
-      if (success) {
-        toast.success(t('factoidsResults.exportedDocx'));
-      } else {
-        toast.error(t('factoidsResults.exportFailedDocx'));
-      }
-    } catch {
-      toast.error(t('factoidsResults.exportError'));
-    }
-  };
-
-  const handleGoogleDocsExport = async () => {
-    setIsExportingGDocs(true);
-    try {
-      const { exportFactoidsToGoogleDocs } = await import('@/lib/export-utils');
-      const exportResult = await exportFactoidsToGoogleDocs(result);
-      if (exportResult.success && exportResult.documentUrl) {
-        const openDocument = (): void => void openExternalUrl(exportResult.documentUrl!, { newWindow: true })
-          .catch(() => toast.error(t('factoidsResults.exportError')));
-        toast.success(t('factoidsResults.exportedGdocs'), {
-          action: {
-            label: t('factoidsResults.open'),
-            onClick: openDocument,
-          },
-        });
-        openDocument();
-      } else if (exportResult.requiresReauth) {
-        setShowDriveAuth(true);
-      } else {
-        toast.error(exportResult.error || t('factoidsResults.exportFailedGdocs'));
-      }
-    } catch {
-      toast.error(t('factoidsResults.exportError'));
-    } finally {
-      setIsExportingGDocs(false);
-    }
-  };
-
-  const handlePdfExport = async () => {
-    try {
-      const { exportFactoidsToPdf } = await import('@/lib/pdf-export-utils');
-      await exportFactoidsToPdf(result);
-    } catch {
-      toast.error(t('factoidsResults.exportError'));
-    }
-  };
-
   return (
     <div className="space-y-6">
-      <GoogleDriveAuthModal open={showDriveAuth} onOpenChange={setShowDriveAuth} />
       <ResultHeader
         title={t('factoidsResults.resultTitle', 'Evidence')}
         actions={(
           <ExportToolbar
-            onPdf={handlePdfExport}
-            onDocx={handleDocxExport}
-            onGoogleDocs={handleGoogleDocsExport}
-            isExportingGDocs={isExportingGDocs}
+            pdf={async () => (await import('@/lib/pdf-export-utils')).exportFactoidsToPdf(result)}
+            docx={async () => (await import('@/lib/export-utils')).exportFactoidsToDocx(result)}
+            googleDocs={async () => (await import('@/lib/export-utils')).exportFactoidsToGoogleDocs(result)}
             onDiscuss={onDiscuss}
             discussLabel={t('factoidsResults.discuss')}
             extraExports={<CopyResultButton getText={() => factoidsText(result, t)} />}
