@@ -17,7 +17,7 @@ import {
   PRODUCT_IDENTITY,
   RESEARCH_RULES,
 } from "./common.ts";
-import { ASK_PROMPT, buildAskUserPrompt } from "./ask.ts";
+import { ASK_PROMPT } from "./ask.ts";
 import { ATTACK_PROMPT, buildAttackUserPrompt } from "./attack.ts";
 import { BRAINSTORM_PROMPT, buildBrainstormUserPrompt } from "./brainstorm.ts";
 import { buildCrossfireUserPrompt, CROSSFIRE_PROMPT } from "./crossfire.ts";
@@ -83,7 +83,8 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
   return sections.join("\n\n");
 }
 
-export function buildUserPrompt(feature: Feature, input: Record<string, unknown>, searchContext: string): string {
+/** Ask is missing here: it builds its prompt with buildAskBasePrompt. */
+export function buildUserPrompt(feature: Exclude<Feature, "ask">, input: Record<string, unknown>, searchContext: string): string {
   switch (feature) {
     case "generate":
       return buildGenerateUserPrompt(input, searchContext);
@@ -97,7 +98,5 @@ export function buildUserPrompt(feature: Feature, input: Record<string, unknown>
       return buildSparringUserPrompt(input);
     case "crossfire":
       return buildCrossfireUserPrompt(input);
-    default:
-      return buildAskUserPrompt(input);
   }
 }
