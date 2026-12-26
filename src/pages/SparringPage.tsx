@@ -12,6 +12,7 @@ import type { SparringRespondInput, SparringScoreInput, SparringSpeech } from '@
 import { SparringSetup, type SparringSetupValues } from '@/components/features/sparring/SparringSetup';
 import { SparringRound } from '@/components/features/sparring/SparringRound';
 import { SparringScorecard } from '@/components/features/sparring/SparringScorecard';
+import { loadScoreRadar } from '@/components/features/sparring/score-radar';
 import type { LiveRunState } from '@/components/features/tools/tool-run';
 import { readableLiveText } from '@/lib/voice/live-text';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,9 @@ export default function SparringPage() {
   useEffect(() => {
     previousViewRef.current = currentView;
   }, [currentView]);
+  useEffect(() => {
+    void loadScoreRadar();
+  }, []);
   const stateMotionClass = viewChanged ? 'motion-swap' : undefined;
   const startSession = useSparringStore((state) => state.startSession);
   const restoreWorkspaceSession = useSparringStore((state) => state.restoreWorkspaceSession);

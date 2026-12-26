@@ -81,6 +81,12 @@ export const REASONING_FLOOR_TOKENS: Partial<Record<ReplyCap, number>> = {
   generate: 10_000,
   casePlan: 10_000,
   caseWriterPart: 10_000,
+  // Haiku at low effort reasoned for up to 6,000 tokens here too, against
+  // 2,048 of room: some answers were cut off and written again from the start,
+  // which took 62-73 s instead of about 27 s.
+  attack: 10_000,
+  brainstorm: 10_000,
+  factoids: 10_000,
 };
 
 /**
