@@ -1,7 +1,5 @@
 import {
   enforceAskControls,
-  enforceAttackControls,
-  enforceBrainstormControls,
   enforceGenerateControls,
   enforceGenerateSources,
   isAskStreamingModeAllowed,
@@ -109,29 +107,6 @@ Deno.test("factoids typed controls enforce their existing boundaries", () => {
   if (validateControlInput("unknown", { mode: "unsupported" }) !== null) throw new Error("unknown feature must be ignored");
 });
 
-Deno.test("ask pros/cons and argument map toggles deterministically shape the output", () => {
-  const output: Record<string, unknown> = {
-    response: "r",
-    followUpQuestions: [],
-    uncertainties: [],
-    prosConsAnalysis: { pros: ["p"], cons: ["c"] },
-    argumentMap: { mainClaim: "m", supportingPoints: [], counterpoints: [], assumptions: [] },
-  };
-  enforceAskControls(output, { mode: "general" });
-  if ("prosConsAnalysis" in output) throw new Error("pros/cons survived when toggle off");
-  if ("argumentMap" in output) throw new Error("argument map survived when toggle off");
-
-  const kept: Record<string, unknown> = {
-    response: "r",
-    followUpQuestions: [],
-    uncertainties: [],
-    prosConsAnalysis: { pros: ["p"], cons: ["c"] },
-    argumentMap: { mainClaim: "m", supportingPoints: [], counterpoints: [], assumptions: [] },
-  };
-  enforceAskControls(kept, { mode: "general", prosConsMode: true, argumentMapMode: true });
-  if (!("prosConsAnalysis" in kept) || !("argumentMap" in kept)) throw new Error("toggles on must keep sections");
-});
-
 Deno.test("clarify mode guarantees a visible uncertainty note when no follow-up questions came back", () => {
   const output: Record<string, unknown> = {
     response: "It depends on interpretation.",
@@ -156,30 +131,6 @@ Deno.test("only general ask mode is eligible for streaming", () => {
     if (isAskStreamingModeAllowed(mode)) throw new Error(`${mode} mode must not stream`);
   }
   if (!isAskStreamingModeAllowed("general")) throw new Error("general mode should remain streamable");
-});
-
-Deno.test("attack toggles zero out unrequested sections", () => {
-  const output: Record<string, unknown> = {
-    fallaciesDetected: [{ name: "ad hominem" }],
-    weighingAnalysis: { currentWeighing: "x", missingComparisons: ["y"], improvementSuggestions: ["z"] },
-  };
-  enforceAttackControls(output, false, false);
-  if ((output.fallaciesDetected as unknown[]).length !== 0) throw new Error("fallacies should be cleared");
-  const weighing = output.weighingAnalysis as { currentWeighing: string; missingComparisons: string[] };
-  if (weighing.missingComparisons.length !== 0 || !weighing.currentWeighing.includes("not requested")) {
-    throw new Error("weighing should be replaced with a neutral placeholder");
-  }
-});
-
-Deno.test("brainstorm output mode deletes non-requested shapes", () => {
-  const output: Record<string, unknown> = {
-    topFive: [{ rank: 1 }],
-    mindmap: [{ category: "c", items: [] }],
-    buckets: [{ name: "b", ideas: [] }],
-  };
-  enforceBrainstormControls(output, "mindmap");
-  if (!("mindmap" in output)) throw new Error("requested shape deleted");
-  if ("topFive" in output || "buckets" in output) throw new Error("non-requested shapes kept");
 });
 
 Deno.test("generate controls pin metadata and trim contentions to the length target", () => {

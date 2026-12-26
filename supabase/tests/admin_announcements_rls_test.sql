@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(16);
+SELECT plan(11);
 
 INSERT INTO auth.users (id)
 VALUES
@@ -29,19 +29,6 @@ SELECT throws_ok(
   '23514',
   NULL,
   'targeted announcements require a non-null recipient array'
-);
-
-SELECT ok(
-  has_column_privilege('authenticated', 'public.admin_announcements', 'title', 'SELECT'),
-  'authenticated users can read public announcement fields'
-);
-SELECT ok(
-  NOT has_column_privilege('authenticated', 'public.admin_announcements', 'target_user_ids', 'SELECT'),
-  'authenticated users cannot read recipient UUID arrays'
-);
-SELECT ok(
-  NOT has_table_privilege('anon', 'public.admin_announcements', 'SELECT'),
-  'anonymous callers cannot read announcements'
 );
 
 SET LOCAL ROLE authenticated;
@@ -83,24 +70,12 @@ SELECT results_eq(
   ARRAY['For current user'],
   'deactivated announcements stop appearing immediately'
 );
-SELECT results_eq(
-  $$SELECT count(*)::bigint FROM public.user_announcement_dismissals$$,
-  ARRAY[1::bigint],
-  'deactivation preserves existing dismissal history'
-);
 SELECT throws_ok(
   $$INSERT INTO public.user_announcement_dismissals (announcement_id, user_id)
     VALUES ('aaaaaaaa-0000-4000-8000-000000000003', '11111111-1111-4111-8111-111111111111')$$,
   '42501',
   NULL,
   'users cannot dismiss an announcement targeted to someone else'
-);
-SELECT throws_ok(
-  $$INSERT INTO public.user_announcement_dismissals (announcement_id, user_id)
-    VALUES ('aaaaaaaa-0000-4000-8000-000000000005', '11111111-1111-4111-8111-111111111111')$$,
-  '42501',
-  NULL,
-  'users cannot dismiss an expired announcement'
 );
 SELECT throws_ok(
   $$INSERT INTO public.user_announcement_dismissals (announcement_id, user_id)

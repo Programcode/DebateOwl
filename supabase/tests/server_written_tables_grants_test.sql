@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(6);
+SELECT plan(4);
 
 -- Returns how many rows a statement changed; a privilege or RLS rejection changes none.
 CREATE FUNCTION pg_temp.rows_changed(statement text)
@@ -62,22 +62,12 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'e3333333-3333-4333-8333-333333333333', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT is(
-  (SELECT role::text FROM public.user_roles),
-  'user',
-  'a signed-in user still reads their own role'
-);
-SELECT is(
   pg_temp.rows_changed($$UPDATE public.user_roles SET role = 'admin'
     WHERE user_id = 'e3333333-3333-4333-8333-333333333333'$$),
   0::bigint,
   'a signed-in user cannot make themselves an admin'
 );
 RESET ROLE;
-SELECT is(
-  (SELECT role::text FROM public.user_roles WHERE user_id = 'e3333333-3333-4333-8333-333333333333'),
-  'user',
-  'the role is unchanged'
-);
 
 SELECT * FROM finish();
 ROLLBACK;

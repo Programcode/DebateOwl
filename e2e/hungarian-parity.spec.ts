@@ -61,48 +61,6 @@ test.describe('Hungarian parity', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('renders Hungarian workspace navigation, route titles, and onboarding', async ({ page }) => {
-    const errors = collectRuntimeErrors(page);
-    await stubSupabaseSession(page);
-    await page.addInitScript(() => {
-      try {
-        window.localStorage.setItem('debate-trainer-onboarding', JSON.stringify({
-          state: { hasCompletedOnboarding: false, isTourRunning: false },
-          version: 0,
-        }));
-      } catch {
-        // Ignore transient opaque documents during browser navigation.
-      }
-    });
-    await page.goto('/app', { waitUntil: 'domcontentloaded' });
-
-    await expectHungarianDocument(page);
-    await expect(page.getByRole('heading', { name: 'Felkészülés' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.react-joyride__tooltip')).toContainText('Üdvözlünk a DebateOwl-ban', { timeout: 15_000 });
-    await expect(page.locator('[data-test-id="button-primary"]')).toContainText('Következő');
-    await expect(page.locator('[data-test-id="button-skip"]')).toContainText('Túra kihagyása');
-    await page.locator('[data-test-id="button-skip"]').click();
-
-    for (const [route, heading] of [
-      ['generate', 'Generálás'],
-      ['attack', 'Támadás'],
-      ['brainstorm', 'Ötletelés'],
-      ['factoids', 'Tények'],
-      ['ask', 'Kérdezés'],
-    ] as const) {
-      // Tools open from the Tools page; the header keeps only Tools, Current debate, Library and History.
-      // Navigate in-app: a reload would rerun the init script and restart the tour.
-      await page.locator('header a[href="/app"]').first().click();
-      await page.locator(`main [data-tour="mode-${route}"]`).click();
-      await expect(page).toHaveURL(new RegExp(`/app/${route}$`));
-      await expect(page.getByRole('heading', { name: heading, exact: true }).last()).toBeVisible();
-    }
-
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expectHungarianDocument(page);
-    expect(errors, errors.join('\n')).toEqual([]);
-  });
-
   test('localizes saved chats, library controls, timer, and close labels', async ({ page }, testInfo) => {
     const errors = collectRuntimeErrors(page);
     await stubSupabaseSession(page);

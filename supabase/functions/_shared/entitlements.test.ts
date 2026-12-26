@@ -23,6 +23,8 @@ interface Routes {
   subscriptions?: unknown | ((url: URL) => Response);
   rate_limits?: unknown | ((url: URL) => Response);
   quota?: unknown;
+  /** Both quota functions answer 500. */
+  quotaFails?: boolean;
   peek?: unknown;
   onQuota?: (body: Record<string, unknown>) => void;
   requests?: string[];
@@ -48,6 +50,7 @@ async function withSupabase<T>(routes: Routes, run: () => Promise<T>): Promise<T
       if (typeof routes.rate_limits === "function") return routes.rate_limits(url);
       return json(routes.rate_limits ?? null);
     }
+    if (routes.quotaFails && url.pathname.includes("/rpc/")) return json({ message: "boom", code: "XX000" }, 500);
     if (url.pathname.includes("/rpc/consume_ai_quota")) {
       routes.onQuota?.(JSON.parse(String(init?.body ?? "{}")));
       return json(routes.quota ?? [{ allowed: true, current_count: 1 }]);
@@ -317,6 +320,22 @@ Deno.test("the weekly budget refusal has its own code", async () => {
     assertEquals(result.code, "weekly_budget_reached", "code");
     assertEquals(result.statusCode, 402, "statusCode");
   });
+});
+
+Deno.test("a quota check that fails refuses the request instead of letting it through", async () => {
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await withSupabase({ user_settings: proUser, quotaFails: true }, async () => {
+      for (const check of [checkRateLimit, peekRateLimit]) {
+        const result = await check("user-1", "openai/gpt-6-luna");
+        assertEquals(result.allowed, false, `${check.name} allowed`);
+        assertEquals(result.code, "usage_check_failed", `${check.name} code`);
+      }
+    });
+  } finally {
+    console.error = originalError;
+  }
 });
 
 async function sentWeeklyCap(settings: Routes["user_settings"]): Promise<unknown> {

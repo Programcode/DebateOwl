@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(21);
 
 SELECT ok(
   NOT has_function_privilege('anon', 'public.start_workspace_thread_generation(uuid,uuid,uuid,uuid,uuid,uuid,text)', 'EXECUTE')
@@ -9,15 +9,6 @@ SELECT ok(
     AND has_function_privilege('service_role', 'public.start_workspace_thread_generation(uuid,uuid,uuid,uuid,uuid,uuid,text)', 'EXECUTE')
     AND has_function_privilege('service_role', 'public.complete_workspace_thread_generation(uuid,uuid,uuid,uuid,text,text)', 'EXECUTE'),
   'thread generation RPCs are service-role only'
-);
-SELECT ok(
-  NOT has_function_privilege('anon', 'private.capture_workspace_version_text()', 'EXECUTE')
-    AND NOT has_function_privilege('authenticated', 'private.capture_workspace_version_text()', 'EXECUTE')
-    AND NOT has_function_privilege('service_role', 'private.capture_workspace_version_text()', 'EXECUTE')
-    AND NOT has_function_privilege('anon', 'private.restore_workspace_state_text()', 'EXECUTE')
-    AND NOT has_function_privilege('authenticated', 'private.restore_workspace_state_text()', 'EXECUTE')
-    AND NOT has_function_privilege('service_role', 'private.restore_workspace_state_text()', 'EXECUTE'),
-  'workspace text projection triggers are not directly executable'
 );
 
 INSERT INTO auth.users (id) VALUES

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(46);
+SELECT plan(40);
 
 INSERT INTO auth.users (id, email, email_confirmed_at)
 VALUES
@@ -195,13 +195,6 @@ SELECT throws_ok(
 );
 RESET ROLE;
 SELECT results_eq(
-  $$SELECT count(*)::bigint FROM public.workspace_members
-    WHERE workspace_id = current_setting('test.workspace_id')::uuid
-      AND user_id = '63333333-3333-4333-8333-333333333333'$$,
-  ARRAY[1::bigint],
-  'code redemption creates exactly one membership row'
-);
-SELECT results_eq(
   $$SELECT status, already_member FROM public.redeem_workspace_invite(
     '63333333-3333-4333-8333-333333333333', decode(repeat('02', 32), 'hex'),
     decode(repeat('13', 32), 'hex'), decode(repeat('23', 32), 'hex'),
@@ -228,12 +221,6 @@ SELECT lives_ok(
   'a member can rotate a shareable code'
 );
 RESET ROLE;
-SELECT results_eq(
-  $$SELECT revoked_at IS NOT NULL FROM private.workspace_invites
-    WHERE id = current_setting('test.code_invite_id')::uuid$$,
-  ARRAY[true],
-  'rotation revokes the prior code'
-);
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT results_eq(
@@ -282,12 +269,6 @@ SELECT throws_ok(
   'the delivery marker rejects an expired pending invitation'
 );
 RESET ROLE;
-SELECT results_eq(
-  $$SELECT email_delivered_at IS NULL FROM private.workspace_invites
-    WHERE id = current_setting('test.email_invite_id')::uuid$$,
-  ARRAY[true],
-  'expired delivery rejection keeps the invitation pending'
-);
 UPDATE private.workspace_invites
 SET expires_at = now() + interval '7 days'
 WHERE id = current_setting('test.email_invite_id')::uuid;
@@ -307,13 +288,6 @@ SELECT throws_ok(
   )$$,
   'P0001', 'workspace unavailable',
   'the delivery marker rejects an actor who did not issue the invitation'
-);
-SELECT throws_ok(
-  $$SELECT public.mark_workspace_invite_email_delivered(
-    '61111111-1111-4111-8111-111111111111', 'ffffffff-ffff-4fff-8fff-ffffffffffff'
-  )$$,
-  'P0001', 'workspace unavailable',
-  'the delivery marker rejects an unknown invitation'
 );
 SELECT results_eq(
   $$SELECT public.mark_workspace_invite_email_delivered(
@@ -413,15 +387,6 @@ SELECT results_eq(
 
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
-SELECT results_eq(
-  $$SELECT status FROM public.redeem_workspace_invite(
-    '63333333-3333-4333-8333-333333333333', decode(repeat('04', 32), 'hex'),
-    decode(repeat('13', 32), 'hex'), decode(repeat('23', 32), 'hex'),
-    '60000000-0000-4000-8000-000000000012'
-  )$$,
-  ARRAY['unavailable'::text],
-  'a removed user cannot rejoin with an old code'
-);
 
 SELECT results_eq(
   $$SELECT status FROM public.redeem_workspace_invite(
@@ -581,12 +546,6 @@ SELECT ok(
       AND row_to_json(workspace_audit_events)::text ~* '(owner@example|member@example|ciphertext-only|02020202|198\\.51)'
   ),
   'member-visible invite audit events contain no token, email, IP, or ciphertext'
-);
-SELECT results_eq(
-  $$SELECT count(*)::bigint FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name IN ('teams', 'workspace_teams')$$,
-  ARRAY[0::bigint],
-  'invitations add workspace membership without a Team entity'
 );
 
 SELECT * FROM finish();

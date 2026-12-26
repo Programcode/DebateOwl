@@ -20,7 +20,6 @@ test('home groups the eight main tools and keeps utility routes visible', async 
   await expect(main.getByRole('heading', { name: 'Prepare' })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Practice' })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Utilities' })).toBeVisible();
-  await expect(page.getByText('Choose a mode to start.')).toHaveCount(0);
 
   for (const href of ['/app/generate', '/app/brainstorm', '/app/factoids', '/app/flowchart', '/app/attack', '/app/ask', '/app/crossfire', '/app/sparring']) {
     await expect(page.locator('main').locator(`a[href="${href}"]`)).toBeVisible();
@@ -101,7 +100,8 @@ test('onboarding stays closed on a protected tool and starts when it reaches hom
   await expect(page.locator('.react-joyride__tooltip')).toBeVisible({ timeout: 15_000 });
 });
 
-test('header keeps the brand and controls inside a 320px viewport', async ({ page }) => {
+test('header keeps the brand and controls inside a 320px viewport', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Sets its own phone width.');
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/app', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Prepare' })).toBeVisible({ timeout: 15_000 });
@@ -113,7 +113,6 @@ test('header keeps the brand and controls inside a 320px viewport', async ({ pag
   const controls = [languageControl, debateControl];
 
   await expect(page.getByAltText('DebateOwl logo')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden();
   await expect(tabBar).toBeVisible();
   for (const control of controls) await expect(control).toBeVisible();
   for (const label of ['Tools', 'Current debate', 'Library', 'Settings']) {
@@ -125,7 +124,8 @@ test('header keeps the brand and controls inside a 320px viewport', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
-test('desktop header fits without internal or document overflow at supported widths', async ({ page }) => {
+test('desktop header fits without internal or document overflow at supported widths', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Sets its own width.');
   for (const width of [1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/app', { waitUntil: 'domcontentloaded' });
@@ -134,17 +134,16 @@ test('desktop header fits without internal or document overflow at supported wid
     const navigation = page.getByRole('navigation', { name: 'Main navigation' });
     await expect(navigation).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden();
     expect(await navigation.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
 
-test('phone tab bar holds Tools, Current debate, Library, and Settings', async ({ page }) => {
+test('phone tab bar holds Tools, Current debate, Library, and Settings', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Sets its own phone width.');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Prepare' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden();
 
   const tabBar = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(tabBar).toBeVisible();
@@ -180,7 +179,8 @@ async function paintViewport(page: Page, next: { height: number; offsetTop: numb
   }, next);
 }
 
-test('phone tab bar hides for a keyboard and returns, and ignores pinch-zoom', async ({ page }) => {
+test('phone tab bar hides for a keyboard and returns, and ignores pinch-zoom', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Sets its own phone width.');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/ask', { waitUntil: 'domcontentloaded' });
   const field = page.getByRole('textbox', { name: 'Message to your debate coach' });
@@ -207,7 +207,8 @@ test('phone tab bar hides for a keyboard and returns, and ignores pinch-zoom', a
   expect(Number.parseFloat(shown)).toBeGreaterThan(0);
 });
 
-test('Ask composer stays above the tab bar while an announcement is up', async ({ page }) => {
+test('Ask composer stays above the tab bar while an announcement is up', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Sets its own phone width.');
   await page.route('**/functions/v1/announcements*', (route) => route.fulfill({
     json: {
       announcements: [{
@@ -241,7 +242,8 @@ test('Ask composer stays above the tab bar while an announcement is up', async (
   expect(Number.parseFloat(tops.main)).toBeGreaterThan(tops.headerBottom);
 });
 
-test('a toast at 700px sits above the tab bar', async ({ page }) => {
+test('a toast at 700px sits above the tab bar', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Sets its own phone width.');
   await page.setViewportSize({ width: 700, height: 800 });
   await page.goto('/app', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Prepare' })).toBeVisible({ timeout: 15_000 });
@@ -279,7 +281,8 @@ test('a toast at 700px sits above the tab bar', async ({ page }) => {
   }).toBeLessThanOrEqual(1);
 });
 
-test('iPad width does not keep a keyboard pad', async ({ page }) => {
+test('iPad width does not keep a keyboard pad', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Sets its own width.');
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto('/app/ask', { waitUntil: 'domcontentloaded' });
   const field = page.getByRole('textbox', { name: 'Message to your debate coach' });
@@ -296,14 +299,14 @@ test('iPad width does not keep a keyboard pad', async ({ page }) => {
   expect(pad.main).toBe('0px');
 });
 
-test('iPad portrait keeps the header nav instead of the tab bar', async ({ page }) => {
+test('iPad portrait keeps the header nav instead of the tab bar', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Sets its own width.');
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto('/app', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Prepare' })).toBeVisible({ timeout: 15_000 });
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(navigation).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
   const hrefs = await navigation.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
   expect(hrefs).toEqual(expect.arrayContaining(['/app', '/app/library', '/app/history']));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

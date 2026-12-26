@@ -89,4 +89,5 @@ test('authenticated Factoids shows the consulted-source quality panel', async ({
   await expect(sources.getByText('Weak', { exact: true })).toBeVisible();
   await expect(sources.getByText('fallback context only', { exact: true })).toBeVisible();
   await expect(page.getByText('Solar costs fell by 42 percent')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save Solar costs fell by 42 percent to library' })).toBeVisible();
 });

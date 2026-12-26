@@ -193,5 +193,5 @@ It never touches `.verify/artifacts/` or `.verify/logs/`, and it is safe to run 
 - A `waitForResponse` timeout right after a submit click usually means a motion dialog is open. See the Current Debate note under Drive.
 - The client files a result in its debate after it renders. A `page.goto` straight after the `ai` response can drop it; wait for the result on screen (and its row, if the next step reloads) first.
 - In a voice round, wait for the opponent's reply to finish (`spokenByBrowser`) before clicking `voice-mic` again; speaking over it abandons the voice request. `recipes/voice-rounds.spec.ts` shows the wait.
-- Account deletion is irreversible. `recipes/account-data.spec.ts` deletes only its own `@fullstack.test` demo user and checks that before clicking.
+- Account deletion is irreversible. `e2e/full-stack/account-deletion.spec.ts` deletes only the `@fullstack.test` demo user it created.
 - `scripts/dev/db-gate.sh` and this skill share two slots. An idle verification stack still occupies one; always run `down` when finished. The full gate's browser phase and `npm run verify` builds also share a local heavy-job lock; CI skips it.

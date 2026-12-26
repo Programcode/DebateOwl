@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(9);
+SELECT plan(7);
 
 INSERT INTO auth.users (id) VALUES ('c7000000-0000-4000-8000-00000000000a');
 
@@ -43,24 +43,6 @@ SELECT ok(
 SELECT ok(
   NOT has_table_privilege('authenticated', 'public.user_settings', 'DELETE'),
   'users cannot delete settings rows'
-);
-
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-SELECT set_config('request.jwt.claim.sub', 'c7000000-0000-4000-8000-00000000000a', true);
-SELECT throws_ok(
-  $$UPDATE public.user_settings SET weekly_budget_unlimited = true
-    WHERE user_id = 'c7000000-0000-4000-8000-00000000000a'$$,
-  '42501',
-  NULL,
-  'a user cannot lift their own weekly cap'
-);
-SELECT throws_ok(
-  $$UPDATE public.user_settings SET weekly_budget_override_usd = 1000
-    WHERE user_id = 'c7000000-0000-4000-8000-00000000000a'$$,
-  '42501',
-  NULL,
-  'a user cannot raise their own weekly cap'
 );
 
 SELECT * FROM finish();

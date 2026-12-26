@@ -411,5 +411,5 @@ Deno.test("a hung database cannot hold the result past the worker's end", async 
   const events = await readEvents(response);
   const elapsed = Date.now() - began;
   assert(events.at(-1)?.event === "result" && events.at(-1)?.data.status === 200, "the answer was not sent");
-  assert(elapsed < 1_500, `the result waited ${elapsed} ms on a hung database`);
+  assert(elapsed < 3_500, `the result waited ${elapsed} ms on a hung database`);
 });

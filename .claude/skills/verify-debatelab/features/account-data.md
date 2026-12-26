@@ -6,7 +6,7 @@ From Settings, a signed-in user can download everything saved to the account as 
 
 - `acct-export`: `Download my data` saves `debatelab-data-YYYY-MM-DD.json` with `format: "debatelab-account-export"`, the caller's `account` (`id`, `email`), and `data` (debates, sources, and saved results). Another account's rows never appear, even when the request names that account's id.
 - `acct-delete`: `Delete account` opens `Delete your account?`. Its confirm button stays disabled until the field labelled `Type your email to confirm` holds the account email. After deletion, the toast reads `Account deleted` and the app returns to `/`. The auth user and every row mentioning its id, in the `public` and `private` schemas, are gone. Nobody else's rows change, and the old session gets `401`.
-- `acct-erase`: `Delete all my data` with the same email confirmation shows `Data deleted` and empties the account's sources and debates. A bystander's rows stay. This is covered by `e2e/full-stack/account-data.spec.ts`, not by a recipe.
+- `acct-erase`: `Delete all my data` with the same email confirmation shows `Data deleted` and empties the account's sources and debates. A bystander's rows stay. This is covered by `e2e/full-stack/account-data.spec.ts`.
 
 ## How to get to it (user POV)
 
@@ -16,7 +16,7 @@ From Settings, a signed-in user can download everything saved to the account as 
 
 Preconditions:
 
-- Doctor passes. The recipe `recipes/account-data.spec.ts` covers export and deletion: `bin/verify.sh drive recipes/account-data`. The maintained specs are `e2e/full-stack/account-deletion.spec.ts` and `account-data.spec.ts`.
+- Doctor passes. `e2e/full-stack/account-deletion.spec.ts` covers export and deletion: `bin/verify.sh drive e2e/full-stack/account-deletion`. `account-data.spec.ts` beside it covers the erase.
 - Each test creates a bystander with `createDemoUser(...)`, signs it in through its own browser context, and gives it a debate and a source. `deleteDemoUser(other)` runs in `finally`.
 
 - **Export.** Start a debate and add a source (see [current-debate](./current-debate.md)). On `/app/settings`, wait for `page.waitForEvent("download")` while clicking `Download my data`. End state: the filename matches `^debatelab-data-\d{4}-\d{2}-\d{2}\.json$`. The JSON's `account.id` is the user's, `data.debates` and `data.sources` hold only this account's rows, and the bystander's marker is absent. Posting `{action: "export", userId: <bystander>}` with the user's token still returns the caller.
@@ -24,7 +24,7 @@ Preconditions:
 
 ## Gotchas
 
-- Delete only the fixture's own demo user, whose email ends in `@fullstack.test`. The recipe asserts that before it clicks. Never point it at an account you did not create in the test.
+- Delete only the fixture's own demo user, whose email ends in `@fullstack.test`. Never point it at an account you did not create in the test.
 - The fixture's teardown deletes the user again. That is a no-op after a successful deletion and still removes the demo code row.
 - Locally, Stripe is the fake provider container (`STRIPE_API_URL` in `scripts/dev/workspace-test.env`), and test accounts have no customers. Real Stripe cancellation is not provable here.
 - The direct function calls take the session token from the `debate-auth-*` localStorage key. Keep that token out of evidence files.

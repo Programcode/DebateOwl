@@ -1,7 +1,7 @@
 import { admin, AI_TIMEOUT, aiResponse, expect, expectProviderCalls, signIn, test } from "./fixtures";
 
 // Feature map: the Account entry in features/README.md. Export and account
-// deletion are recipes/account-data.spec.ts (features/account-data.md). Delete
+// deletion are e2e/full-stack/account-deletion.spec.ts (features/account-data.md). Delete
 // All My Data and the plain flowchart save are covered by
 // e2e/full-stack/account-data.spec.ts, which drive also runs.
 

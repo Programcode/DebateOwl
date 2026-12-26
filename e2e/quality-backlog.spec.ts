@@ -10,7 +10,8 @@ const toolsHeadings = {
 } as const;
 
 for (const locale of locales) {
-  test(`navigation and page titles agree in ${locale}`, async ({ page }) => {
+  test(`navigation and page titles agree in ${locale}`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Labels do not depend on the viewport.');
     await setLocale(page, locale);
     await stubSupabaseSession(page);
     await page.addInitScript(() => {
@@ -22,59 +23,19 @@ for (const locale of locales) {
     await seedCurrentDebate(page, 'This House would make public transport free.');
 
     // The Current Debate dashboard lists every tool under its navigation label.
+    // One page load: reloading the app for every tool took 20 of the 30 seconds allowed.
+    await page.goto('/app/debate');
     for (const route of titledRoutes) {
-      await page.goto('/app/debate');
       const toolLink = page.getByRole('region', { name: toolsHeadings[locale] }).locator(`a[href="/app/${route}"]`);
       const label = (await toolLink.innerText()).trim();
       expect(label).toBeTruthy();
       await toolLink.click();
       await expect(page).toHaveURL(new RegExp(`/app/${route}$`));
       await expect(page.getByRole('heading', { level: 1, name: label, exact: true }).last()).toBeVisible();
+      await page.goBack();
     }
   });
 }
-
-test('Factoids names the save action with its claim', async ({ page }) => {
-  await setLocale(page, 'en');
-  await stubSupabaseSession(page);
-  await page.route('**/functions/v1/ai', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        output: {
-          factoids: [{
-            id: 'fact-1',
-            shortClaim: 'Solar costs fell by 42 percent',
-            keyFigure: '42%',
-            context: 'The official report compares the relevant period.',
-            limitations: 'The result depends on the measured market segment.',
-            citation: {
-              title: 'Official energy statistics',
-              publisher: 'Department of Energy',
-              date: '2024',
-              url: 'https://energy.gov/reports/solar-costs-2024',
-              verified: 'verified',
-            },
-            howToUse: 'Use this as a bounded cost trend.',
-            relevanceScore: 92,
-          }],
-          searchSuggestions: [],
-          warnings: [],
-          verificationStatus: 'complete',
-        },
-      }),
-    });
-  });
-
-  await page.goto('/app/factoids');
-  await page.getByRole('textbox', { name: /statement/i }).fill('Solar energy costs are falling');
-  await page.getByRole('button', { name: /find factoids/i }).click();
-
-  await expect(page.getByRole('button', {
-    name: 'Save Solar costs fell by 42 percent to library',
-  })).toBeVisible();
-});
 
 test('Flowchart deletes a selected node at once and Undo puts it back', async ({ page }, testInfo) => {
   await setLocale(page, 'en');
@@ -100,7 +61,8 @@ test('Flowchart deletes a selected node at once and Undo puts it back', async ({
 
 // VS-05: a long motion and long item titles once widened the dashboard past a phone screen.
 for (const locale of locales) {
-  test(`Current Debate fits a 360px phone with sources attached in ${locale}`, async ({ page }) => {
+  test(`Current Debate fits a 360px phone with sources attached in ${locale}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Sets its own phone width.');
     const motion = 'This House believes that national governments should nationalise all critical digital infrastructure including undersea cables';
     await page.setViewportSize({ width: 360, height: 780 });
     await setLocale(page, locale);

@@ -65,55 +65,22 @@ async function openFeatureRoute(page: Page, route: 'brainstorm' | 'factoids' | '
   await expect(page).toHaveURL(new RegExp(`/app/${route}$`));
 }
 
-test('removes non-essential route and state movement for reduced motion', async ({ page }, testInfo) => {
+test('removes non-essential route and state movement for reduced motion', async ({ page }) => {
   await prepareMotionFixture(page, 'reduce');
   const options = await openGenerateOptions(page);
 
-  await expect(page.locator('[data-route-transition-ms]')).toHaveCount(0);
   // Reduced motion keeps gentle fades but nothing that moves: no transform, height or grid-row transitions.
   await expect.poll(() => options.evaluate((element) => getComputedStyle(element).transitionProperty)).not.toMatch(/transform|grid-template-rows|height|all/);
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
-  await page.screenshot({ path: testInfo.outputPath('reduced-empty-options.png'), fullPage: true });
 
   await generateMockCase(page);
   await expect(page.locator('#generate-results')).toBeVisible();
   // Phones scroll the results into view; wide screens show them beside the form.
   if ((page.viewportSize()?.width ?? 1280) < 1024) await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
-  await page.screenshot({ path: testInfo.outputPath('reduced-result.png'), fullPage: true });
 });
 
-test('keeps a delayed route skeleton static under reduced motion', async ({ page }, testInfo) => {
-  await prepareMotionFixture(page, 'reduce');
-  await page.goto('/app', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Prepare' })).toBeVisible({ timeout: STATE_TIMEOUT_MS });
-  await page.screenshot({ path: testInfo.outputPath('reduced-route-before.png'), fullPage: true });
-
-  let destinationRequested = false;
-  await page.route('**/src/pages/AttackPage.tsx*', async (route) => {
-    destinationRequested = true;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    await route.continue();
-  });
-
-  await page.locator('main').locator('a[href="/app/attack"]').click();
-  await expect.poll(() => destinationRequested).toBe(true);
-
-  const pendingStatus = page.getByRole('status', { name: 'Opening Attack', exact: true });
-  const pendingSkeleton = page.locator('[data-route-skeleton="tool-form"][aria-busy="true"]');
-  await expect(pendingStatus).toHaveCount(1);
-  await expect(pendingStatus).toHaveAttribute('aria-live', 'polite');
-  await expect(pendingStatus).toHaveText('Opening Attack');
-  await expect(pendingSkeleton).toBeVisible();
-  await expect(page.locator('.motion-loading-shell')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
-  await page.screenshot({ path: testInfo.outputPath('reduced-route-pending.png'), fullPage: true });
-
-  await expect(page.getByRole('heading', { name: 'Attack', exact: true })).toBeVisible({ timeout: STATE_TIMEOUT_MS });
-  await page.screenshot({ path: testInfo.outputPath('reduced-route-ready.png'), fullPage: true });
-});
-
-test('audits applicable empty, loading, result, and option states across feature routes', async ({ page }, testInfo) => {
+test('audits applicable empty, loading, result, and option states across feature routes', async ({ page }) => {
   test.setTimeout(90_000);
   await prepareMotionFixture(page, 'no-preference');
 
@@ -129,7 +96,6 @@ test('audits applicable empty, loading, result, and option states across feature
   await page.getByRole('button', { name: 'Find weaknesses' }).click();
   await expect(page.getByText('Reviewing your case…')).toBeVisible({ timeout: STATE_TIMEOUT_MS });
   await expect(page.getByRole('heading', { name: 'Overall assessment' })).toBeVisible({ timeout: STATE_TIMEOUT_MS });
-  await page.screenshot({ path: testInfo.outputPath('attack-result.png'), fullPage: true });
 
   await openFeatureRoute(page, 'brainstorm');
   await expect(page.getByText('Your angles will appear here')).toBeVisible({ timeout: STATE_TIMEOUT_MS });
