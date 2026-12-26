@@ -4,6 +4,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
+import { wrapTextNodes } from "@/lib/wrap-text-nodes";
 
 // The face, ledge, hover, press, focus and disabled looks live in index.css (.btn and .btn-*), so a
 // link styled with buttonVariants() presses exactly like a button.
@@ -46,6 +47,8 @@ export interface ButtonProps
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, loading = false, disabled, children, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
+    // Slot needs its one child element as is.
+    const label = asChild ? children : wrapTextNodes(children);
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
@@ -58,12 +61,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {loading && !asChild ? (
           <>
             {/* The label stays in the accessibility tree and holds the width; the dots sit on top. */}
-            <span className="inline-flex items-center gap-2 opacity-0">{children}</span>
+            <span className="inline-flex items-center gap-2 opacity-0">{label}</span>
             <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
               <ThinkingDots />
             </span>
           </>
-        ) : children}
+        ) : label}
       </Comp>
     );
   },
