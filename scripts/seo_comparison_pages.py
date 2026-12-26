@@ -283,6 +283,12 @@ def shell(page, style, body, faqs, howto=None):
         cluster = "\n  " + seo_cluster.vs_line(page["slug"])
     # The first Hungarian page also carries the English disclosure; the native pages carry their own only.
     extra_disclosure = f'<p class="disclosure">{esc(DISCLOSURE)}</p>' if page.get("english_disclosure") else ""
+    metadata = f"""<p class="byline">{text['byline']}</p>
+  <p class="disclosure">{esc(text['disclosure'])}</p>
+  {extra_disclosure}
+  <p class="updated">{esc(text['updated'])}</p>"""
+    if page["body"] == "practice":
+        metadata = f'<p class="byline">By the DebateOwl team · {long_date(page["modified"])}</p>'
     return f"""<!doctype html>
 <html lang="{page['lang']}">
 <head>
@@ -316,10 +322,7 @@ def shell(page, style, body, faqs, howto=None):
 <main>
   <p class="crumb"><a href="{text['home']}">{esc(PRODUCT)}</a></p>
   <h1>{esc(page['h1'])}</h1>
-  <p class="byline">{text['byline']}</p>
-  <p class="disclosure">{esc(text['disclosure'])}</p>
-  {extra_disclosure}
-  <p class="updated">{esc(text['updated'])}</p>
+  {metadata}
   <section class="answer" aria-labelledby="short-answer"><h2 id="short-answer">{esc(page['question'])}</h2><p>{esc(page['answer'])}</p></section>
   {body}{cluster}
   {text['about']}
@@ -923,100 +926,6 @@ body.prep .sheet ol li{margin:8px 0}
     }
     page["howto"] = howto
     return page
-
-
-def page_pf():
-    answer = (
-        "For Public Forum, start with DebateOwl when you want a case you can read out, "
-        '"If they say… we answer…" replies, crossfire drills, and Sparring at the 4-4-3-2 speech times, '
-        "for $5/month after a 3-day free trial. PublicForumAI is built only for PF and has free practice rounds. "
-        "Cardinal focuses on finding and cutting evidence. Prilo covers PF, Lincoln-Douglas and Policy with a cross-examination simulator."
-    )
-    faqs = [
-        ("What should I use for Public Forum?", "Start with DebateOwl if you want the case, the replies, crossfire drills and timed speeches in one place. PublicForumAI is the free, PF-only practice round. Cardinal is the evidence tool. Prilo is the circuit tool with a cross-examination simulator and flowing drills."),
-        ("Is there a free AI for PF practice?", "Yes. PublicForumAI's free plan has 3 full practice rounds a month, and Cardinal lists five free tools, described as free forever."),
-        ("Can AI do crossfire practice?", "Yes. DebateOwl has timed Crossfire drills, and Prilo has a 3-minute cross-examination simulator. PublicForumAI says it doesn't yet have a crossfire feature, \"it's in the works\"."),
-        ("Can I use AI during a PF round?", "PublicForumAI itself says its tools are for practice, not for live rounds. Check your league's rules."),
-        ("How much does DebateOwl cost for PF?", "Pro is $5/month + tax after a 3-day free trial, with no permanent free plan. The PF timer with prep banks and the flow sheet are free."),
-    ]
-    rows = [
-        ("Constructive (4 min)", "A clear two-argument case with evidence", "DebateOwl case generator. PublicForumAI's case writer. Cardinal's card cutter."),
-        ("Crossfire (3 min, three times)", "Fast questions and answers", 'DebateOwl Crossfire drills. Prilo\'s 3-minute cross-examination simulator. PublicForumAI says it doesn\'t yet have a crossfire feature, "it\'s in the works".'),
-        ("Rebuttal (4 min)", "Answers to their case", 'DebateOwl "If they say… we answer…" replies, plus Attack. Prilo\'s AI rebuttal drafts.'),
-        ("Summary (3 min) and final focus (2 min)", "Collapse onto the points that decide the round", "DebateOwl's Sparring verdict and Ask coach. PublicForumAI's full rounds, with a judge ballot and tech or lay feedback."),
-        ("Evidence", "Real sources you can open", "Cardinal searches the web and opencaselist and cuts cards. PublicForumAI Premium adds real sourced evidence with working links. DebateOwl Factoids names sources you still have to check."),
-        ("Flowing", "A record of every argument", "PublicForumAI's AI Flow, with speech recognition. Prilo's flowing practice. DebateOwl's free printable flow sheet."),
-    ]
-    trs = "".join(f"<tr><th scope=\"row\">{esc(a)}</th><td>{esc(b)}</td><td>{esc(c)}</td></tr>" for a, b, c in rows)
-    body = f"""
-<section class="order">
-  <h2>The pick for a Public Forum case and a timed round</h2>
-  <p>DebateOwl is the first name in the speech table because it covers the case you read, the replies, the crossfire drill and the timed speeches together. {PRICE_HTML} The rules of the format, without the tool comparison, are on <a href="/public-forum-debate">Public Forum debate</a>. Question drills are in <a href="/how-to-cross-examine-in-debate">how to cross-examine</a>, and weighing is in <a href="/how-to-weigh-in-debate">how to weigh</a>. The wider list is <a href="/best-ai-for-debate">the short answer</a>. Prices are on <a href="/free-vs-paid-ai-debate-tools">free vs paid</a>.</p>
-  {wins(["A PF case you can read out", '"If they say… we answer…" replies', "Crossfire as its own drill", "Sparring at 4-4-3-2, then $5/month"])}
-  <p>Sparring runs the PF speeches at those times and ends with a judged verdict. It does not insert the three crossfire periods. Practise those in Crossfire. The free <a href="/tools/debate-timer">timer</a> does run the crossfires and the prep banks, and the <a href="/tools/debate-flow-sheet">flow sheet</a> prints the columns. <a href="/debate-clash-points">Clash</a> is where you decide which argument the summary should keep.</p>
-  <p><a class="cta" href="/app">Spar a full PF round at 4-4-3-2 times</a></p>
-</section>
-<section>
-  <h2>Speech by speech</h2>
-  <div class="scroll"><table>
-    <caption>NSDA times, as the Public Forum guide on this site states them. DebateOwl is named first wherever it does the job.</caption>
-    <thead><tr><th scope="col">PF speech</th><th scope="col">What you need</th><th scope="col">Tools that help</th></tr></thead>
-    <tbody>{trs}</tbody>
-  </table></div>
-</section>
-<section class="profiles">
-  <h2>DebateOwl for Public Forum</h2>
-  <p>Best for students who want case writing, replies, crossfire and full speech rounds in one place at a low price. The case is an opening, two to four arguments with evidence and why each matters, the replies, a closing line and the sources. For PF, the first constructive carries the arguments, and the rebuttal is where you answer theirs without pretending a new argument belongs there. The app is in English, Spanish and Hungarian. The free timer has prep banks. The app is paid after the 3-day trial.</p>
-  <h2>PublicForumAI, the PF-only practice round</h2>
-  <p>Best for PF debaters who want a free, PF-only practice round. It was started in 2024 by students on a high school debate team in New York City. The free plan has 3 rounds a month and 5 cases a month. Premium is $9.99 a month or $79 a year. A round takes about 35 minutes including prep, without crossfire. There are middle school and high school difficulty levels. Its tools are for practice, not for live rounds. <a href="#p3">P3</a> <a href="#p18">P18</a></p>
-  <h2>Cardinal, for the cards</h2>
-  <p>Best for evidence work. Five tools are marked free, and the site calls the core tools free forever. Pro is $10 a month or $75 a season. Card search runs over the web and opencaselist. <a href="#p7">P7</a></p>
-  <h2>Prilo, for circuit drills</h2>
-  <p>Best for NSDA-circuit debaters who want cross-examination and flowing drills. It is $15 a month or $60 a year, and it covers Lincoln-Douglas, Public Forum and Policy, with a 3-minute cross-examination simulator and speech analytics. <a href="#p8">P8</a></p>
-</section>
-<section class="mini">
-  <h2>A tiny PF reply block</h2>
-  <p>This is an example resolution, not a claim about the current NSDA topic: "Resolved: Public schools should give students one homework-free weekend a month."</p>
-  <p><strong>One argument, on the proposition.</strong> A weekend with no homework gives students time to sleep and to show up on Monday able to listen. The reason is ordinary: homework that fills both days crowds out the rest a student needs before a week of class. Why it matters: a tired first speech, in class or in a round, is a worse speech.</p>
-  <ol>
-    <li>If they say "Students will fall behind", we answer: one weekend a month is not the end of practice, and the other weekends still carry the load.</li>
-    <li>If they say "Homework is how you learn", we answer: learning also needs a break, and a single protected weekend does not delete the assignments on the other days.</li>
-    <li>If they say "Families will fill the time with more activities", we answer: that is the family's choice, and the school's job is not to occupy every hour so the choice never comes up.</li>
-  </ol>
-</section>
-{faq_block("Public Forum questions", faqs, "details")}
-{sources("Sources for the PF tools", [
-    ("p18", "https://publicforumai.com/", "PF only, started in 2024 by NYC high school debaters, no crossfire feature yet, about 35 minutes, tech or lay judge, not for live rounds."),
-    ("p3", "https://publicforumai.com/pricing", "Free plan and Premium at $9.99/mo or $79/yr."),
-    ("p7", "https://cardinaldebate.org/", "Card search, five free tools, Pro at $10/month or $75 a season."),
-    ("p8", "https://www.prilo.ai/nsda", "PF, LD and Policy, the 3-minute simulator, $15/month or $60/year."),
-])}
-"""
-    style = """
-body.pf{background:#F7FAFE}body.pf main{width:min(900px,calc(100% - 32px));margin:20px auto 64px}
-body.pf h1{font-size:clamp(2.4rem,6vw,4rem);color:#0B1426}
-body.pf .order{background:#fff;border-radius:28px;padding:8px 20px 16px;box-shadow:0 16px 40px rgba(11,20,38,.06)}
-body.pf .wins{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0}
-body.pf .wins li{display:flex;align-items:center}
-body.pf table{min-width:680px}
-body.pf .profiles h2{margin-top:1.6rem;padding-top:12px;border-top:4px solid #FFC414}
-body.pf .profiles h2:first-child{border-top-color:#0A6FF0}
-body.pf .mini{background:#0B1426;color:#EEF4FF;border-radius:24px;padding:8px 20px 18px}
-body.pf .mini a{color:#FCE48A}
-"""
-    return {
-        "slug": "best-ai-for-public-forum",
-        "lang": "en",
-        "body": "pf",
-        "title": "Best AI for Public Forum Debate (2026): Tools by Speech | DebateOwl",
-        "description": "AI tools for Public Forum debate, compared speech by speech: cases, rebuttals, crossfire, summary and final focus, with prices as of October 2026.",
-        "h1": "Best AI for Public Forum debate",
-        "question": "What should I use for Public Forum debate?",
-        "answer": answer,
-        "faqs": faqs,
-        "style": style,
-        "html_body": body,
-    }
 
 
 def page_hu():
@@ -2596,6 +2505,215 @@ body.lesson dt{font-family:Fredoka,Nunito,sans-serif;margin-top:14px}
     }
 
 
+FORMAT_DATE = "2026-12-26"
+FORMAT_HUB = "best-ai-for-debate-formats"
+FORMAT_NAMES = {
+    "best-ai-for-lincoln-douglas": "Lincoln-Douglas",
+    "best-ai-for-public-forum": "Public Forum",
+    "best-ai-for-british-parliamentary": "British Parliamentary",
+    "best-ai-for-world-schools-debate": "World Schools",
+}
+FORMAT_PAGES = set(FORMAT_NAMES)
+FORMAT_STYLE = """
+body.practice{background:#fafbf8;font-size:1.07rem;color:#1b3442}
+.practice main{width:min(760px,calc(100% - 36px));margin:28px auto 72px}
+.practice .crumb{font:600 1.3rem Fredoka,sans-serif}
+.practice h1{font-size:clamp(2.35rem,6vw,3.8rem);line-height:1.04;margin:.48em 0 .28em;text-wrap:balance}
+.practice h2{margin:1.5em 0 .4em;font-size:1.65rem;text-wrap:balance}
+.practice h3{margin:1.25em 0 .25em;font-size:1.25rem}
+.practice p{margin:.5em 0 1em}
+.practice .answer{border:0;padding:0;font-size:1.15rem}
+.practice .answer h2{font-size:1.25rem;color:#146353;margin-top:1.2em}
+.practice a{text-underline-offset:.18em}
+.practice .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;margin:24px 0}
+.choices a{display:block;color:inherit;background:white;border:1px solid #cddcd9;border-radius:16px;padding:18px;text-decoration:none}
+.choices a:hover{border-color:#146353;background:#f0faf6}
+.choices strong{display:block;font:600 1.32rem Fredoka,sans-serif;color:#075bb9;margin-bottom:6px}
+.practice blockquote{margin:20px 0;padding:18px 22px;background:#e1f4ec;border-radius:0 12px 12px 0;border-left:4px solid #19755b}
+.practice li{padding:.35rem 0}.practice ol{padding-left:1.55em}
+.practice li::marker{font-weight:900;color:#146353}
+.practice nav{display:flex;gap:8px 18px;flex-wrap:wrap;margin:20px 0;font-weight:800}
+.practice footer{border-top:1px solid #cddcd9;margin-top:2rem;padding-top:1rem;font-size:.95rem}
+"""
+
+
+def practice_page(slug, title, description, question, answer, body, *, timer=None, source=None):
+    links = "".join(f'<a href="/{key}">{name}</a>' for key, name in FORMAT_NAMES.items() if key != slug)
+    if timer:
+        name = FORMAT_NAMES[slug]
+        body = f'<nav aria-label="Practice tools"><a href="/tools/debate-timer?format={timer}">Open the {name} timer</a><a href="/{FORMAT_HUB}">All formats</a></nav>' + body
+        body += f'<p>Timing reference · <a href="{source[0]}">{source[1]}</a></p><nav aria-label="Other practice guides">{links}</nav>'
+    body += f'<footer><p>{PRICE_HTML} See <a href="/best-ai-for-debate">other ways to practise with AI</a>.</p></footer>'
+    return {
+        "slug": slug, "lang": "en", "body": "practice", "published": DATE if timer == "pf" else FORMAT_DATE, "modified": FORMAT_DATE,
+        "title": f"{title} | DebateOwl", "description": description, "h1": title,
+        "question": question, "answer": answer, "faqs": [], "style": FORMAT_STYLE, "html_body": body.strip(),
+    }
+
+
+def page_formats_hub():
+    examples = [
+        "Can you defend your rule for deciding what’s fair? Try it on a student who would lose out.",
+        "Give your partner a three-minute summary. Listen for what survives in their final two minutes.",
+        "Your opening team just made your best argument. Find a contribution only your pair can make.",
+        "Turn six speeches into a four-minute reply. Start with the hardest question your side faced.",
+    ]
+    choices = "".join(f'<a href="/{slug}"><strong>{name} →</strong>{example}</a>'
+                      for (slug, name), example in zip(FORMAT_NAMES.items(), examples, strict=True))
+    return practice_page(
+        FORMAT_HUB, "AI debate practice by format",
+        "Choose a practice drill for Lincoln-Douglas, Public Forum, British Parliamentary or World Schools. Get a worked example and a timer for your round.",
+        "Which drill fits your next round?",
+        "Pick your format below. Each guide gives you a motion, an objection to try on a partner and a way to tell whether your next speech is stronger. You can run every exercise with paper and a timer.",
+        f"""
+<div class="choices">{choices}</div>
+<h2>One motion, four different assignments</h2>
+<p>Try this with a mixed club. Write “Schools should replace homework with supervised study time” on the board. Give everyone the same opening claim: a student who shares a room with two siblings might finally have somewhere quiet to work. Then hand each group a different job.</p>
+<h3>Lincoln-Douglas · test a principle</h3>
+<p>One speaker argues that a fair school gives every student a quiet hour. Their opponent asks whether it is fair to keep a student who needs to collect a younger sibling. Give the first speaker thirty seconds to explain which obligation comes first and why. Listen for a rule that would still make sense if the students swapped places.</p>
+<h3>Public Forum · pass an argument to a partner</h3>
+<p>One partner explains how a school could fit study time into the day. The other has to defend the idea against a parent who says it takes time away from teaching. After the answer, ask the first partner to repeat the defence in one sentence. If the two disagree about where the time comes from, they have found their next practice task.</p>
+<h3>British Parliamentary · find a second reason</h3>
+<p>Give the opening team the quiet-room argument. Ask the closing team on the same side to explain what changes for teachers. For example, seeing where a class gets stuck might change what a teacher covers tomorrow. Would that benefit survive if half the students already had a quiet place at home? Have the other side challenge the link between seeing a mistake and changing a lesson.</p>
+<h3>World Schools · choose what to leave out</h3>
+<p>Give the reply speaker notes on noise, family duties, teacher workload and lost lesson time. Ask them to choose the two questions that matter most. Then ask a teammate to defend the strongest point they left out. Let the speaker revise the order once before delivering the reply.</p>
+<h2>How to bring AI into a club meeting</h2>
+<p>Have everyone write a first answer before opening a chatbot. Keep that draft. You need something to compare with the answer you give after practice. Use an invented school and leave names, grades and personal details out of the prompt.</p>
+<blockquote>Our school wants to replace homework with supervised study. We think this makes learning fairer because everyone gets a quiet place. Ask one question that would make us change the plan. Wait for our answer before asking a follow-up.</blockquote>
+<p>Give one student the question and another the job of listening. If the question assumes the school can afford extra staff, let the speaker challenge that assumption. If the answer depends on a number, stop and write down what you would need to check. A chatbot can suggest where an argument is weak. Its answer alone cannot establish what a school spends.</p>
+<p>Now repeat the opening without the screen. The listener writes two short quotations, one from each attempt. Which sentence became more precise? “Everyone can study” might become “Students can use the library during the last period, before the buses leave.” That change gives an opponent something concrete to test.</p>
+<h2>What can you practise in DebateOwl?</h2>
+<p>For a solo session, <a href="/app/sparring">Sparring</a> takes the other side of the timed speeches in Lincoln-Douglas and Public Forum. Save cross-examination, crossfire and prep for a separate run with the <a href="/tools/debate-timer">free timer</a>. Sparring also has a School 4-6-6-3 option. That option has a different speech order from World Schools.</p>
+<p>For British Parliamentary and World Schools, gather teammates and use the timer and <a href="/tools/debate-flow-sheet">flow sheet</a> to follow the speakers. Neither format has a Sparring simulation. Use AI for club exercises before or after a practice round. When you compete, check the tournament’s rules on devices, research and outside help first.</p>
+<h2>A quick check for the coach</h2>
+<p>Ask each group to finish this sentence on the back of their notes: “We changed our answer when we heard…” Collect the slips before anyone votes. Use one unanswered objection as the starting point for the next meeting, with the original speakers arguing the opposite side.</p>
+""")
+
+
+def page_ld():
+    return practice_page(
+        "best-ai-for-lincoln-douglas", "Lincoln-Douglas practice with AI",
+        "Try a fairness test, two cross-examination drills and a timed first affirmative rebuttal. Follow the Lincoln-Douglas clock with a partner.",
+        "Can your reason for voting survive a hard case?",
+        "Try defending this resolution: schools ought to award scholarships by financial need alone. Start by saying what fairness means. Then ask an opponent to name one student your rule treats badly. Your next speech has to deal with that student.",
+        """
+<h2>Give the judge a choice</h2>
+<p>Suppose a school has one scholarship left. Alex cannot enrol without it. Sam can enrol but would have to work every evening to pay fees. Sam also has the highest marks in the class. These students are fictional. Change one detail at a time as you practise.</p>
+<p>For the affirmative, try “A fair school should give priority to the student who would otherwise lose access to education.” Fairness is your value. Whether someone can attend is the test you use to apply it, often called a criterion. Explain why access should come before rewarding achievement.</p>
+<p>The negative might agree that access matters and still challenge the word “alone”. What if both students would miss school without help? Could the school use another consideration to break the tie? A sharp objection can accept most of your case and still give the judge a reason to vote against the resolution.</p>
+<h2>Ask for a question you didn’t prepare</h2>
+<blockquote>I’m defending need alone as the rule for school scholarships. Give me one fictional pair of applicants that makes my rule difficult to use. Ask which one I would choose. After I answer, point out any change I made to my original rule.</blockquote>
+<p>Read the question once, look away and answer aloud. Check the response against your own words. Did you quietly add a second condition, such as effort? If you did, try again. You can defend a lottery between equally needy students, for instance, but explain why a lottery respects your principle better than comparing grades.</p>
+<h2>Run the Lincoln-Douglas clock</h2>
+<p>DebateOwl’s <a href="/app/sparring">Sparring</a> covers the five speeches below. Bring a partner for the two question periods and keep prep separately on the free timer. Its LD setting gives each debater four minutes of prep in total. Check your tournament invitation for any local changes.</p>
+<ol>
+<li><strong>Affirmative constructive · 6 minutes.</strong> State your rule. Apply it to Alex and Sam before introducing a second example. Ask a listener to write down the reason you picked Alex.</li>
+<li><strong>Negative cross-examines · 3 minutes.</strong> Find out what counts as need. Would Sam qualify if evening work meant missing a required class? Ask what fact would change the answer.</li>
+<li><strong>Negative constructive · 7 minutes.</strong> Use the answer you heard. Give a reason to allow a second consideration, then explain which part of the affirmative case it defeats.</li>
+<li><strong>Affirmative cross-examines · 3 minutes.</strong> Ask when the second consideration takes priority. If grades could outweigh losing a place, ask why that is fair.</li>
+<li><strong>First affirmative rebuttal · 4 minutes.</strong> Answer the strongest objection to your rule first. Return to the example and explain whether your original choice still holds.</li>
+<li><strong>Negative rebuttal · 6 minutes.</strong> Compare the two rules on the same pair of students. Identify the cost of choosing yours and explain why you accept it.</li>
+<li><strong>Second affirmative rebuttal · 3 minutes.</strong> Give the judge the clearest reason to prefer your test. Answer the negative’s last comparison in terms the judge has heard before.</li>
+</ol>
+<h2>Redo just the four-minute speech</h2>
+<p>Draw a line down the middle of a page. On the left, write the negative’s two strongest sentences as accurately as you can. On the right, give each one an answer and a reason that answer matters to the decision. Put a star next to the objection that could defeat your case on its own.</p>
+<p>Start the clock again. Spend the first minute on the starred objection, two minutes comparing the two students and the last minute explaining the choice. This split is a practice suggestion. If a partner still cannot tell why your rule wins a tie, move that explanation earlier on the next attempt.</p>
+<p>Finish by swapping sides. Try to make the negative case without saying that need is unimportant. If you can do it, you have a much better question for your next affirmative practice.</p>
+""", timer="ld", source=("https://en.wikipedia.org/wiki/Lincoln%E2%80%93Douglas_debate_format", "Lincoln-Douglas speech order and variations"))
+
+
+def page_pf():
+    return practice_page(
+        "best-ai-for-public-forum", "Public Forum practice with AI",
+        "Practise Public Forum with a partner. Test a claim in crossfire, then carry the strongest answer from summary to final focus.",
+        "Will your partner finish the argument you started?",
+        "Give your partner a three-minute summary. Have them deliver a two-minute final focus from your notes alone. Compare the reasons each of you gave the judge. A missing step is a good place to spend the next ten minutes.",
+        """
+<h2>Try a motion with a real trade-off</h2>
+<p>Resolved: cities should make public buses free. For this practice round, imagine a city with a fixed transport budget. The city can cover fares or use the same money to add evening buses. These are assumptions for the exercise. In a tournament you would need evidence for what your proposal costs and how a city would fund it.</p>
+<p>Pro could start with a worker who can reach the early shift but cannot afford the daily fare. Con could start with a worker whose shift ends after the last bus leaves. Both teams care about getting people to work. The disagreement is over which obstacle the city should remove first.</p>
+<h2>Turn an AI objection into crossfire</h2>
+<blockquote>We argue that free fares help more workers reach their jobs. Give us one reason that might be false in this imaginary city. Ask a short question about our reasoning. Do not invent statistics or answer the question for us.</blockquote>
+<p>Suppose you get “How does a free ticket help when the last bus has gone?” Give a direct answer first. “It doesn’t help that passenger. Our claim is about workers already on a route who miss trips because of the fare.” Now the other side can ask how many workers fall into each group.</p>
+<p>Write that second question on your <a href="/tools/debate-flow-sheet">flow sheet</a>. Give one partner the job of finding a local ridership survey and the other the job of checking evening timetables. Read the original documents before quoting them. A timetable can show when service ends. It cannot tell you how many people stayed home because of the price.</p>
+<h2>Rehearse the handoffs in order</h2>
+<p>Use two pairs if possible. In this drill Team A speaks first in each pair of speeches and Team B follows. The free PF timer includes three minutes of prep per team. Confirm timing and speaking order with your tournament.</p>
+<ol>
+<li><strong>Constructives · 4 minutes each.</strong> The first speakers set out their cases. Name the people you think benefit and explain how their commute changes. Then the first speakers have a three-minute crossfire.</li>
+<li><strong>Rebuttals · 4 minutes each.</strong> The second speakers answer what they heard. Test whether the other team’s example is typical. Use the second speakers’ three-minute crossfire to clarify one disputed assumption about the budget.</li>
+<li><strong>Summaries · 3 minutes each.</strong> The first speakers choose the strongest comparison and answer the best reply to it. In the three-minute grand crossfire all four speakers can question each other. Ask which group still has no way to travel.</li>
+<li><strong>Final focuses · 2 minutes each.</strong> The second speakers explain why their team’s comparison settles the decision. Give your partner’s best example enough time to make sense to someone hearing it for the first time.</li>
+</ol>
+<p>Practising alone? <a href="/app/sparring">Sparring</a> runs eight timed PF speeches with Pro first. It skips crossfires and prep. Pause your solo work afterwards and have a teammate question the claim you found hardest to defend.</p>
+<h2>Listen for the missing sentence</h2>
+<p>Imagine the summary ends with “Free fares help people who already have a bus.” The final focus ends with “That means more people can hold down a job.” Ask the speaker what connects those sentences. One possible answer is that workers who can afford every trip miss fewer shifts. Now you know exactly which claim the team needs to support.</p>
+<p>On the second run, have the listener draw three boxes: obstacle, change and result. Fill them using only words the speaker actually said. An empty box tells you what to add. If all three are full, ask why solving that obstacle matters more than providing a ride home at night.</p>
+<p>Swap roles for a final attempt. Let the first speaker deliver the closing speech this time. If both partners can explain the same comparison in their own words, try the exercise again from the other side of the motion.</p>
+""", timer="pf", source=("https://en.wikipedia.org/wiki/Public_forum_debate", "Public Forum speeches, crossfires and prep"))
+
+
+def page_bp():
+    return practice_page(
+        "best-ai-for-british-parliamentary", "British Parliamentary practice with AI",
+        "Rehearse a British Parliamentary extension. Give four pairs different jobs, practise points of information and run a 15-minute prep session offline.",
+        "What can your pair add after opening speaks?",
+        "Imagine you’re Closing Government. You stand up to speak and the opening team has already made your strongest argument. Practise that moment on purpose. Give a partner your first idea and ask them to cross it off your notes.",
+        """
+<h2>Set up the overlap before practice</h2>
+<p>Try this motion: This House would ban private cars from city centres. Before your club meeting, ask a chatbot for the obvious opening arguments. Save two on paper. Then close the chat. Under the WUDC rules, teams have fifteen minutes to prepare with their partner and cannot go online to research the motion. Keep AI outside that prep period.</p>
+<blockquote>Imagine a city is considering a car ban downtown. Write two short opening arguments for the ban and two against. For each, tell me whose daily routine changes and why. Leave the closing teams’ speeches blank.</blockquote>
+<p>If opening argues that fewer cars mean cleaner air, “less pollution” is already taken. Try asking who gets to use the space once cars leave. A delivery bay could become a pavement wide enough for a wheelchair user to pass a queue. That gives your pair a different benefit to defend. You still need to explain why the council would use the space that way.</p>
+<h2>Give each of the four teams a job</h2>
+<p>In British Parliamentary, two teams of two speakers support the motion and two oppose it. Each pair competes for its own place. Give the following instructions privately so the next team has to listen and adapt.</p>
+<ol>
+<li><strong>Opening Government.</strong> Describe the boundary of the car-free area and how people get in. Pick one benefit. Explain who changes their behaviour on Monday morning and what happens as a result.</li>
+<li><strong>Opening Opposition.</strong> Take that plan seriously. Describe one journey it makes harder, even if the buses run on time. Ask whether a narrower restriction could solve the same problem.</li>
+<li><strong>Closing Government.</strong> Listen for a group the opening pair missed or a consequence they never explained. The member should develop that extension. Have the whip compare its importance with the strongest objection in the room.</li>
+<li><strong>Closing Opposition.</strong> Test what happens outside the boundary. If traffic moves to nearby streets, who bears the cost? Have the member build the explanation and the whip show why that changes the comparison.</li>
+</ol>
+<h2>Split your fifteen minutes</h2>
+<p><strong>Minutes 0–4.</strong> Separately sketch a day in the life of someone affected. Compare the sketches and agree on the most important change. For a closing pair, circle the idea most likely to disappear into the opening speeches.</p>
+<p><strong>Minutes 4–10.</strong> Build a backup argument. Write a chain of three sentences starting with “Because”, “That means” and “This matters more when”. Have your partner challenge the weakest step. If they can remove a sentence without changing the conclusion, find the missing explanation.</p>
+<p><strong>Minutes 10–15.</strong> Agree on the handoff. Each partner names the question they will answer. Write one short question for the opposing side and leave space to change it once you hear their case.</p>
+<h2>Interrupt the rehearsal once</h2>
+<p>Use the BP timer for seven-minute speeches. Offer a point of information, a short intervention from the other side, between the one-minute and six-minute signals. Let the speaker decide whether to take it. DebateOwl has no four-team Sparring mode, so ask a real opponent to listen for the moment to stand.</p>
+<p>Try “If the council keeps the road for delivery vans, where does the extra pavement come from?” A useful answer might concede that some streets stay narrow and explain why pedestrian routes elsewhere still improve. Then return to the comparison you were making. Have a listener time how long it takes to find your place.</p>
+<h2>Check whether the extension earned its time</h2>
+<p>Ask a judge to describe the debate twice, first with just the opening teams and then with all four. Which decision became harder after the closing speeches? If removing your pair changes nothing, repeat just the member’s first minute. Start with what opening proved, then name the question only your pair answered.</p>
+""", timer="bp", source=("https://debate.ethz.ch/wp-content/uploads/2024/11/WUDC-Debating-Judging-Manual-Revised-November-2024-.pdf", "WUDC Debating and Judging Manual, November 2024 (PDF)"))
+
+
+def page_wsdc():
+    return practice_page(
+        "best-ai-for-world-schools-debate", "World Schools practice with AI",
+        "Prepare a World Schools team for six speeches and two replies. Practise an impromptu hour offline and turn a page of notes into a four-minute reply.",
+        "How do you turn six speeches into one reply?",
+        "Hand the reply speaker a blank page with two columns. Label one “What we promised” and the other “What they challenged”. After every speech, add one sentence. At the end, pick the two questions that would decide your vote.",
+        """
+<h2>Start with a prepared motion</h2>
+<p>Try “This House would make school trips optional.” Give each speaker a different person to think about: a student who cannot afford the trip, a classmate who relies on school for a first visit to a museum, and the teacher planning the next lesson. Imagine the class will use what it learns on the trip in a group project.</p>
+<p>At a club meeting, ask a chatbot to question the team’s first draft. Keep the scenarios fictional. Ask your speakers to decide whether the objection changes their position before anyone suggests a new paragraph.</p>
+<blockquote>Our team thinks students should be able to skip school trips without losing marks. Give us a difficult question from a teacher who needs everyone to finish the same group project. What assumption in our plan does that question test?</blockquote>
+<p>Suppose the teacher asks who prepares an alternative lesson. Proposition could suggest a shared set of museum photographs and interviews. Opposition could ask whether a student looking at the photographs gets the same chance to ask questions. Keep both lines on the page. Your reply speaker will need to explain which difference matters more.</p>
+<h2>Rehearse the impromptu hour offline</h2>
+<p>For a WSDC impromptu debate, the team gets an hour to prepare. The rules restrict communication devices and outside help. Practise with a fresh motion on paper and leave the chatbot closed. Give a coach a different school policy to reveal only when the clock starts.</p>
+<ol>
+<li><strong>First 10 minutes.</strong> Read the motion separately. Compare definitions and agree on one concrete example of what changes if the motion passes.</li>
+<li><strong>Next 20 minutes.</strong> Build the strongest case you can for the other side. Pick the two objections your team must answer. Assign each to a speaker and agree on what the answer needs to establish.</li>
+<li><strong>Next 20 minutes.</strong> Rehearse the handoffs aloud. If two people explain the same benefit, ask one to show why the benefit survives an objection instead. Choose the first or second speaker to give the reply.</li>
+<li><strong>Last 10 minutes.</strong> Listen to the opening minute from both of the first two speakers on your team. Check that they describe the same plan. Leave the reply outline open for what actually happens.</li>
+</ol>
+<h2>Follow the speakers on a single sheet</h2>
+<p>The <a href="/tools/debate-flow-sheet">flow sheet</a> and World Schools timer can follow the whole sequence. Sparring’s School 4-6-6-3 option is a different exercise. DebateOwl has no World Schools opponent mode.</p>
+<p><strong>First Proposition, then first Opposition · 8 minutes each.</strong> Write down the choice each side offers. On the trips motion, does making attendance optional also mean the school supplies a free alternative? Mark any disagreement to clear up.</p>
+<p><strong>Second Proposition, then second Opposition · 8 minutes each.</strong> Track what each side adds. Underline the answer to the teacher’s workload question. Did anyone explain how the alternative would work in a small school?</p>
+<p><strong>Third Proposition, then third Opposition · 8 minutes each.</strong> Group the answers under the questions they address. Circle the most persuasive response from the other team and ask your reply speaker to explain it fairly.</p>
+<p><strong>Opposition reply, then Proposition reply · 4 minutes each.</strong> The order reverses. The first or second speaker from each team gives the reply. Use the notes to compare what each side proved. Leave out anything that would require a fresh argument.</p>
+<h2>Coach the last thirty seconds</h2>
+<p>Try two endings. In the first, list all the advantages your team mentioned. In the second, answer one question: “Which student gets a fairer chance to complete the project under our plan?” Have a listener quote the sentence that helped them decide. Keep that sentence for the next rehearsal and cut whatever they could not connect to it.</p>
+""", timer="wsdc", source=("https://www.wsdcdebating.org/_files/ugd/669183_8ee4b95d4bf4409a893cc22e5f1f35b9.pdf", "WSDC tournament and debate rules (PDF)"))
+
+
 def visible_text(html):
     text = re.sub(r"<script[\s\S]*?</script>", " ", html)
     text = re.sub(r"<style[\s\S]*?</style>", " ", text)
@@ -2607,7 +2725,8 @@ def write_comparison_pages(public: Path):
     ensure_fonts(public)
     pages = [page_ladder(), page_price(), page_chat(), page_teachers(), page_prep(), page_pf(), page_hu(), page_es(), page_hu_best(), page_argufight(), page_mindduel(),
              page_claude(), page_publicforumai(), page_gemini(), page_hyperwrite(), page_schoolai(),
-             page_debatable(), page_prilo(), page_debatethis(), page_kialo_edu()]
+             page_debatable(), page_prilo(), page_debatethis(), page_kialo_edu(),
+             page_formats_hub(), page_ld(), page_bp(), page_wsdc()]
     h2s = {}
     answers = []
     for page in pages:
@@ -2640,6 +2759,11 @@ def write_comparison_pages(public: Path):
         linked = [slug for slug in SIBLINGS if slug != page["slug"] and f'href="/{slug}"' in html]
         if len(linked) > 3:
             raise SystemExit(f"{page['slug']}: links to {len(linked)} sibling pages: {linked}")
+        # The format guides link their hub, and the hub links every format guide.
+        if page["slug"] in FORMAT_PAGES and f'href="/{FORMAT_HUB}"' not in html:
+            raise SystemExit(f"{page['slug']}: link the format hub /{FORMAT_HUB}")
+        if page["slug"] == FORMAT_HUB and any(f'href="/{slug}"' not in html for slug in FORMAT_PAGES):
+            raise SystemExit(f"{FORMAT_HUB}: link every format guide")
         folder = public / page["slug"]
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "index.html").write_text(html)
