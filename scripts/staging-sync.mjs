@@ -227,7 +227,7 @@ export function sync({ root, dryRun, log = console.log, beforeChange = () => {} 
       continue;
     }
     log(`Deploying ${name}`);
-    supabase(root, ["functions", "deploy", name, "--use-api"]);
+    supabase(root, ["functions", "deploy", name, "--use-api", "--yes"]);
     deployed.push(name);
   }
   if (dryRun) return { plan, applied, deployed };
