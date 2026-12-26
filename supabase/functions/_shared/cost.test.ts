@@ -279,11 +279,11 @@ Deno.test("the weekly cap counts the full charge, BYOK provider charges included
   const byok = normalizeOpenRouterUsage({ ...BYOK_USAGE, cost: 0 });
   const credits = normalizeOpenRouterUsage({ prompt_tokens: 1500, completion_tokens: 600, cost: 0.012, is_byok: false });
   const gpt = normalizeOpenRouterUsage({ prompt_tokens: 1000, completion_tokens: 500, cost: 0.004 });
-  const byokCost = calculateRequestCost({ provider: "openrouter", model: "anthropic/claude-opus-5.5", usage: byok });
+  const byokCost = calculateRequestCost({ provider: "openrouter", model: "anthropic/claude-opus-5.6", usage: byok });
   if (byokCost.capCostUsd !== byokCost.costUsd || byokCost.costUsd !== 0.0004882) {
     throw new Error(`a BYOK call counted ${byokCost.capCostUsd} toward the cap but cost ${byokCost.costUsd}`);
   }
-  if (calculateRequestCost({ provider: "openrouter", model: "anthropic/claude-opus-5.5", usage: credits }).capCostUsd !== 0.012) {
+  if (calculateRequestCost({ provider: "openrouter", model: "anthropic/claude-opus-5.6", usage: credits }).capCostUsd !== 0.012) {
     throw new Error("a credit-billed Claude call did not count");
   }
   const merged = calculateRequestCost({ provider: "openrouter", model: "openai/gpt-6-luna", usage: mergeNormalizedUsage([gpt, byok]) });
@@ -321,7 +321,7 @@ Deno.test("ElevenLabs voice cost counts toward the cap", () => {
 
 Deno.test("a BYOK call counts no less than its logged cost toward the cap", () => {
   const byok = normalizeOpenRouterUsage({ ...BYOK_USAGE, cost: 0.0001 });
-  const result = calculateRequestCost({ provider: "openrouter", model: "anthropic/claude-sonnet-5.5", usage: byok });
+  const result = calculateRequestCost({ provider: "openrouter", model: "anthropic/claude-sonnet-5.6", usage: byok });
   if (Math.abs((result.costUsd ?? -1) - 0.0005882) > 1e-12) throw new Error(`logged cost wrong: ${result.costUsd}`);
   if (result.capCostUsd !== result.costUsd) throw new Error(`cap ${result.capCostUsd} is below the logged cost ${result.costUsd}`);
   // Without the upstream figure the cost is unknown; the cap still counts the fee it does know.

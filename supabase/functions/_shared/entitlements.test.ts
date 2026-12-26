@@ -132,6 +132,37 @@ Deno.test("banned users are refused before any quota is consumed", async () => {
   });
 });
 
+Deno.test("the account reads run together, and quota is reserved only after all of them", async () => {
+  // Every AI answer waits for these reads. Each is held until all six are in
+  // flight, so running them one after another never finishes.
+  const originalFetch = globalThis.fetch;
+  let reads = 0;
+  let release!: () => void;
+  let gaveUp = false;
+  const allInFlight = new Promise<void>((resolve) => { release = resolve; });
+  const timeout = setTimeout(() => { gaveUp = true; release(); }, 2_000);
+  let readsAtReservation = 0;
+  await withSupabase({
+    user_settings: { subscription_tier: "trial", daily_limit_override: null, trial_ends_at: future(), grace_period_ends_at: null },
+    onQuota: () => { readsAtReservation = reads; },
+  }, async () => {
+    const answer = globalThis.fetch;
+    globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.includes("/rpc/")) {
+        if (++reads === 6) release();
+        await allInFlight;
+      }
+      return await answer(input, init);
+    }) as typeof fetch;
+    assertEquals((await checkRateLimit("user-1")).allowed, true, "allowed");
+  });
+  clearTimeout(timeout);
+  globalThis.fetch = originalFetch;
+  assertEquals(gaveUp, false, "reads waited for each other");
+  assertEquals(readsAtReservation, 6, "reads finished before the reservation");
+});
+
 Deno.test("a request without a user is refused, not waved through (SC-03)", async () => {
   let quotaConsumed = false;
   await withSupabase({
@@ -215,7 +246,7 @@ Deno.test("a past-due payer keeps Pro through the payment grace (QB-13)", async 
     assertEquals(info.state, "payment_failed", "state");
     assertEquals(info.dailyLimit, 50, "dailyLimit");
     assertEquals(info.canAccessProModels, true, "canAccessProModels");
-    assertEquals((await checkRateLimit("user-1", "anthropic/claude-sonnet-5.5")).allowed, true, "allowed");
+    assertEquals((await checkRateLimit("user-1", "anthropic/claude-sonnet-5.6")).allowed, true, "allowed");
   });
 });
 
@@ -259,9 +290,9 @@ const proUser = { subscription_tier: "pro", daily_limit_override: null, trial_en
 Deno.test("an expensive model reserves its weighted units and the weekly cap", async () => {
   let sent: Record<string, unknown> = {};
   await withSupabase({ user_settings: proUser, onQuota: (body) => { sent = body; } }, async () => {
-    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.5");
+    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.6");
     assertEquals(result.allowed, true, "allowed");
-    assertEquals(sent.p_units, MODEL_QUOTA_UNITS["anthropic/claude-opus-5.5"], "p_units");
+    assertEquals(sent.p_units, MODEL_QUOTA_UNITS["anthropic/claude-opus-5.6"], "p_units");
     assertEquals(sent.p_weekly_cap_usd, WEEKLY_AI_BUDGET_USD, "p_weekly_cap_usd");
   });
   await withSupabase({ user_settings: proUser, onQuota: (body) => { sent = body; } }, async () => {
@@ -272,7 +303,7 @@ Deno.test("an expensive model reserves its weighted units and the weekly cap", a
 
 Deno.test("a weighted refusal says how many requests remain", async () => {
   await withSupabase({ user_settings: proUser, quota: [{ allowed: false, current_count: 47, denied_by: "daily" }] }, async () => {
-    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.5");
+    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.6");
     assertEquals(result.code, "limit_reached", "code");
     assertEquals(result.units, 5, "units");
     assertEquals(result.reason?.includes("3 left today"), true, "reason mentions remaining requests");
@@ -402,7 +433,7 @@ Deno.test("a user with no role row is not banned and the lookup does not demand 
 Deno.test("a model heavier than the whole daily limit is not told to wait", async () => {
   const smallLimit = { ...proUser, daily_limit_override: 3 };
   await withSupabase({ user_settings: smallLimit, quota: [{ allowed: false, current_count: 0, denied_by: "daily" }] }, async () => {
-    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.5");
+    const result = await checkRateLimit("user-1", "anthropic/claude-opus-5.6");
     assertEquals(result.code, "limit_reached", "code");
     assertEquals(result.limit, 3, "limit");
     assertEquals(result.reason?.includes("more than your daily limit of 3"), true, `reason: ${result.reason}`);

@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Owl, OwlAvatar } from '@/components/brand/Owl';
 import { CountUp } from '@/components/ui/count-up';
 import { useTranslation } from 'react-i18next';
 import { Award, BarChart3, Download, FileText, Lightbulb, Mic, RotateCcw, Sparkles, Target, UserRound, Check } from 'lucide-react';
-import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -11,8 +10,12 @@ import { Markdown } from '@/components/ui/markdown';
 import { cn } from '@/lib/utils';
 import { formatRoundTime, getSparringFormat } from '@/lib/sparring/formats';
 import type { SparringScorecard } from '@/lib/ai/schemas/sparring';
+import { loadScoreRadar } from './score-radar';
 import type { SparringSession } from '@/lib/stores/sparring-store';
 import { DeliveryFacts } from '@/components/features/voice/DeliveryFacts';
+import { lazyChunk } from '@/lib/lazy-chunk';
+
+const ScoreRadar = lazyChunk(loadScoreRadar);
 
 interface SparringScorecardProps {
   session: SparringSession;
@@ -39,8 +42,8 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
   const chartData = scorecard.categories.map((category) => ({
     // The axis shows this value, so it carries the translated name.
     category: t(`sparring.category.${category.name}`, category.name),
-    You: category.userScore,
-    Opponent: category.aiScore,
+    user: category.userScore,
+    opponent: category.aiScore,
   }));
   const winnerText = scorecard.winner === 'user'
     ? t('sparring.scorecard.userWon', 'You won the ballot')
@@ -95,16 +98,7 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
           </CardHeader>
           <CardContent className="pt-0">
             <div className="h-[270px] w-full" aria-label={t('sparring.scorecard.radarLabel', 'Radar chart comparing category scores')}>
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart data={chartData} cx="50%" cy="50%" outerRadius="70%">
-                  <PolarGrid stroke="hsl(var(--border))" />
-                  <PolarAngleAxis dataKey="category" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} />
-                  <PolarRadiusAxis angle={90} domain={[0, 25]} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} />
-                  <Radar name={t('sparring.user', 'You')} dataKey="You" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.22} />
-                  <Radar name={t('sparring.opponent', 'Opponent')} dataKey="Opponent" stroke="hsl(var(--muted-foreground))" fill="hsl(var(--muted-foreground))" fillOpacity={0.1} />
-                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '0.5rem', color: 'hsl(var(--foreground))' }} />
-                </RadarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={null}><ScoreRadar data={chartData} /></Suspense>
             </div>
             <p className="text-center text-xs text-muted-foreground">{t('sparring.scorecard.radarNote', 'Visual summary only. Read the text scores below for the full feedback.')}</p>
           </CardContent>

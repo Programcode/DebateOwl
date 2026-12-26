@@ -3,7 +3,7 @@ import { admin, AI_TIMEOUT, aiResponse, chooseForMotion, expect, providerCalls, 
 
 // Feature map: features/model-defaults.md.
 const motion = "This House would make public transport free at the point of use";
-const SONNET = "anthropic/claude-sonnet-5.5";
+const OPUS = "anthropic/claude-opus-5.6";
 const HAIKU = "anthropic/claude-haiku-5.5";
 
 async function settings(userId: string) {
@@ -25,32 +25,32 @@ async function generateOnce(page: Page) {
   return response;
 }
 
-test("model-pro-default: a new Pro account starts on Claude Sonnet 5.5, keeps Opus as an opt-in, and generates with Sonnet", async ({ signedIn: page, user, evidence }) => {
+test("model-pro-default: a new Pro account starts on Claude Opus 5.6, keeps Sonnet selectable, and generates with Opus", async ({ signedIn: page, user, evidence }) => {
   const userId = await user.userId();
-  await expect.poll(async () => (await settings(userId)).generate?.model, { timeout: AI_TIMEOUT }).toBe(SONNET);
+  await expect.poll(async () => (await settings(userId)).generate?.model, { timeout: AI_TIMEOUT }).toBe(OPUS);
 
   await page.goto("/app/generate");
   const selector = page.getByRole("combobox", { name: "Select AI model for generate" });
-  await expect(selector).toContainText("Claude Sonnet 5.5");
+  await expect(selector).toContainText("Claude Opus 5.6");
   await selector.click();
   await expect(page.getByRole("option", { name: /Claude Haiku 5\.5/ })).toBeEnabled();
-  await expect(page.getByRole("option", { name: /Claude Opus 5\.5/ })).toBeEnabled();
+  await expect(page.getByRole("option", { name: /Claude Sonnet 5\.6/ })).toBeEnabled();
   await evidence.shot("01-pro-model-list");
   await page.keyboard.press("Escape");
-  await evidence.step("New Pro account: selector shows Claude Sonnet 5.5; Opus 5.5 stays enabled as an opt-in");
+  await evidence.step("New Pro account: selector shows Claude Opus 5.6; Sonnet 5.6 stays enabled");
 
   const body = await generateOnce(page);
-  expect((body.meta as { resolvedModel?: string } | undefined)?.resolvedModel ?? SONNET).toBe(SONNET);
+  expect((body.meta as { resolvedModel?: string } | undefined)?.resolvedModel ?? OPUS).toBe(OPUS);
   const calls = await providerCalls();
   // Live mode rewrites the upstream model to the pin, so read what the app asked for.
-  expect(calls.filter((call) => call.feature === "generate").map((call) => call.requestedModel ?? call.model)).toContain(SONNET);
+  expect(calls.filter((call) => call.feature === "generate").map((call) => call.requestedModel ?? call.model)).toContain(OPUS);
   const { data: usage } = await admin.from("ai_requests").select("feature,status,model").eq("user_id", userId);
-  expect(usage).toContainEqual(expect.objectContaining({ feature: "generate", status: "success", model: SONNET }));
+  expect(usage).toContainEqual(expect.objectContaining({ feature: "generate", status: "success", model: OPUS }));
   await evidence.json("02-ai-requests", usage);
-  await evidence.shot("02-generated-with-sonnet");
+  await evidence.shot("02-generated-with-opus");
 });
 
-test("model-basic-default: a Basic account starts on Claude Haiku 5.5 with only Haiku, Luna and Muse Spark unlocked", async ({ signedIn: page, user, evidence }) => {
+test("model-basic-default: a Basic account starts on Claude Haiku 5.5 with only Haiku and Luna unlocked", async ({ signedIn: page, user, evidence }) => {
   const userId = await user.userId();
   // Demo sign-in grants Pro; turn the account into a fresh trial with nothing saved.
   await updateSettings(userId, {
@@ -66,14 +66,13 @@ test("model-basic-default: a Basic account starts on Claude Haiku 5.5 with only 
   const selector = page.getByRole("combobox", { name: "Select AI model for generate" });
   await expect(selector).toContainText("Claude Haiku 5.5");
   await selector.click();
-  await expect(page.getByRole("option", { name: /Claude Opus 5\.5/ })).toBeDisabled();
-  await expect(page.getByRole("option", { name: /Claude Sonnet 5\.5/ })).toBeDisabled();
+  await expect(page.getByRole("option", { name: /Claude Opus 5\.6/ })).toBeDisabled();
+  await expect(page.getByRole("option", { name: /Claude Sonnet 5\.6/ })).toBeDisabled();
   await expect(page.getByRole("option", { name: /Gemini 3\.8 Flash/ })).toBeDisabled();
   await expect(page.getByRole("option", { name: /GPT-6 Luna/ })).toBeEnabled();
-  await expect(page.getByRole("option", { name: /Muse Spark 1\.3/ })).toBeEnabled();
   await evidence.shot("01-basic-model-list");
   await page.keyboard.press("Escape");
-  await evidence.step("Basic account: selector shows Claude Haiku 5.5; Luna and Muse Spark enabled; Opus, Sonnet and Gemini locked behind Pro");
+  await evidence.step("Basic account: selector shows Claude Haiku 5.5; Luna enabled; Opus, Sonnet and Gemini locked behind Pro");
 
   await generateOnce(page);
   const { data: usage } = await admin.from("ai_requests").select("feature,status,model").eq("user_id", userId);
@@ -81,21 +80,42 @@ test("model-basic-default: a Basic account starts on Claude Haiku 5.5 with only 
   await evidence.json("02-ai-requests", usage);
 });
 
-test("model-retired: a saved Claude Sonnet 5 setting moves to Claude Sonnet 5.5", async ({ signedIn: page, user, evidence }) => {
+test("model-retired: a saved Claude Sonnet 5.5 setting moves to Claude Opus 5.6", async ({ signedIn: page, user, evidence }) => {
   const userId = await user.userId();
   const retired = Object.fromEntries(["generate", "attack", "brainstorm", "factoids", "ask", "sparring"].map((feature) => [
     feature,
-    { provider: "openrouter", model: "anthropic/claude-sonnet-5", temperature: 0.7, reasoningEffort: "low" },
+    { provider: "openrouter", model: "anthropic/claude-sonnet-5.5", temperature: 0.7, reasoningEffort: "low" },
   ]));
   await updateSettings(userId, { feature_configs: retired });
   await page.evaluate(() => localStorage.removeItem("debate-trainer-settings"));
   await page.goto("/app/generate");
 
-  await expect(page.getByRole("combobox", { name: "Select AI model for generate" })).toContainText("Claude Sonnet 5.5");
+  await expect(page.getByRole("combobox", { name: "Select AI model for generate" })).toContainText("Claude Opus 5.6");
   await expect.poll(async () => Object.values(await settings(userId)).map((config) => config.model), { timeout: AI_TIMEOUT })
-    .toEqual(Array(6).fill(SONNET));
+    .toEqual(Array(6).fill(OPUS));
   await evidence.shot("01-retired-migrated");
-  await evidence.step("Saved Sonnet 5 configs were rewritten to Sonnet 5.5 in user_settings");
+  await evidence.step("Saved Sonnet 5.5 configs were rewritten to Opus 5.6 in user_settings");
+});
+
+test("model-retired-basic: a trial account's saved Muse Spark setting moves to Claude Haiku 5.5", async ({ signedIn: page, user, evidence }) => {
+  const userId = await user.userId();
+  await updateSettings(userId, {
+    subscription_tier: "trial",
+    trial_ends_at: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+    grace_period_ends_at: null,
+    daily_limit_override: null,
+    feature_configs: { generate: { provider: "openrouter", model: "meta/muse-spark-1.3-contributor", temperature: 0.7, reasoningEffort: "low" } },
+  });
+  await page.evaluate(() => localStorage.removeItem("debate-trainer-settings"));
+  await page.goto("/app/generate");
+
+  const selector = page.getByRole("combobox", { name: "Select AI model for generate" });
+  await expect(selector).toContainText("Claude Haiku 5.5");
+  await expect.poll(async () => (await settings(userId)).generate?.model, { timeout: AI_TIMEOUT }).toBe(HAIKU);
+  await selector.click();
+  await expect(page.getByRole("option", { name: /Muse Spark/ })).toHaveCount(0);
+  await evidence.shot("01-muse-retired");
+  await evidence.step("Saved Muse Spark config was rewritten to Haiku 5.5, and Muse Spark is no longer offered");
 });
 
 // QA round 3: at 375 px the Auto Fast description was squeezed into the field and clipped.

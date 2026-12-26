@@ -247,6 +247,9 @@ export default defineConfig(({ mode }) => {
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // supabase-js bundles these whether they are used or not (unused-clients.ts).
+      "@supabase/realtime-js": path.resolve(__dirname, "./src/lib/supabase/unused-clients.ts"),
+      "@supabase/storage-js": path.resolve(__dirname, "./src/lib/supabase/unused-clients.ts"),
     },
   },
   build: {

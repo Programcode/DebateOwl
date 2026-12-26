@@ -1,7 +1,7 @@
 import { admin, chooseForMotion, expect, fake, stackReady, test } from "../full-stack/stack";
 import { aiResponse, expectProviderCallsHealthy, LIVE_TIMEOUT } from "./live";
 
-test.skip(!stackReady, "Live gate is required (LIVE_PROVIDERS=1 ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Live gate is required (LIVE_PROVIDERS=1 scripts/dev/db-gate.sh)");
 test.describe.configure({ timeout: LIVE_TIMEOUT + 60_000 });
 
 test("Ask streams a live answer", async ({ signedIn: page }) => {

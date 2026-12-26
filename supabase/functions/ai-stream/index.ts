@@ -2,7 +2,7 @@
 // Keeps provider keys server-side and uses SSE for progressive UI rendering.
 
 import { createClient, type User } from "https://esm.sh/@supabase/supabase-js@2.114.0";
-import { getAskModeGuidance } from "../ai/prompt-builder.ts";
+import { getAskModeGuidance } from "../_shared/prompts/ask.ts";
 import { isAskStreamingModeAllowed, validateControlInput } from "../_shared/control-enforcement.ts";
 import { boundPromptSources, buildStreamingAskSystemPrompt, type StreamingAskMaterial } from "../_shared/prompts.ts";
 import { parseDebateContextRequest } from "../_shared/debate-context.ts";
@@ -22,7 +22,7 @@ import {
 } from "../_shared/cost.ts";
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
-import { checkRateLimit, logUsage, refundQuotaReservation } from "../_shared/entitlements.ts";
+import { checkRateLimit, logUsage, refundQuotaReservation, startAccessReads } from "../_shared/entitlements.ts";
 import { REFUND_MAX_DELIVERED_CHARS } from "../_shared/usage-limits.ts";
 import { keepWorkerAlive, trackDrain, waitAtMost, workerTimeLeft } from "../_shared/background.ts";
 import {
@@ -177,7 +177,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (!userMessage.trim()) return jsonResponse({ error: "Message is required" }, 400, corsHeaders);
 
   // Current Debate context arrives as IDs only and is loaded for this user
-  // and this debate before any quota is reserved.
+  // and this debate before any quota is reserved. The account's limits are
+  // read alongside it.
+  const accessReads = startAccessReads(user.id);
   let material: StreamingAskMaterial = {};
   let debateMeta: ReturnType<typeof debateContextMeta> | undefined;
   if (body.debateContext !== undefined && body.debateContext !== null) {
@@ -198,7 +200,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
   }
 
-  const rateLimit = await checkRateLimit(user.id, requestedModel);
+  const rateLimit = await checkRateLimit(user.id, requestedModel, undefined, accessReads);
   if (!rateLimit.allowed) {
     return jsonResponse({
       error: rateLimit.reason,

@@ -25,7 +25,6 @@ Part of the [coding standards](../../CODING_STANDARDS.md). [docs/architecture.md
 | Competition formats | Public Forum, Lincoln-Douglas, Policy, British Parliamentary, World Schools, Asian Parliamentary | same as English | same as English |
 | Load (button) / Loading | Load / Loading | Cargar / Cargando | Megnyitás / Betöltés |
 | AI | AI | IA | MI |
-| DebateLab with a suffix | | | DebateLabba, DebateLabban, DebateLabhoz, DebateLabot (no hyphen, back vowels) |
 
 ## Accessible names
 

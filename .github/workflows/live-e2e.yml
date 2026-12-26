@@ -76,7 +76,7 @@ jobs:
           LIVE_EXA_API_KEY: ${{ secrets.LIVE_EXA_API_KEY }}
           SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws
           WORKSPACE_GATE_ARTIFACT_ROOT: ${{ runner.temp }}/workspace-gate
-        run: ./.superset/db-gate.sh
+        run: scripts/dev/db-gate.sh
 
       - name: Upload live failure artifacts
         if: failure()

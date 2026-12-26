@@ -26,5 +26,5 @@ Preconditions:
 
 - Delete only the fixture's own demo user, whose email ends in `@fullstack.test`. The recipe asserts that before it clicks. Never point it at an account you did not create in the test.
 - The fixture's teardown deletes the user again. That is a no-op after a successful deletion and still removes the demo code row.
-- Locally, Stripe is the fake provider container (`STRIPE_API_URL` in `.superset/workspace-test.env`), and test accounts have no customers. Real Stripe cancellation is not provable here.
+- Locally, Stripe is the fake provider container (`STRIPE_API_URL` in `scripts/dev/workspace-test.env`), and test accounts have no customers. Real Stripe cancellation is not provable here.
 - The direct function calls take the session token from the `debate-auth-*` localStorage key. Keep that token out of evidence files.

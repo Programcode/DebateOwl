@@ -362,7 +362,7 @@ export default function AskPage() {
         output: {
           ...result,
           model: result.model || config.model,
-          provider: result.provider || (config.provider === 'mock' ? 'mock' : 'openrouter'),
+          provider: result.provider || 'openrouter',
           durationMs: result.durationMs || Date.now() - askStartTime,
           generatedAt: result.generatedAt || new Date().toISOString(),
         }

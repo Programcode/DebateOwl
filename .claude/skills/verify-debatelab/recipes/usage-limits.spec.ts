@@ -23,7 +23,7 @@ async function generateCalls(): Promise<number> {
 
 test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and the weekly cap stops everything", async ({ signedIn: page, user, evidence }) => {
   const userId = await user.userId();
-  // Demo users are Pro on Claude Opus 5.5 with a limit of 999. Leave room for
+  // Demo users are Pro on Claude Opus 5.6 with a limit of 999. Leave room for
   // 4 more units today: too few for Opus, enough for Haiku.
   await admin.from("user_settings").update({ daily_limit_override: 7 }).eq("user_id", userId);
   const { error: seedError } = await admin.from("daily_usage_counters").insert({
@@ -33,10 +33,9 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
 
   await openGenerate(page);
   const selector = page.getByRole("combobox", { name: "Select AI model for generate" });
-  // Demo users default to Sonnet (20261022120000_opus_default_to_sonnet.sql); pick Opus.
   await selector.click();
-  await page.getByRole("option", { name: /Claude Opus 5\.5/ }).click();
-  await expect(selector).toContainText("Claude Opus 5.5");
+  await page.getByRole("option", { name: /Claude Opus 5\.6/ }).click();
+  await expect(selector).toContainText("Claude Opus 5.6");
   await page.getByRole("button", { name: "Generate debate case" }).click();
   const daily = page.getByRole("dialog");
   await expect(daily.getByText("Daily AI uses used up")).toBeVisible({ timeout: AI_TIMEOUT });
@@ -61,7 +60,7 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
 
   // Reach the weekly budget with cap spend logged earlier this week.
   const { error: spendError } = await admin.from("ai_requests").insert({
-    user_id: userId, feature: "generate", provider: "openrouter", model: "anthropic/claude-opus-5.5", status: "success", cost_usd: 2, cap_cost_usd: 2,
+    user_id: userId, feature: "generate", provider: "openrouter", model: "anthropic/claude-opus-5.6", status: "success", cost_usd: 2, cap_cost_usd: 2,
   });
   if (spendError) throw spendError;
   await page.getByRole("button", { name: "Generate debate case" }).click();
@@ -79,7 +78,7 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
 test("usage-weekly-sparring: with the week's allowance used, Sparring says so before a round and never opens one", async ({ signedIn: page, user, evidence }) => {
   const userId = await user.userId();
   const { error } = await admin.from("ai_requests").insert({
-    user_id: userId, feature: "sparring", provider: "openrouter", model: "anthropic/claude-opus-5.5", status: "success", cost_usd: 2, cap_cost_usd: 2,
+    user_id: userId, feature: "sparring", provider: "openrouter", model: "anthropic/claude-opus-5.6", status: "success", cost_usd: 2, cap_cost_usd: 2,
   });
   if (error) throw error;
 

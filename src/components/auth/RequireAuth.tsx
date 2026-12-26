@@ -3,7 +3,6 @@ import { OwlLoader } from '@/components/ui/loading-spinner';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/supabase/AuthProvider';
-import { Loader2 } from 'lucide-react';
 import { consumeWorkspaceInvite, stashWorkspaceInvite } from '@/lib/workspace/invite-handoff';
 import { clearSignOutIntent, hasSignOutIntent } from '@/lib/supabase/sign-out-intent';
 

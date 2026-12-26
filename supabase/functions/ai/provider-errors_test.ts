@@ -199,7 +199,7 @@ Deno.test("a refused Claude call is not retried elsewhere, shows an outage, and 
 
     // The refund gives back exactly the weighted units consume_ai_quota reserved.
     tier = "pro";
-    for (const [model, units] of [["anthropic/claude-haiku-5.5", 1], ["anthropic/claude-sonnet-5.5", 2], ["anthropic/claude-opus-5.5", 5]] as const) {
+    for (const [model, units] of [["anthropic/claude-haiku-5.5", 1], ["anthropic/claude-sonnet-5.6", 2], ["anthropic/claude-opus-5.6", 5]] as const) {
       for (const [label, handle] of [["ai", ai], ["ai-stream", stream]] as const) {
         reservedUnits.length = 0;
         refundedUnits.length = 0;
