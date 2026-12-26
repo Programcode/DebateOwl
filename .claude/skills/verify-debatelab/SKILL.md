@@ -16,6 +16,7 @@ Everything goes through one helper, run from the repository root (`git rev-parse
 H=.claude/skills/verify-debatelab/bin/verify.sh
 $H up            # fake mode; add --collab to also start the Workspaces collaboration service
 $H up --live [--max-calls N]   # real OpenRouter (pinned) + real Exa
+$H live-run -- <command>       # your own script or benchmark on the live keys; needs no stack
 $H doctor        # read-only: is this instance ours, local, and healthy?
 $H drive <all|recipes/<name>|e2e/<path>> [--project desktop-chromium|mobile-chromium] [-g <title regex>]
 $H user [label]  # mint a demo-code login for interactive driving
@@ -27,7 +28,7 @@ $H down          # stop everything `up` started; evidence stays
 
 - **Plain `npm run dev` talks to the PRODUCTION Supabase project** (`src/lib/supabase/env.ts` falls back to production). Never sign in or submit forms on a dev server you started yourself. Drive only the `up` instance. It sets `VITE_LOCAL_PREVIEW=true`, and `doctor` proves the client resolved to its allocated local API URL (`54321` or `54421`).
 - The Docker container `debatelab` on `127.0.0.1:8080` is Adam's deployed app. Never drive it, restart it, or point tests at it.
-- Local verification shares two slots with `.superset/db-gate.sh`. `up` takes the first free slot or waits up to 600 seconds for either. Slot 1 keeps the default ports and `~/.superset/debatelab-db.lock`; slot 2 adds 100 to ports and uses `~/.superset/debatelab-db.slot2.lock`. Set `DEBATELAB_STACK_SLOTS=1` to restrict allocation to slot 1. The port and subnet table is `.superset/lib/slot.sh`. It reserves `10.254.231.0/24` and `10.254.232.0/24` to avoid Docker allocating a subnet that overlaps the Pi's Tailscale route. An existing project network with another subnet is refused; stop its owning stack first. Containers and networks are named per worktree; the provider name is per slot. `up` refuses a stack already running for this worktree or busy slot ports. Never bypass an ownership check. Plain lock files, dead owners, and directories without a PID older than 120 seconds are reclaimed. Python 3 standard-library file locks serialize recovery and PID publication. Persistent `.guard` files are not slot claims; leave them in place so every caller locks the same inode.
+- Local verification shares two slots with `.superset/db-gate.sh`. `up` takes the first free slot or waits up to 600 seconds for either. Slot 1 keeps the default ports and `~/.superset/debatelab-db.lock`; slot 2 adds 100 to ports and uses `~/.superset/debatelab-db.slot2.lock`. Set `DEBATELAB_STACK_SLOTS=1` to restrict allocation to slot 1. The port and subnet table is `.superset/lib/slot.sh`. It reserves `10.254.231.0/24` and `10.254.232.0/24` to avoid Docker allocating a subnet that overlaps the Pi's Tailscale route. An existing project network with another subnet is refused; stop its owning stack first. An empty network another worktree left on the slot's subnet is removed automatically; one that still has containers is refused. Containers and networks are named per worktree; the provider name is per slot. `up` refuses a stack already running for this worktree or busy slot ports. Never bypass an ownership check. Plain lock files, dead owners, and directories without a PID older than 120 seconds are reclaimed. Python 3 standard-library file locks serialize recovery and PID publication. Persistent `.guard` files are not slot claims; leave them in place so every caller locks the same inode.
 - Recipes abort any request to `*.supabase.co` and fail the test if one is attempted.
 - Never print values from `.verify/state/` (`drive.env`, `function.env`). They are local test keys, but treat them as secrets.
 
@@ -44,6 +45,14 @@ STRIPE_TEST_PRICE_ID=price_...       # required with the Stripe key
 
 It prints nothing about the values. Ask Adam before the first live run: it spends money (Exa, Jev, and the Anthropic key), so never put real user data in a live run. Model calls bill the Anthropic BYOK key; Exa bills per search. Jev decisions go to `/api/alpha/decisions` with Jev's own model and are not pinned. `doctor` shows `live calls used N/max`; once the cap is hit the proxy answers 429 and tests fail rather than spend more.
 
+**Production uses the same Anthropic account**, which limits how many requests run at once. Too many test calls at the same time make students' requests fail with a 429, so the proxy sends at most four chat calls at once and queues the rest. For a benchmark, a judge or any script of your own, never source the keys file or call `openrouter.ai` directly. Run it through the proxy:
+
+```bash
+$H live-run [--max-calls N] -- deno run -A bench.ts
+```
+
+The command gets `OPENROUTER_API_URL` (the proxy), a placeholder `OPENROUTER_API_KEY` and the real `EXA_API_KEY`. Edge Function code reads all three already; in your own `fetch`, use `${OPENROUTER_API_URL}/v1/chat/completions`. A call sent straight to `openrouter.ai` fails with 401. Start as many calls as you like, but take timings from `ms` in `${OPENROUTER_API_URL%/api}/__requests`, because your own timer includes the wait for a slot. Each call keeps the model it asks for, so request only `anthropic/` models: others bill OpenRouter credits. A second `live-run` on the machine waits for the first.
+
 ## Launch
 
 `$H up` takes 1–3 minutes on a warm Docker cache. It runs these steps in order:
@@ -55,6 +64,8 @@ It prints nothing about the values. Ask Adam before the first live run: it spend
 5. Starts Vite on the allocated app origin (`http://127.0.0.1:18081` or `http://127.0.0.1:18181`) in local-preview mode.
 
 It is ready when it prints `READY <app-origin>`. Use that URL for interactive driving. The chosen slot is saved in `.verify/state/stack.env` and restored by later commands. The generated `function.env` lists that app origin in `LOCAL_GATE_APP_ORIGINS`; CORS accepts this override only for dev origins. Production does not set it.
+
+On the VPS, `heavy $H up` works too: the stack keeps running after `heavy` returns, and stops when the agent session that started it ends. The Supabase containers and `.verify/state/` don't stop with it, so still run `down`.
 
 Vite serves the working tree live, so uncommitted edits to `src/` apply on reload. Changes to `supabase/functions/` are picked up by `functions serve`. A new migration needs `down` then `up`.
 

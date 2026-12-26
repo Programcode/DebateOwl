@@ -36,7 +36,7 @@ A 200 status and some rendered text do not prove a flow finished.
 
 ## Name what the test proves
 
-A test that stubs the session and the network proves request construction, not backend behavior. Name it that way and keep fixture text neutral ([#65](https://github.com/Programcode/DebateOwl/pull/65#discussion_r4082499616)). AGENTS.md states the general rule: stub sessions prove rendering only.
+A test that stubs the session and the network proves request construction, not backend behavior. Name it that way and keep fixture text neutral ([#65](https://github.com/Programcode/DebateOwl/pull/65#discussion_r4082499616)).
 
 ## Mock providers follow the contract
 
