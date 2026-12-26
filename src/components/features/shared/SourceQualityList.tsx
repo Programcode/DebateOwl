@@ -10,7 +10,7 @@ const QUALITY_STYLES: Record<string, string> = {
 };
 
 interface SourceQualityListProps {
-  sources: DiscoveredSource[];
+  sources: (DiscoveredSource & { verified?: boolean })[];
   /** Say on each source whether it was verified, as Ask does. */
   showVerified?: boolean;
   className?: string;
