@@ -1,112 +1,136 @@
 // A case written from one plan, for a model that can write without hidden
 // reasoning (canPlanCase). The plan reasons at low effort about the arguments,
-// the other side's claims and what the sources really found. The speech starts
-// as soon as the plan has listed the arguments, and the answers, in two halves,
-// once it is complete. scripts/case-speed/README.md has the measurements.
+// the other side's claims and what the sources really found. The writers do not
+// wait for all of it: both halves of the speech start once the arguments are
+// planned, the first answers once theirs are, and the last when the plan ends.
+// scripts/case-speed/README.md has the measurements.
 
-import { mergeNormalizedUsage, type NormalizedUsage } from "../_shared/cost.ts";
-import { buildCasePlanUserPrompt, caseAnswersInstruction, caseSpeechInstruction, planCounts, type PlannedClaim } from "../_shared/prompts/generate.ts";
-import type { JsonOutputSchema, Provider } from "../_shared/research.ts";
+import { mergeNormalizedUsage } from "../_shared/cost.ts";
+import { buildCasePlanUserPrompt, buildCaseWriterUserPrompt, caseAnswersInstruction, caseSpeechInstruction, planCounts, type PlannedClaim } from "../_shared/prompts/generate.ts";
+import type { Provider } from "../_shared/research.ts";
 import { type AIResult, AIResponseValidationError, type GenerationStream } from "./provider.ts";
-import { type CallAI, line, mergeCaseParts, record, writeCaseParts } from "./r2-case.ts";
+import { type CallAI, type CasePart, line, record, writeCaseParts } from "./r2-case.ts";
 
-// Only the plan is held to a schema. Writing without reasoning under one, Claude
-// Haiku ended a quarter of the opening hooks with stray markup or a second
-// version of the sentence; as plain JSON, none.
-const CLAIM_FIELDS = ["heading", "point", "fact", "source"];
-const CLAIMS = {
-  type: "array",
-  items: { type: "object", properties: Object.fromEntries(CLAIM_FIELDS.map((name) => [name, { type: "string" }])), required: CLAIM_FIELDS, additionalProperties: false },
-};
-const PLAN_SCHEMA: JsonOutputSchema = {
-  name: "case_plan",
-  schema: { type: "object", properties: { points: CLAIMS, answers: CLAIMS }, required: ["points", "answers"], additionalProperties: false },
-};
+// The answers the last writer takes. It starts last, so it gets the least to write.
+const LAST_ANSWERS = 2;
 
 export interface PlannedCaseRequest {
   callAI: CallAI;
   provider: Provider;
   model: string;
-  /** The ordinary generate system prompt, which writes the speech. */
-  systemPrompt: string;
-  /** The same context around CASE_PLAN_PROMPT and CASE_ANSWERS_PROMPT. */
+  /** The generate system prompt around CASE_PLAN_PROMPT. */
   planSystemPrompt: string;
-  answersSystemPrompt: string;
-  userPrompt: string;
+  /** The same around CASE_WRITER_PROMPT, for every part. */
+  writerSystemPrompt: string;
   input: Record<string, unknown>;
   searchContext: string;
   signal: AbortSignal;
   stream?: GenerationStream;
 }
 
-export function parsePlannedClaims(value: unknown, count: number): PlannedClaim[] {
-  return (Array.isArray(value) ? value : []).flatMap((item) => {
-    const claim = record(item);
-    const planned = { heading: line(claim?.heading, 400), point: line(claim?.point, 600), fact: line(claim?.fact, 600), source: line(claim?.source, 200) };
-    return planned.heading && planned.point ? [planned] : [];
-  }).slice(0, count);
+/** Plan rows of [heading, point, fact, source]; one without a heading or a point is left out. */
+export function plannedClaims(rows: unknown): PlannedClaim[] {
+  return (Array.isArray(rows) ? rows : []).flatMap((row) => {
+    if (!Array.isArray(row)) return [];
+    const [heading, point, fact, source] = [line(row[0], 400), line(row[1], 600), line(row[2], 600), line(row[3], 200)];
+    return heading && point ? [{ heading, point, fact, source }] : [];
+  });
 }
 
-/** The finished points of a plan still being written, once it has moved on to the answers. */
-export function pointsSoFar(text: string): unknown {
-  const end = text.search(/,\s*"answers"\s*:/);
-  if (end === -1) return undefined;
-  try {
-    return record(JSON.parse(`${text.slice(0, end)}}`))?.points;
-  } catch {
-    return undefined;
-  }
+/** The rows a plan still being written has finished, so a writer can start on them. */
+export function finishedRows(text: string): { points: PlannedClaim[]; answers: PlannedClaim[] } {
+  const split = text.search(/"answers"\s*:/);
+  const read = (part: string) => plannedClaims([...part.matchAll(/\[\s*"(?:[^"\\]|\\.)*"(?:\s*,\s*"(?:[^"\\]|\\.)*")*\s*\]/g)].flatMap(([row]) => {
+    try {
+      return [JSON.parse(row)];
+    } catch {
+      return [];
+    }
+  }));
+  return { points: read(split === -1 ? text : text.slice(0, split)), answers: split === -1 ? [] : read(text.slice(split)) };
+}
+
+/** A value one part hands to another. A part that waits stops when the case does. */
+function handOver<T>() {
+  let give!: (value: T) => void;
+  const given = new Promise<T>((resolve) => {
+    give = resolve;
+  });
+  const take = (signal: AbortSignal) => new Promise<T>((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    void given.then(resolve);
+  });
+  return { give, take };
 }
 
 export async function writePlannedCase(request: PlannedCaseRequest): Promise<AIResult> {
-  const { callAI, provider, model, input, userPrompt } = request;
+  const { callAI, provider, model, input, searchContext } = request;
   const counts = planCounts(input);
-  const ask = (instruction: string) => [{ role: "user", content: `${userPrompt}\n\n${instruction}` }];
-  let releasePoints!: (points: PlannedClaim[]) => void;
-  const plannedPoints = new Promise<PlannedClaim[]>((resolve) => {
-    releasePoints = resolve;
-  });
+  const firstAnswers = counts.answers - LAST_ANSWERS;
+  const planned = handOver<PlannedClaim[]>();
+  const toAnswer = handOver<{ points: PlannedClaim[]; answers: PlannedClaim[] }>();
+  const write = (part: string, signal: AbortSignal, stream?: GenerationStream) =>
+    callAI(provider, model, request.writerSystemPrompt, [{ role: "user", content: buildCaseWriterUserPrompt(input, searchContext, part) }], "none", "caseWriterPart", signal, stream);
 
-  const speech = async (signal: AbortSignal, stream?: GenerationStream): Promise<AIResult> => {
-    // A failed plan stops this part through its signal.
-    const points = await new Promise<PlannedClaim[]>((resolve, reject) => {
-      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-      void plannedPoints.then(resolve);
-    });
-    return await callAI(provider, model, request.systemPrompt, ask(caseSpeechInstruction(points, input)), "none", "caseWriterPart", signal, stream);
+  // The first writer also has the opening and the closing line, so it takes fewer arguments.
+  const half = Math.floor(counts.points / 2);
+  const speech = (from: number, to: number): CasePart => async (signal, stream) => {
+    const written = await write(caseSpeechInstruction(await planned.take(signal), { from, to }, input), signal, stream);
+    const output = record(written.output);
+    // A writer that also writes someone else's arguments keeps only its own.
+    const contentions = Array.isArray(output?.contentions) ? output.contentions.slice(0, to - from) : [];
+    return { ...written, output: { ...output, contentions } };
   };
 
-  const planAndAnswers = async (signal: AbortSignal): Promise<AIResult> => {
+  const earlyAnswers: CasePart = async (signal) => {
+    const { points, answers } = await toAnswer.take(signal);
+    return await write(caseAnswersInstruction(answers, points, input), signal);
+  };
+
+  const planAndLastAnswers: CasePart = async (signal) => {
     let text = "";
-    const watch: GenerationStream = {
+    const release = ({ points, answers }: ReturnType<typeof finishedRows>) => {
+      if (points.length < counts.points) return;
+      planned.give(points.slice(0, counts.points));
+      if (answers.length >= firstAnswers) toAnswer.give({ points: points.slice(0, counts.points), answers: answers.slice(0, firstAnswers) });
+    };
+    const plan = await callAI(provider, model, request.planSystemPrompt, [{ role: "user", content: buildCasePlanUserPrompt(input, searchContext) }], "low", "casePlan", signal, {
       delta: (delta) => {
         text += delta;
-        if (!delta.includes(":")) return;
-        const points = parsePlannedClaims(pointsSoFar(text), counts.points);
-        if (points.length === counts.points) releasePoints(points);
+        if (delta.includes("]")) release(finishedRows(text));
       },
       reset: () => {
         text = "";
       },
       phase: () => {},
-    };
-    const plan = await callAI(provider, model, request.planSystemPrompt, [{ role: "user", content: buildCasePlanUserPrompt(input, request.searchContext) }], "low", "casePlan", signal, watch, PLAN_SCHEMA);
-    const points = parsePlannedClaims(record(plan.output)?.points, counts.points);
-    const answers = parsePlannedClaims(record(plan.output)?.answers, counts.answers);
+    });
+    const output = record(plan.output);
+    const [points, answers] = [plannedClaims(output?.points), plannedClaims(output?.answers)];
     // The speech needs every argument; an answer or two short still makes a usable case.
     if (points.length < counts.points) throw new AIResponseValidationError("plan.points", plan.usage);
-    if (answers.length < counts.answers - 2) throw new AIResponseValidationError("plan.answers", plan.usage);
-    releasePoints(points);
-    const half = Math.ceil(answers.length / 2);
-    const write = (claims: PlannedClaim[]) => callAI(provider, model, request.answersSystemPrompt, ask(caseAnswersInstruction(claims, points, input)), "none", "caseWriterPart", signal);
-    const settled = await Promise.allSettled([write(answers.slice(0, half)), write(answers.slice(half))]);
-    const usage = mergeNormalizedUsage([plan.usage, ...settled.map((result) => (result.status === "fulfilled" ? result.value : result.reason as { usage?: NormalizedUsage })?.usage)]);
-    const failed = settled.find((result) => result.status === "rejected");
-    if (failed) throw Object.assign(failed.reason as Error, { usage, completedUsage: plan.usage });
-    return { output: mergeCaseParts(settled.map((result) => (result as PromiseFulfilledResult<AIResult>).value.output)), usage };
+    if (answers.length < firstAnswers) throw new AIResponseValidationError("plan.answers", plan.usage);
+    release({ points, answers });
+    const last = answers.slice(firstAnswers, counts.answers);
+    if (last.length === 0) return { output: {}, usage: plan.usage };
+    try {
+      const written = await write(caseAnswersInstruction(last, points.slice(0, counts.points), input), signal);
+      return { output: written.output, usage: mergeNormalizedUsage([plan.usage, written.usage]) };
+    } catch (error) {
+      // The plan finished before the writing failed, so it is still billed.
+      const failure = error as { usage?: AIResult["usage"]; completedUsage?: AIResult["usage"] };
+      throw Object.assign(failure, { usage: mergeNormalizedUsage([plan.usage, failure.usage]), completedUsage: mergeNormalizedUsage([plan.usage, failure.completedUsage]) });
+    }
   };
 
-  const written = await writeCaseParts([speech, planAndAnswers], request.signal, request.stream);
-  // The handler fills in the side, format, model and time.
-  return { ...written, output: { ...written.output as Record<string, unknown>, metadata: {} } };
+  const written = await writeCaseParts([speech(0, half), speech(half, counts.points), earlyAnswers, planAndLastAnswers], request.signal, request.stream);
+  const whole = written.output as { contentions: unknown[] };
+  return {
+    ...written,
+    output: {
+      ...whole,
+      contentions: whole.contentions.map((contention, index) => ({ ...record(contention), id: String(index + 1) })),
+      // The handler fills in the side, format, model and time.
+      metadata: {},
+    },
+  };
 }

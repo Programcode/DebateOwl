@@ -18,7 +18,7 @@ import { researchCountryForLanguage } from "../../_shared/source-quality.ts";
 import { enforceGenerateControls, enforceGenerateSources } from "../../_shared/control-enforcement.ts";
 import { canPlanCase } from "../../_shared/model-catalog.ts";
 import { boundPromptSources } from "../../_shared/prompts.ts";
-import { CASE_ANSWERS_PROMPT, CASE_PLAN_PROMPT } from "../../_shared/prompts/generate.ts";
+import { CASE_PLAN_PROMPT, CASE_WRITER_PROMPT } from "../../_shared/prompts/generate.ts";
 import { JEV_MODEL } from "../../_shared/jev.ts";
 import {
   identifyCaseSourceUsage,
@@ -87,26 +87,26 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   research.readContent.sort((a, b) => (discoveredOrder.get(a.url) ?? Number.MAX_SAFE_INTEGER) - (discoveredOrder.get(b.url) ?? Number.MAX_SAFE_INTEGER));
   const searchContext = buildResearchContext(research);
 
-  // Build prompt with research context
-  const systemPrompt = await buildSystemPromptFor(feature, research);
-  const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
-  const messages = [{ role: "user", content: userPrompt }];
   const writeCase = async () => {
-    // R2 is the longest reply by far, so it is planned and written in parts at
-    // the same time to finish well inside the request budget (see r2-case.ts).
-    if (role === "r2") return await writeR2Case({ callAI, provider, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
-    // The Conclusor's speech is short enough for one call either way.
-    if (role !== "conc" && canPlanCase(model, reasoningEffort)) {
+    // R2 has a plan of its own, and the Conclusor's speech is short enough for one call.
+    if (role !== "r2" && role !== "conc" && canPlanCase(model, reasoningEffort)) {
+      const [planSystemPrompt, writerSystemPrompt] = await Promise.all([CASE_PLAN_PROMPT, CASE_WRITER_PROMPT]
+        .map((task) => buildSystemPromptFor(feature, research, sources, task)));
       return await writePlannedCase({
-        callAI, provider, model, systemPrompt, userPrompt, searchContext,
-        planSystemPrompt: await buildSystemPromptFor(feature, research, sources, CASE_PLAN_PROMPT),
-        answersSystemPrompt: await buildSystemPromptFor(feature, research, sources, CASE_ANSWERS_PROMPT),
+        callAI, provider, model, searchContext,
+        planSystemPrompt,
+        writerSystemPrompt,
         input: sanitizedInput,
         signal: workSignal,
         stream: ctx.stream,
       });
     }
-    return await callAI(provider, model, systemPrompt, messages, reasoningEffort, "generate", workSignal, ctx.stream);
+    const systemPrompt = await buildSystemPromptFor(feature, research);
+    const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
+    // R2 is the longest reply by far, so it is planned and written in parts at
+    // the same time to finish well inside the request budget (see r2-case.ts).
+    if (role === "r2") return await writeR2Case({ callAI, provider, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
+    return await callAI(provider, model, systemPrompt, [{ role: "user", content: userPrompt }], reasoningEffort, "generate", workSignal, ctx.stream);
   };
   const aiResult = recordMainResult(await writeCase());
   const output = cleanGeneratedText(aiResult.output);

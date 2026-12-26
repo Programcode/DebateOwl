@@ -81,7 +81,7 @@ export function splitR2Claims(claims: string[], parts = R2_PARTS): string[][] {
   return chunks.filter((chunk, index) => index === 0 || chunk.length > 0);
 }
 
-/** Part 1's case with every part's answers in plan order and each source once. */
+/** Part 1's case with every part's arguments and answers in order and each source once. */
 export function mergeCaseParts(outputs: unknown[]): Record<string, unknown> {
   const parts = outputs.map((output) => record(output) ?? {});
   const seen = new Set<string>();
@@ -95,6 +95,7 @@ export function mergeCaseParts(outputs: unknown[]): Record<string, unknown> {
   });
   return {
     ...parts[0],
+    contentions: parts.flatMap((part) => Array.isArray(part.contentions) ? part.contentions : []),
     counters: parts.flatMap((part) => Array.isArray(part.counters) ? part.counters : []),
     sources,
   };

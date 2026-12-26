@@ -199,11 +199,29 @@ export function speechBudgetInstruction(role: string, length = "standard"): stri
   }
 }
 
-export function buildGenerateUserPrompt(input: Record<string, unknown>, searchContext: string): string {
-  const language = asString(input.language, "en");
-  const length = asString(input.length, "standard");
+/** Who the case is for and how it sounds. */
+function audienceAndTone(input: Record<string, unknown>): string {
   const audience = asString(input.audience, "intermediate");
   const tone = asString(input.tone, "formal");
+  const audienceInstruction = {
+    beginner: "Assume a newer debater: use everyday words and explain each step simply.",
+    intermediate: "Assume a trained debater: use clear, concise explanations.",
+    advanced: "Assume an advanced debater: pack in more evidence and sharper comparisons without over-explaining basics.",
+  }[audience] || "Assume a trained debater: use clear, concise explanations.";
+  const toneInstruction = {
+    formal: "Use polished, judge-facing language with controlled phrasing.",
+    conversational: "Use natural spoken-round phrasing without slang or filler.",
+    aggressive: "Use sharper strategic phrasing and clearer attack language while staying professional.",
+  }[tone] || "Use polished, judge-facing language with controlled phrasing.";
+  return `Audience: ${audience}
+Audience Instruction: ${audienceInstruction}
+Tone: ${tone}
+Tone Instruction: ${toneInstruction}
+${outputLanguageInstruction(asString(input.language, "en"))}`;
+}
+
+export function buildGenerateUserPrompt(input: Record<string, unknown>, searchContext: string): string {
+  const length = asString(input.length, "standard");
   const role = asString(input.role, "intro");
   const lengthInstruction = role === "r2"
     ? ({
@@ -222,16 +240,6 @@ export function buildGenerateUserPrompt(input: Record<string, unknown>, searchCo
       standard: "Return exactly 3 contentions. Give each a clear explanation, evidence, and why it matters.",
       comprehensive: "Return exactly 4 contentions. Give each a step-by-step explanation, more evidence, and a fuller why it matters.",
     }[length] || "Return exactly 3 contentions. Give each a clear explanation, evidence, and why it matters.");
-  const audienceInstruction = {
-    beginner: "Assume a newer debater: use everyday words and explain each step simply.",
-    intermediate: "Assume a trained debater: use clear, concise explanations.",
-    advanced: "Assume an advanced debater: pack in more evidence and sharper comparisons without over-explaining basics.",
-  }[audience] || "Assume a trained debater: use clear, concise explanations.";
-  const toneInstruction = {
-    formal: "Use polished, judge-facing language with controlled phrasing.",
-    conversational: "Use natural spoken-round phrasing without slang or filler.",
-    aggressive: "Use sharper strategic phrasing and clearer attack language while staying professional.",
-  }[tone] || "Use polished, judge-facing language with controlled phrasing.";
   const speechBudget = speechBudgetInstruction(role, length);
   return `Motion: ${asString(input.motion)}
 Side: ${asString(input.side, "pro")}
@@ -239,11 +247,7 @@ Format: ${asString(input.format, "custom")}
 Role: ${role}
 Length: ${length}
 Length Instruction: ${lengthInstruction}
-${speechBudget ? `Speech Budget: ${speechBudget}\n` : ""}Audience: ${audience}
-Audience Instruction: ${audienceInstruction}
-Tone: ${tone}
-Tone Instruction: ${toneInstruction}
-${outputLanguageInstruction(language)}
+${speechBudget ? `Speech Budget: ${speechBudget}\n` : ""}${audienceAndTone(input)}
 
 ${searchContext}`;
 }
@@ -268,7 +272,7 @@ A USABLE FACT
 - When the same source also found something that helps the other side, choose another fact, or plan a reply to it.
 - Prefer facts from the last two years, and for a case in Hungarian or Spanish prefer sources from that country. Use the everyday words a 14-year-old uses in class.`;
 
-export const CASE_ANSWERS_PROMPT = `You are an experienced competitive debater and coach. You write the "If they say..." answers of a school debate case: each is one spoken paragraph the speaker reads out when the other side makes that claim. Someone else writes the speech.
+export const CASE_WRITER_PROMPT = `You are an experienced competitive debater and coach. You write one part of a school debate case from a finished plan, while other writers write the other parts at the same time. The request says which part is yours: write that part in full and nothing else.
 [DATE_CONTEXT]
 
 ${RESEARCH_USE}
@@ -289,7 +293,7 @@ export interface PlannedClaim {
 
 /** How many arguments and "If they say..." answers a planned case has. */
 export function planCounts(input: Record<string, unknown>): { points: number; answers: number } {
-  return { points: CONTENTION_COUNT[asString(input.length, "standard")] ?? 3, answers: input.role === "intro" ? 4 : 6 };
+  return { points: CONTENTION_COUNT[asString(input.length, "standard")] ?? 3, answers: input.role === "intro" ? 4 : 5 };
 }
 
 /** Spelled out, because a plan for the con side otherwise answered its own team's claims. */
@@ -306,40 +310,67 @@ ${outputLanguageInstruction(asString(input.language, "en"))}
 ${searchContext}
 
 === YOUR PLAN ===
-Return ONLY {"points": [{"heading": "", "point": "", "fact": "", "source": ""}], "answers": [{"heading": "", "point": "", "fact": "", "source": ""}]}, each entry short:
-- points: exactly ${points} arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. heading is a title of 2-6 words, point is the argument in one sentence.
-- answers: exactly ${answers} claims THE OTHER SIDE will make. heading is their claim in one sentence, the way they would put it. point is our reply in one sentence.
-- fact: the one fact that backs our point, in one sentence with its figure, place and date. Use a different fact each time where the research allows. When nothing fits, leave fact and source empty.
-- source: "Organisation, year".`;
+Return ONLY {"points": [["heading", "point", "fact", "source"]], "answers": [["heading", "point", "fact", "source"]]} on one line. Each entry is an array of these four strings, each one short sentence or less:
+- points: exactly ${points} arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. heading is a title of a few words, point is the argument.
+- answers: exactly ${answers} claims THE OTHER SIDE will make. heading is their claim, the way they would put it. point is our reply.
+- fact: the one fact that backs our point, with its figure, place and date. Use a different fact each time where the research allows. When nothing fits, leave fact and source empty.
+- source: "Organisation, year".
+Decide quickly: in your thinking, note in a few lines which facts the research really states and which entry each one backs, then write the plan. Do not write the entries out in your thinking first, and do not go back over them.`;
 }
 
 const planLines = (claims: PlannedClaim[], ours: string) => claims.map((claim, index) => `${index + 1}. ${claim.heading}
    ${ours}: ${claim.point}
-   ${claim.fact && claim.source ? `Fact: ${claim.fact} (${claim.source})` : "No fact: use reasoning or a plain example, and name no study or figure."}`).join("\n");
+   ${claim.fact && claim.source ? `Fact: ${claim.fact} (${claim.source})` : "No fact: argue it with reasoning or a plain example. Name no study or figure, and never say that one is missing or needs checking."}`).join("\n");
 
-const FACTS_AS_PLANNED = "State each fact as the plan gives it, naming the source and year in the sentence: same figure, same people and place, no stronger. Add another fact only when the attached research states the result itself. sources lists every source you name, with its link from the research.";
+const FACTS_AS_PLANNED = "State each fact as the plan gives it, naming the source and year in the sentence: same figure, same people and place, no stronger. Do not add a cause, a result or a group of people it does not give. Add another fact only when the attached research states the result itself. sources lists every source you name, with its link from the research.";
 
-const finishedText = (side: unknown) => `${sidesInstruction(side)}
-Every field is the finished text a student reads out: write it once, with no notes, corrections, second versions or markup, and entirely in the output language.`;
+const partRules = (side: unknown) => `${FACTS_AS_PLANNED}
+${sidesInstruction(side)} Defend our side of the motion as it is worded: no compromise, no milder version.
+Every field is the finished text a student reads out: write it once, with no notes, corrections, second versions or markup. Every word is in the output language: in Hungarian the motion is "az indítvány", in Spanish "la moción".
+Return the JSON on one line, without indentation.`;
 
-/** Follows the ordinary request: the speech, from the plan's arguments. */
-export function caseSpeechInstruction(points: PlannedClaim[], input: Record<string, unknown>): string {
-  const budget = speechBudgetInstruction(asString(input.role), asString(input.length, "standard"));
-  return `=== WRITE THE SPEECH ===
-Someone else writes the "If they say..." answers, so counters stays an empty array. Write everything else: the opening, caseStructure, exactly ${points.length} contentions from this plan in this order, closingLine and sources.
-${planLines(points, "Our argument")}
-${FACTS_AS_PLANNED} A contention without a fact gets needsSource true, a sourceQuery, and an everyday example or a step of reasoning as its evidence, never an empty one.
-${finishedText(input.side)}${budget ? `\nSpeech Budget again, because a short speech leaves the speaker with nothing to say: ${budget}` : ""}`;
+const SOURCES_FIELD = '"sources": [{"org": "", "year": "", "claim": "what it supports, in a few words", "url": ""}]';
+const CONTENTIONS_FIELD = '"contentions": [{"title": "2-6 words", "claim": "the point", "reasoning": "why it is true, step by step", "evidence": "the fact, naming its source and year", "needsSource": false, "sourceQuery": "", "whyItMatters": "what it means for real people"}]';
+
+/** What every writer gets before its part: the request without the whole case's counts and budget. */
+export function buildCaseWriterUserPrompt(input: Record<string, unknown>, searchContext: string, part: string): string {
+  return `Motion: ${asString(input.motion)}
+Side: ${asString(input.side, "pro")}
+Format: ${asString(input.format, "custom")}
+Role: ${asString(input.role, "intro")}
+${audienceAndTone(input)}
+
+${searchContext}
+
+${part}`;
 }
 
-/** Follows the ordinary request: some of the answers, from the plan. */
+/** The arguments one writer takes, and for the first writer the speech's frame. */
+export function caseSpeechInstruction(points: PlannedClaim[], mine: { from: number; to: number }, input: Record<string, unknown>): string {
+  const frame = mine.from === 0;
+  const own = points.slice(mine.from, mine.to);
+  const length = asString(input.length, "standard");
+  const spoken = { intro: 520, r1: 600 }[asString(input.role)] ?? 600;
+  const definition = frame && input.role === "intro" ? ', "definition": "one line on an unclear word in the motion, or empty"' : "";
+  return `=== YOUR PART: ${frame ? "the opening, the closing line and " : ""}${own.length === 1 ? "one argument" : `${own.length} arguments`} of the speech ===
+The whole speech makes ${points.length} arguments: ${points.map((point) => point.heading).join("; ")}.
+${frame ? `Write the opening, the thesis line that announces all ${points.length} arguments, the line that closes the whole speech, and only ` : "Write only "}${own.length === 1 ? "this argument" : `these ${own.length} arguments, in this order`}:
+${planLines(own, "Our argument")}
+Another writer already has the other arguments, so they would appear twice if you wrote them.
+Return ONLY {${frame ? `"opening": {"hook": ""${definition}}, "caseStructure": {"thesis": ""}, "closingLine": "", ` : ""}${CONTENTIONS_FIELD}, ${SOURCES_FIELD}}. contentions has exactly ${own.length === 1 ? "1 entry" : `${own.length} entries`}.
+${argumentWordTargets(spoken, length)}
+A contention without a fact gets needsSource true, a sourceQuery, and an everyday example or a step of reasoning as its evidence, never an empty one.
+${partRules(input.side)}`;
+}
+
+/** The answers one writer takes. */
 export function caseAnswersInstruction(answers: PlannedClaim[], points: PlannedClaim[], input: Record<string, unknown>): string {
-  return `=== WRITE THE "IF THEY SAY..." ANSWERS ===
-This overrides the Length Instruction and Speech Budget: write no opening, arguments or closing line. Return ONLY {"counters": [{"targetArgument": "", "counterpoint": "", "source": "Organisation, year"}], "sources": [{"org": "", "year": "", "claim": "", "url": ""}]}, with exactly ${answers.length} counters from this plan, in this order.
+  return `=== YOUR PART: ${answers.length} of the "If they say..." answers ===
+Write exactly ${answers.length} counters, in this order:
 ${planLines(answers, "Our reply")}
-targetArgument is what they will say. counterpoint is our full spoken answer of ${input.role === "intro" ? "50-70" : "80-100"} words: push back in the first sentence, then the fact and what it means for real people. An answer without a fact leaves source empty. Never contradict our own arguments, which the speech makes: ${points.map((point) => `${point.heading} (${point.point})`).join("; ")}
-${FACTS_AS_PLANNED}
-${finishedText(input.side)}`;
+Return ONLY {"counters": [{"targetArgument": "what they will say", "counterpoint": "", "source": "Organisation, year"}], ${SOURCES_FIELD}}.
+counterpoint is our full spoken answer of ${input.role === "intro" ? "50-70" : "80-100"} words: push back in the first sentence, then the fact and what it means for real people. An answer without a fact leaves source empty. Never contradict our own arguments, which the speech makes: ${points.map((point) => `${point.heading} (${point.point})`).join("; ")}
+${partRules(input.side)}`;
 }
 
 // === R2 written in parts ===
