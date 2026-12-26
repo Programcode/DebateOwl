@@ -6,7 +6,7 @@ Staging is the Supabase project `brifeyypjauyusmkptkx` (named "DebateOwl Staging
 
 ## Get in
 
-**On your phone or laptop, for a PR.** A pull request does not get a Vercel preview unless someone requests one ([operations.md](operations.md#opt-in-previews)). The preview to open is `debatelab-staging`: it is pinned to staging, whatever the browser's saved toggle says. Previews sit behind Vercel login, so sign in to Vercel once on each device. The permanent staging site is `https://debatelab-staging.vercel.app`, built from `main` at most every 3 hours ([below](#how-it-stays-in-sync)).
+**On your phone or laptop, for a PR.** A pull request does not get a Vercel preview unless someone requests one ([operations.md](operations.md#opt-in-previews)). The preview to open is `debatelab-staging`: it is pinned to staging. Previews sit behind Vercel login, so sign in to Vercel once on each device. The permanent staging site is `https://debatelab-staging.vercel.app`, built from `main` at most every 3 hours ([below](#how-it-stays-in-sync)).
 
 **Sign in.** Two ways:
 

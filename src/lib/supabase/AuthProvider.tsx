@@ -108,7 +108,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     abortToolRuns();
     resetSessionData();
   }, [resetSessionData]);
-  const clearSessionStore = useSessionStore((state) => state.clearSession);
   const resetSettingsStore = useSettingsStore((state) => state.resetLocalData);
   const resetSparringStore = useSparringStore((state) => state.resetLocalData);
   const hydrateDebateStore = useDebateStore((state) => state.hydrate);
@@ -396,26 +395,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrateDebateStore, hydrateSessionStore, hydrateSettingsStore, hydrateSparringStore, prepareDebateStore, prepareSessionStore, prepareSettingsStore, prepareSparringStore, resetDebateStore, resetSessionStore, resetSettingsStore, resetSparringStore]);
 
-  // sessionStorage holds this tab's Google token and sparring state.
-  const discardTabState = useCallback(() => {
-    clearGoogleTokens();
-    resetSparringStore();
-  }, [resetSparringStore]);
-
-  // The persisted stores are shared by both projects. Drop this project's
-  // stored session and clear every user-specific store so nothing crosses.
-  const discardLocalState = useCallback(() => {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    localStorage.removeItem(`${AUTH_STORAGE_KEY}-user`);
-    discardTabState();
-    clearCrossfireDraftOnAuthChange(session?.user?.id, undefined);
-    resetSessionStore();
-    clearSessionStore();
-    resetSettingsStore(true);
-    resetDebateStore();
-    useDebateContextStore.getState().resetLocalData();
-  }, [session, clearSessionStore, discardTabState, resetDebateStore, resetSessionStore, resetSettingsStore]);
-
   const value = useMemo<AuthContextValue>(() => ({
     session,
     user: session?.user ?? null,
@@ -508,18 +487,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       resetSettingsStore();
       resetSparringStore();
     },
-    leaveEnvironment: async () => {
-      try {
-        // Local scope: switching backends must not sign the account out on other devices.
-        await withAuthTimeout(supabase.auth.signOut({ scope: 'local' }), 'Sign-out timed out');
-      } catch (error) {
-        console.warn('Sign-out before environment switch failed:', error);
-      }
-      // A hung sign-out never fires SIGNED_OUT, so clear local state directly.
-      discardLocalState();
-    },
-    discardTabState,
-  }), [session, loading, callbackError, discardLocalState, discardTabState, resetSessionStore, resetSettingsStore, resetSparringStore]);
+  }), [session, loading, callbackError, resetSessionStore, resetSettingsStore, resetSparringStore]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
