@@ -224,8 +224,15 @@ export function buildGenerateUserPrompt(input: Record<string, unknown>, searchCo
     aggressive: "Use sharper strategic phrasing and clearer attack language while staying professional.",
   }[tone] || "Use polished, judge-facing language with controlled phrasing.";
   const speechBudget = speechBudgetInstruction(role, length);
+  const side = asString(input.side, "pro");
+  // "con" alone was misread on motions that already say no ("Zoos should be
+  // closed"): the case then argued for closing them.
+  const sideInstruction = side === "con"
+    ? "We argue AGAINST the motion. Every part of the case must persuade the judge to reject the motion exactly as it is worded, so what it calls for should not happen. If the motion bans, abolishes or closes something, we defend that thing."
+    : "We argue FOR the motion. Every part of the case must persuade the judge to accept the motion exactly as it is worded.";
   return `Motion: ${asString(input.motion)}
-Side: ${asString(input.side, "pro")}
+Side: ${side}
+Side Instruction: ${sideInstruction}
 Format: ${asString(input.format, "custom")}
 Role: ${role}
 Length: ${length}

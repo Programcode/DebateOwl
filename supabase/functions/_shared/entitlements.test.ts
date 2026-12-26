@@ -132,6 +132,37 @@ Deno.test("banned users are refused before any quota is consumed", async () => {
   });
 });
 
+Deno.test("the account reads run together, and quota is reserved only after all of them", async () => {
+  // Every AI answer waits for these reads. Each is held until all six are in
+  // flight, so running them one after another never finishes.
+  const originalFetch = globalThis.fetch;
+  let reads = 0;
+  let release!: () => void;
+  let gaveUp = false;
+  const allInFlight = new Promise<void>((resolve) => { release = resolve; });
+  const timeout = setTimeout(() => { gaveUp = true; release(); }, 2_000);
+  let readsAtReservation = 0;
+  await withSupabase({
+    user_settings: { subscription_tier: "trial", daily_limit_override: null, trial_ends_at: future(), grace_period_ends_at: null },
+    onQuota: () => { readsAtReservation = reads; },
+  }, async () => {
+    const answer = globalThis.fetch;
+    globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.includes("/rpc/")) {
+        if (++reads === 6) release();
+        await allInFlight;
+      }
+      return await answer(input, init);
+    }) as typeof fetch;
+    assertEquals((await checkRateLimit("user-1")).allowed, true, "allowed");
+  });
+  clearTimeout(timeout);
+  globalThis.fetch = originalFetch;
+  assertEquals(gaveUp, false, "reads waited for each other");
+  assertEquals(readsAtReservation, 6, "reads finished before the reservation");
+});
+
 Deno.test("a request without a user is refused, not waved through (SC-03)", async () => {
   let quotaConsumed = false;
   await withSupabase({
