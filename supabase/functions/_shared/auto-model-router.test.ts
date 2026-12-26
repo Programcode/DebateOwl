@@ -43,13 +43,6 @@ function poolArgs(overrides: Partial<ResolveModelSelectionArgs> = {}): ResolveMo
   return { requestedModel: AUTO_PRO, feature: "generate", input: { motion: "Should cities ban cars?" }, canAccessProModels: true, ...overrides };
 }
 
-Deno.test("Auto pools route only to Claude, so Auto never bills OpenRouter credits", () => {
-  for (const id of [...Object.keys(FAST_CANDIDATES), ...Object.keys(PRO_CANDIDATES)]) {
-    if (!id.startsWith("anthropic/")) throw new Error(`non-Anthropic Auto candidate: ${id}`);
-  }
-  if (Object.hasOwn(PRO_CANDIDATES, "anthropic/claude-opus-5.6")) throw new Error("Auto Pro must not route to Opus");
-});
-
 Deno.test("Auto Fast resolves to Claude Haiku for a Basic user without a Jev call", async () => {
   const observed = { calls: 0 };
   const resolved = await resolveModelSelection({

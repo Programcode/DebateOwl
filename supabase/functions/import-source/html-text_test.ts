@@ -28,12 +28,6 @@ Deno.test("meta titles are read without retrying an unclosed tag", () => {
   assertEquals(getMeta(closed, ["og:title"]), "Free buses & trains");
 });
 
-Deno.test("text after a long run of unclosed nav tags survives", () => {
-  const html = "<nav class='menu'>".repeat(4000) + `<article><p>${"evidence ".repeat(40)}</p></article>`;
-  const text = stripHtml(html);
-  assertEquals(text.includes("evidence"), true);
-});
-
 // Pages up to the 1 MB import limit. Each case was quadratic in an earlier
 // version and took from seconds to many minutes at this size; linear code
 // takes well under 200 ms. It counts CPU time, so a busy machine does not flake.

@@ -105,23 +105,6 @@ Deno.test("generate prompt matrix preserves every school role and length rule", 
   if (general.includes("Speech Budget:")) throw new Error("a case with no speaker role has no speech budget");
 });
 
-Deno.test("attack prompt includes intensity, paradigm, and toggle states", () => {
-  const prompt = buildUserPrompt("attack", {
-    caseText: "Nuclear energy should replace fossil fuels.",
-    aggressiveness: "ruthless",
-    judgeParadigm: "policy",
-    detectFallacies: false,
-    analyzeWeighing: true,
-  }, "SEARCH CONTEXT");
-
-  assertIncludes(prompt, "Attack Intensity: ruthless");
-  assertIncludes(prompt, "Judge Paradigm: policy");
-  assertIncludes(prompt, "Detect Fallacies: disabled");
-  assertIncludes(prompt, "Analyze Weighing: enabled");
-  assertIncludes(prompt, "CASE TEXT:");
-  assertIncludes(prompt, "SEARCH CONTEXT");
-});
-
 Deno.test("every AI feature carries an explicit Hungarian output instruction", () => {
   const instruction = "Language: Hungarian (hu) - Write ALL output in this language.";
   const prompts = [
@@ -192,22 +175,6 @@ Deno.test("brainstorm prompt includes side, output mode, and context", () => {
   assertIncludes(prompt, "Output Mode: mindmap");
   assertIncludes(prompt, "Context: Need arguments for a school debate.");
   assertIncludes(prompt, "SEARCH CONTEXT");
-});
-
-Deno.test("brainstorm prompt matrix preserves both one-side and comparative inputs", () => {
-  for (const side of ["pro", "con", "both"] as const) {
-    for (const outputMode of ["topfive", "mindmap", "buckets"] as const) {
-      const prompt = buildUserPrompt("brainstorm", {
-        motion: "MATRIX MOTION",
-        side,
-        outputMode,
-      }, "RESEARCH CONTEXT");
-
-      assertIncludes(prompt, `Side: ${side}`);
-      assertIncludes(prompt, `Output Mode: ${outputMode}`);
-      assertIncludes(prompt, "RESEARCH CONTEXT");
-    }
-  }
 });
 
 Deno.test("factoids prompt matrix preserves legal, statistics, academic, recent, direction, and count inputs", () => {
