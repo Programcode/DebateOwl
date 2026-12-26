@@ -257,14 +257,17 @@ const sparring = (user, system) => /^SPARRING ACTION: score/m.test(user)
 
 const crossfire = (user) => {
   if (user.startsWith("CROSSFIRE DEBRIEF")) {
+    // Findings must cite real turns, so take the IDs from the prompt's transcript.
+    const ids = [...user.matchAll(/^\[turn-id=(\S+) sequence=/gm)].map((match) => match[1]);
+    if (!ids.length) return null;
     return {
       concessionsSecured: [],
-      controlledQuestions: [],
+      controlledQuestions: [{ turnIds: [ids[0]], claim: `${MARK} debrief: this turn asks for one specific thing, so it is hard to dodge.` }],
       weakOrRepetitiveQuestions: [],
-      evasiveOrIncompleteAnswers: [],
-      missedFollowUps: [],
-      betterFollowUpQuestions: [],
-      strongestExchange: null,
+      evasiveOrIncompleteAnswers: [{ turnIds: [ids.at(-1)], claim: "This turn never names a study or a city, so the evidence is still missing." }],
+      missedFollowUps: [{ turnIds: ids.slice(-2), claim: "Nobody pressed for the evidence after the answer avoided it." }],
+      betterFollowUpQuestions: [{ turnIds: [ids.at(-1)], question: "Can you name one city where car use fell after fares were dropped?", reason: "It asks for the example the answer left out." }],
+      strongestExchange: { turnIds: ids.slice(0, 2), claim: "This exchange went straight to whether free fares replace car trips." },
     };
   }
   const type = /must be type "(question|answer)"/.exec(user)?.[1];
