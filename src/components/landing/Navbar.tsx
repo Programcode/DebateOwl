@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { buttonVariants } from "@/components/ui/button";
 import { useRoutePrefetch } from "@/hooks/use-route-prefetch";
 import { useScrolled } from "@/hooks/use-scrolled";
 import { localizedPath, useRouteLanguage } from "@/lib/seo/localized-routes";
@@ -53,9 +54,9 @@ const Navbar = () => {
 
                     <div className="hidden items-center gap-3 lg:flex">
                         <LanguageSwitcher />
-                        <Link to="/app" {...appPrefetch} className="btn-primary-gradient inline-flex items-center gap-2 text-sm">
-                            <span className="relative z-10">{t('nav.startTrial')}</span>
-                            <ArrowRight aria-hidden="true" className="relative z-10 h-4 w-4" />
+                        <Link to="/app" {...appPrefetch} className={cn(buttonVariants({ size: "lg" }), "h-auto whitespace-normal py-3 text-sm")}>
+                            <span>{t('nav.startTrial')}</span>
+                            <ArrowRight aria-hidden="true" />
                         </Link>
                     </div>
 
@@ -89,10 +90,10 @@ const Navbar = () => {
                             to="/app"
                             {...appPrefetch}
                             onClick={() => setIsOpen(false)}
-                            className="btn-primary-gradient mt-2 inline-flex items-center justify-center gap-2"
+                            className={cn(buttonVariants({ size: "lg" }), "h-auto whitespace-normal mt-2 py-3 text-base")}
                         >
-                            <span className="relative z-10">{t('nav.startTrial')}</span>
-                            <ArrowRight aria-hidden="true" className="relative z-10 h-4 w-4" />
+                            <span>{t('nav.startTrial')}</span>
+                            <ArrowRight aria-hidden="true" />
                         </Link>
                         <LanguageSwitcher />
                     </div>
