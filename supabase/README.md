@@ -116,9 +116,7 @@ Anything destructive (dropping a policy, function, index or column, deleting row
 Local gate:
 
 ```bash
-npx supabase db start
-npm run test:db
-npx supabase stop --no-backup
+scripts/dev/db-gate.sh --db-only
 ```
 
 Requirements:
@@ -127,7 +125,7 @@ Requirements:
 - Supabase CLI 2.121.0, pinned in `package.json` (`npm ci` installs it)
 - a free local stack slot
 
-The gate takes one of two local stack slots, so two worktrees can run at once ([how slots work](../docs/testing.md)). Do not start `supabase start` by hand on the default ports while a slot is in use. Stop the stack before finishing, including after failures when safe.
+The gate takes one of two local stack slots, so two worktrees can run at once ([how slots work](../docs/testing.md)). It stops the stack when it finishes.
 
 The database gate proves migration replay and pgTAP assertions locally. It does not prove staging or production state.
 
@@ -144,7 +142,7 @@ The database gate proves migration replay and pgTAP assertions locally. It does 
 A new function needs more than its own folder. In the same PR:
 
 1. Add a `[functions.<name>]` block to [`config.toml`](config.toml) with the intended `verify_jwt`.
-2. Add it to the readiness loop in [`../.superset/db-gate.sh`](../.superset/db-gate.sh) (`for function_name in ...`) when the full-stack gate calls it, and to the matching loop in [`../.claude/skills/verify-debatelab/bin/verify.sh`](../.claude/skills/verify-debatelab/bin/verify.sh).
+2. Add it to the readiness loop in [`.scripts/dev/db-gate.sh`](../scripts/dev/db-gate.sh) (`for function_name in ...`) when the full-stack gate calls it, and to the matching loop in [`../.claude/skills/verify-debatelab/bin/verify.sh`](../.claude/skills/verify-debatelab/bin/verify.sh).
 3. If it calls OpenRouter, Stripe or another paid provider, teach [`../e2e/full-stack/fake-openrouter.mjs`](../e2e/full-stack/fake-openrouter.mjs) to answer it. The fake rejects requests it doesn't recognize.
 4. If it reads a new environment variable, add the name to `--allow-env` in the `test:edge` script in `package.json`, to [Environment and secrets](#environment-and-secrets), and to `EXPECTED_SECRETS` in [`../scripts/backend-status.mjs`](../scripts/backend-status.mjs) when every deployed project must hold it.
 5. Describe it under [Function groups](#function-groups).

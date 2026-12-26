@@ -1,6 +1,6 @@
 import { admin, createDemoUser, deleteDemoUser, expect, signIn, stackReady, test } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 test("an admin publishes an announcement that another user sees", async ({ signedIn: page, user, browser }) => {
   const title = `Maintenance ${Date.now()}`;

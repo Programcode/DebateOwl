@@ -5,7 +5,7 @@ import { aiResponse, LIVE_TIMEOUT } from "../live/live";
 // Every model a user can pick must generate a case. The regular live suite pins
 // one cheap model, so it cannot see a production model that times out or
 // returns invalid JSON. Run with LIVE_MODEL=as-requested (see docs/testing.md).
-test.skip(!stackReady, "Live gate is required (LIVE_PROVIDERS=1 LIVE_MODEL=as-requested ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Live gate is required (LIVE_PROVIDERS=1 LIVE_MODEL=as-requested scripts/dev/db-gate.sh)");
 test.describe.configure({ timeout: LIVE_TIMEOUT + 60_000 });
 
 for (const model of MODEL_CATALOG) {

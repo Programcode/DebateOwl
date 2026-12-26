@@ -1,4 +1,5 @@
 # Shared local-stack allocation. Source lock.sh before calling stack_slot_acquire.
+source "$(dirname "${BASH_SOURCE[0]}")/state-dir.sh"
 # Containers no gate or recipe uses. Skipping them saves image pulls (CI hit
 # public.ecr.aws's anonymous data limit pulling studio on 2026-10-30) and RAM
 # per stack, so two slots fit on the VPS. Storage and imgproxy stay: account
@@ -9,10 +10,10 @@ stack_slot_configure() {
   case "$1" in 1|2) ;; *) echo "Invalid stack slot: $1" >&2; return 1 ;; esac
   export DEBATELAB_STACK_SLOT="$1"
   local offset=$((($1 - 1) * 100))
-  DB_LOCK="$HOME/.superset/debatelab-db.lock"
+  DB_LOCK="$DEV_STATE_DIR/debatelab-db.lock"
   FAKE_PROVIDER=debatelab-fake-openrouter
   if [ "$1" = 2 ]; then
-    DB_LOCK="$HOME/.superset/debatelab-db.slot2.lock"
+    DB_LOCK="$DEV_STATE_DIR/debatelab-db.slot2.lock"
     FAKE_PROVIDER=debatelab-fake-openrouter-s2
   fi
   export FAKE_PROVIDER

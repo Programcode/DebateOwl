@@ -1,6 +1,6 @@
 import { admin, chooseForMotion, expect, MARK, providerCall, stackReady, test } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 test("a Lincoln-Douglas sparring round is judged and saved", async ({ signedIn: page, user }) => {
   await page.goto("/app/sparring");

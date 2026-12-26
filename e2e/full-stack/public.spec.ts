@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { admin, expect, stackReady, test } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 test("a share link opens for a signed-out visitor", async ({ page }) => {
   const code = randomUUID().slice(0, 8);
