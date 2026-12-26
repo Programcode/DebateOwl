@@ -32,7 +32,7 @@ export async function handleBrainstorm(ctx: FeatureContext): Promise<Response> {
   const messages = [{ role: "user", content: userPrompt }];
   const aiResult = recordMainResult(await callAI(model, systemPrompt, messages, reasoningEffort, "brainstorm", workSignal, ctx.stream));
   const output = cleanGeneratedText(aiResult.output);
-  enforceBrainstormControls(output, side, outputMode);
+  enforceBrainstormControls(output, outputMode);
 
   // Build discovered sources from research
   const discoveredSources = buildDiscoveredSources(research);

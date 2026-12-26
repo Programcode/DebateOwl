@@ -106,11 +106,11 @@ import {
 import { streamFeatureResponse } from "./stream.ts";
 import { createRunResultRecorder, parseResultKey, type RunResultsDatabase } from "./run-results.ts";
 import { workerTimeLeft } from "../_shared/background.ts";
+import { BodyTooLargeError, readBoundedBody } from "../_shared/bounded-body.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import {
   isRecord,
   MAX_REQUEST_BODY_BYTES,
-  readBoundedJsonBody,
-  RequestBodyTooLargeError,
   sanitizeInput,
 } from "./request.ts";
 import { cleanGeneratedText, getCurrentDateContext } from "./text.ts";
@@ -164,11 +164,11 @@ export async function handleRequest(req: Request): Promise<Response> {
   const workSignal = createRequestBudgetSignal(AbortSignal.any([req.signal, streamCancel.signal]));
   let body: Record<string, unknown>;
   try {
-    const parsedBody = await readBoundedJsonBody(req);
+    const parsedBody = JSON.parse(await readBoundedBody(req, MAX_REQUEST_BODY_BYTES, req.signal)) as unknown;
     if (!isRecord(parsedBody)) throw new Error("JSON body must be an object");
     body = parsedBody;
   } catch (error) {
-    if (error instanceof RequestBodyTooLargeError) {
+    if (error instanceof BodyTooLargeError) {
       log(requestId, "WARN", "Request body exceeded byte limit");
       return badRequest(error.message, corsHeaders, 413);
     }
@@ -193,9 +193,9 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (body.quotaCheck === true) {
     const quota = await peekRateLimit(userId, requestedModel);
     if (quota.statusCode === 500) return badRequest("Unable to verify your quota", corsHeaders, 500);
-    return new Response(JSON.stringify({
+    return jsonResponse({
       quota: { allowed: quota.allowed, code: quota.code, limit: quota.limit, current: quota.current, units: quota.units },
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }, 200, corsHeaders);
   }
   let model = DEFAULT_MODEL as string;
   let modelEntry: ModelCatalogEntry = modelForRequest(DEFAULT_MODEL);
@@ -371,9 +371,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     });
     const signalUsage = evaluated.jev?.usage ?? evaluated.jevUsage;
     if (signalUsage) await logUsage(userId, "jev_crossfire_signal", provider, JEV_MODEL, signalUsage, undefined, evaluated.jevUsage ? "error" : "success", evaluated.jevUsage ? "jev_incomplete" : undefined);
-    return new Response(JSON.stringify(await successBody({ output: evaluated.signal ? { signal: evaluated.signal } : {} })), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse(await successBody({ output: evaluated.signal ? { signal: evaluated.signal } : {} }), 200, corsHeaders);
   }
 
   if (body.workspaceContext !== undefined) {
@@ -431,9 +429,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (claim.claimed !== true) {
       workspaceThreadSettled = true;
       if (claim.status === "complete" && typeof claim.content === "string") {
-        return new Response(JSON.stringify(await successBody({
+        return jsonResponse(await successBody({
           output: { response: claim.content, followUpQuestions: [], uncertainties: [] },
-        })), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }), 200, corsHeaders);
       }
       return badRequest("Workspace thread generation is already in progress", corsHeaders, 409);
     }
@@ -459,34 +457,22 @@ export async function handleRequest(req: Request): Promise<Response> {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Score claim failed";
       log(requestId, "ERROR", "Unable to claim sparring score", { error: message });
-      return new Response(JSON.stringify({ error: "Unable to start sparring score" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Unable to start sparring score" }, 500, corsHeaders);
     }
     if (claim.status === "complete") {
-      return new Response(JSON.stringify(await successBody({
+      return jsonResponse(await successBody({
         output: { action: "score", scorecard: claim.scorecard },
         sessionId: validatedSparringRequest.sessionId,
-      })), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }), 200, corsHeaders);
     }
     if (claim.status === "conflict") {
-      return new Response(JSON.stringify({ error: "Sparring session ID is already in use" }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Sparring session ID is already in use" }, 409, corsHeaders);
     }
     if (claim.status === "in_progress") {
-      return new Response(JSON.stringify({ error: "Sparring score is already in progress", code: "score_in_progress" }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Sparring score is already in progress", code: "score_in_progress" }, 409, corsHeaders);
     }
     if (claim.status === "cleared") {
-      return new Response(JSON.stringify({ error: "This score request began before your data was cleared", code: "data_cleared" }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "This score request began before your data was cleared", code: "data_cleared" }, 409, corsHeaders);
     }
     sparringScoreClaimed = true;
     sparringScoreClaimToken = claim.token;
@@ -503,10 +489,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
     const message = error instanceof Error ? error.message : "Rate-limit check failed";
     log(requestId, "ERROR", "Rate-limit check failed", { error: message });
-    return new Response(JSON.stringify({ error: "Unable to verify request limits" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Unable to verify request limits" }, 500, corsHeaders);
   }
   if (!rateLimit.allowed) {
     await interruptWorkspaceThread();
@@ -515,16 +498,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       sparringScoreClaimed = false;
     }
     await logUsage(userId, feature, provider, requestedModel, undefined, undefined, "rate_limited", rateLimit.code);
-    return new Response(JSON.stringify({
+    return jsonResponse({
       error: rateLimit.reason,
       code: rateLimit.code,
       limit: rateLimit.limit,
       current: rateLimit.current,
       units: rateLimit.units,
-    }), {
-      status: rateLimit.statusCode || 429,
-      headers: { ...corsHeaders, "Content-Type": "application/json" }
-    });
+    }, rateLimit.statusCode || 429, corsHeaders);
   }
 
   // Every path that gives the units back goes through this, so a run is
@@ -714,9 +694,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         },
         respond: async (payload) => {
           usageLogged = true;
-          return new Response(JSON.stringify(await successBody(payload)), {
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
+          return jsonResponse(await successBody(payload), 200, corsHeaders);
         },
       };
 
@@ -844,12 +822,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       // be bugs and are reported.
       const retryable = claudeUnavailable || timedOut || isIncompleteProviderStream(err) ? { retryable: true } : {};
       if (claudeUnavailable) {
-        return new Response(JSON.stringify({ error: CLAUDE_UNAVAILABLE_MESSAGE, code: CLAUDE_UNAVAILABLE_CODE, ...notCharged, ...retryable }), { status: CLAUDE_UNAVAILABLE_STATUS, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return jsonResponse({ error: CLAUDE_UNAVAILABLE_MESSAGE, code: CLAUDE_UNAVAILABLE_CODE, ...notCharged, ...retryable }, CLAUDE_UNAVAILABLE_STATUS, corsHeaders);
       }
       if (invalidOutput && !aborted) {
-        return new Response(JSON.stringify({ error: "The AI answer came back malformed. Please try again.", code: "invalid_output", ...notCharged }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return jsonResponse({ error: "The AI answer came back malformed. Please try again.", code: "invalid_output", ...notCharged }, 502, corsHeaders);
       }
-      return new Response(JSON.stringify({ error: "AI request failed. Please try again.", code: "provider_error", ...notCharged, ...retryable }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return jsonResponse({ error: "AI request failed. Please try again.", code: "provider_error", ...notCharged, ...retryable }, 500, corsHeaders);
     }
   };
 

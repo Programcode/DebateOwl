@@ -17,9 +17,10 @@ import {
   MAX_CROSSFIRE_TRANSCRIPT_TURNS,
   MAX_CROSSFIRE_TURN_CHARS,
 } from "../../_shared/crossfire-limits.ts";
+import { consumeDailyQuota } from "../../_shared/entitlements.ts";
 import type { JsonOutputSchema } from "../../_shared/research.ts";
 import { hasOnlyKeys, isRecord, sanitizePromptInput } from "../request.ts";
-import { sparringIntegritySecret, supabase } from "../runtime.ts";
+import { sparringIntegritySecret } from "../runtime.ts";
 
 export const MAX_CROSSFIRE_PROMPT_CHARS = 100_000;
 
@@ -236,14 +237,7 @@ export async function verifyCrossfireSignalToken(userId: string, input: Crossfir
 
 export async function claimCrossfireSignalToken(userId: string, input: CrossfireSignalInput): Promise<boolean> {
   const tokenMac = input.signalToken.split(".")[1];
-  const { data, error } = await supabase.rpc("consume_daily_quota", {
-    p_user_id: userId,
-    p_limit: 1,
-    p_quota_key: `crossfire_signal:${tokenMac}`,
-  });
-  if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  return Boolean(row?.allowed);
+  return (await consumeDailyQuota(userId, `crossfire_signal:${tokenMac}`, 1)).allowed;
 }
 
 /** The provider-side shape of a next turn, mirroring crossfireReplyOutput. */

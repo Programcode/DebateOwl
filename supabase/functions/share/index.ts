@@ -4,6 +4,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { PUBLIC_WEB_APP_ORIGIN, getCorsHeaders } from "../_shared/cors.ts";
+import { consumeDailyQuota } from "../_shared/entitlements.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import { BodyTooLargeError, discardRequestBody, readBoundedBody } from "../_shared/bounded-body.ts";
 
 // Shared items are saved text, so 512 KB of JSON leaves room for long cases and
@@ -36,24 +38,6 @@ function shareOrigin(): string {
     }
 }
 
-function jsonResponse(body: unknown, status: number, corsHeaders: Record<string, string>) {
-    return new Response(JSON.stringify(body), {
-        status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-}
-
-async function consumeDailyShareQuota(userId: string): Promise<{ allowed: boolean; currentCount: number }> {
-    const { data, error } = await supabase.rpc("consume_daily_quota", {
-        p_user_id: userId,
-        p_limit: DAILY_SHARE_LIMIT,
-        p_quota_key: "share",
-    });
-    if (error) throw error;
-    const row = Array.isArray(data) ? data[0] : data;
-    return { allowed: Boolean(row?.allowed), currentCount: row?.current_count ?? 0 };
-}
-
 export async function handleRequest(req: Request): Promise<Response> {
     const corsHeaders = getCorsHeaders(req.headers.get("origin"));
 
@@ -62,10 +46,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     if (req.method !== "POST") {
-        return new Response(JSON.stringify({ error: "Method not allowed" }), {
-            status: 405,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);
     }
 
     // Creating a share link requires a signed-in user, who becomes its owner.
@@ -107,7 +88,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         let quota: { allowed: boolean; currentCount: number };
         try {
-            quota = await consumeDailyShareQuota(userId);
+            quota = await consumeDailyQuota(userId, "share", DAILY_SHARE_LIMIT);
         } catch (err) {
             console.error("[SHARE] quota reservation failed", err instanceof Error ? err.message : String(err));
             return jsonResponse({ error: "Unable to verify your quota. Please try again." }, 500, corsHeaders);
@@ -136,27 +117,19 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         if (error) {
             console.error("[SHARE] Insert error:", error);
-            return new Response(JSON.stringify({ error: "Failed to create share link" }), {
-                status: 500,
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
+            return jsonResponse({ error: "Failed to create share link" }, 500, corsHeaders);
         }
 
-        return new Response(JSON.stringify({
+        return jsonResponse({
             shareCode: data.share_code,
             shareUrl: `${shareOrigin()}/share/${data.share_code}`,
             expiresAt: data.expires_at,
-        }), {
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        }, 200, corsHeaders);
     } catch (err) {
         // The thrown text can be PostgREST or Postgres detail; it stays in the log.
         const message = err instanceof Error ? err.message : "Unknown error";
         console.error("[SHARE API ERROR]", message.slice(0, 2000));
-        return new Response(JSON.stringify({ error: "Failed to create share link" }), {
-            status: 500,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return jsonResponse({ error: "Failed to create share link" }, 500, corsHeaders);
     }
 }
 

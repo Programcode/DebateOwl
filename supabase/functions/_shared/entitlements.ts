@@ -83,6 +83,14 @@ export async function checkUserBanned(userId: string): Promise<boolean> {
   return data?.role === "banned";
 }
 
+/** Counts one use against a per-user daily limit kept apart from the AI quota. */
+export async function consumeDailyQuota(userId: string, quotaKey: string, limit: number): Promise<{ allowed: boolean; currentCount: number }> {
+  const { data, error } = await supabase.rpc("consume_daily_quota", { p_user_id: userId, p_limit: limit, p_quota_key: quotaKey });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return { allowed: Boolean(row?.allowed), currentCount: row?.current_count ?? 0 };
+}
+
 export async function getSubscriptionInfo(userId: string): Promise<SubscriptionInfo> {
   // `*` so a function deployed before 20261023020000 (payment_failed_at) reads
   // the columns that exist instead of failing every request.
