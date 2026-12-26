@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { SectionCard } from '@/components/ui/section-card';
 import { Progress } from '@/components/ui/progress';
 import { CountUp } from '@/components/ui/count-up';
-import { Separator } from '@/components/ui/separator';
 import { Markdown } from '@/components/ui/markdown';
 import type { AttackOutput, Weakness } from '@/lib/ai/schemas/attack';
 import { cn } from '@/lib/utils';
@@ -47,7 +46,7 @@ function WeaknessCard({ weakness }: { weakness: Weakness }) {
           <div>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className={cn('text-xs uppercase', config.color)}>
-                {t(`attackResults.severity.${weakness.severity}`, weakness.severity)}
+                {t(`attackResults.${weakness.severity}`, weakness.severity)}
               </Badge>
               <Badge variant="outline" className="text-xs">
                 {t(`attackResults.types.${weakness.type}`, weakness.type)}
@@ -307,7 +306,7 @@ export function AttackResults({ result, discoveredSources, onDiscuss, onPractice
               <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('attackResults.currentWeighing')}</h3>
               <p className="text-foreground">{weighingAnalysis.currentWeighing}</p>
             </div>
-            <Separator />
+            <div className="h-px bg-border" />
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-2">{t('attackResults.missingComparisons')}</h3>
               <ul className="space-y-1">
@@ -319,7 +318,7 @@ export function AttackResults({ result, discoveredSources, onDiscuss, onPractice
                 ))}
               </ul>
             </div>
-            <Separator />
+            <div className="h-px bg-border" />
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-2">{t('attackResults.improvements')}</h3>
               <ul className="space-y-1">

@@ -59,19 +59,18 @@ export default function BrainstormPage() {
   const handleSubmit = (data: BrainstormInput) => debateGate.run(data.motion, (target) => void submitBrainstorm(data, target.debateId));
 
   const submitBrainstorm = async (data: BrainstormInput, debateId: string | null) => {
-    const target = { debateId };
     lastRun.current = { data, debateId };
     const signal = run.start();
     setBrainstormLoading(true);
     try {
-      const { result, discoveredSources } = await brainstorm(data, config, workspace.context ?? undefined, workspace.context ? undefined : target.debateId, signal, run.live());
+      const { result, discoveredSources } = await brainstorm(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
       setDiscoveredSources(discoveredSources);
       setBrainstormResult(result);
       await workspace.attach(data, result);
-      if (target.debateId) {
-        if (await recordInDebate(() => recordResult('brainstorm', { title: data.motion, input: data, output: result, debateId: target.debateId, side: data.side }))) markResultSaved(result);
+      if (debateId) {
+        if (await recordInDebate(() => recordResult('brainstorm', { title: data.motion, input: data, output: result, debateId, side: data.side }))) markResultSaved(result);
       }
       results.reveal();
     } catch (error) {

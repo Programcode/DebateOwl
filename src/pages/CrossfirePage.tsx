@@ -653,7 +653,6 @@ export default function CrossfirePage() {
     }
     // Edited, restarted, or restored while the check ran: this Start is stale.
     if (stateRef.current !== target) return;
-    const current = target;
     debateTargetRef.current = debateId;
     artifactRequestIdRef.current = crypto.randomUUID();
     opponentVoice.beginRound();
@@ -662,7 +661,7 @@ export default function CrossfirePage() {
       sessionId: `${SESSION_ID_PREFIX}-${Date.now()}`,
       now: Date.now(),
     };
-    const next = crossfireReducer(current, action);
+    const next = crossfireReducer(target, action);
     dispatch(action);
     if (next.phase === 'active' && next.request.status === 'pending') {
       void runNextTurn(next, next.request.expectedReply);
