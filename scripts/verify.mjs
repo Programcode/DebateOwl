@@ -32,7 +32,7 @@ const LANES = [
     { name: "typecheck", command: "npm run typecheck" },
     { name: "guards", command: "npm test" },
     { name: "edge", command: "npm run test:edge" },
-    { name: "smoke", command: "npm run test:e2e:smoke", env: smokeEnv },
+    { name: "smoke", command: "python3 scripts/dev/lib/steady-network.py npm run test:e2e:smoke", env: smokeEnv },
   ],
 ];
 
