@@ -19,6 +19,7 @@ import { useElapsedSeconds } from '@/components/features/tools/tool-run';
 import { ModelSelector } from '@/components/ModelSelector';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { SourceQualityList } from '@/components/features/shared/SourceQualityList';
 import { ListeningIndicator } from '@/components/features/voice/ListeningIndicator';
 import { LiveCaret } from '@/components/features/tools/live-draft';
 
@@ -93,12 +94,6 @@ function WaitingSeconds() {
 
 function getFirstUrl(text?: string) {
   return text?.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, '');
-}
-
-function sourceQualityClass(label?: string) {
-  if (label === 'strong') return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
-  if (label === 'moderate') return 'bg-sky-500/10 text-sky-600 dark:text-sky-400';
-  return 'bg-amber-500/10 text-amber-600 dark:text-amber-400';
 }
 
 const USER_BUBBLE_MARKDOWN = 'text-current [&_*]:text-current [&_li::marker]:text-current [&_a]:decoration-current [&_code]:bg-white/15 [&_blockquote]:border-current/40';
@@ -208,37 +203,7 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
               </div>
             )}
             {output.searchInfo.sources?.length > 0 && (
-              <ul className="space-y-1">
-                {output.searchInfo.sources.map((source: { title: string; url: string; verified: boolean; sourceType?: string; qualityScore?: number; qualityLabel?: string }, i: number) => {
-                  const safeUrl = getFirstUrl(source.url);
-                  return (
-                  <li key={`${source.url}-${i}`} className="rounded-md border border-border/60 bg-muted/20 p-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {source.qualityLabel && (
-                        <span className={cn('rounded px-1.5 py-0.5 text-xs font-medium', sourceQualityClass(source.qualityLabel))}>
-                          {t(`sourceQuality.labels.${source.qualityLabel}`, source.qualityLabel)}
-                        </span>
-                      )}
-                      {source.sourceType && (
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                          {t(`sourceQuality.types.${source.sourceType}`, source.sourceType)}
-                        </span>
-                      )}
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                        {source.verified ? t('askChat.verified') : t('askChat.unverified')}
-                      </span>
-                    </div>
-                    {safeUrl ? (
-                      <a className="mt-1 block text-primary hover:underline wrap-anywhere" href={safeUrl} target="_blank" rel="noreferrer">
-                        {source.title || source.url}
-                      </a>
-                    ) : (
-                      <span className="mt-1 block text-muted-foreground wrap-anywhere">{source.title || source.url}</span>
-                    )}
-                  </li>
-                  );
-                })}
-              </ul>
+              <SourceQualityList sources={output.searchInfo.sources} showVerified className="[&_a]:wrap-anywhere [&_a]:text-primary [&_li]:text-xs" />
             )}
           </div>
         )}
