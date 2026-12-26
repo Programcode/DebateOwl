@@ -21,7 +21,9 @@ def measure(root, skip, inodes):
             info = entry.stat(follow_symlinks=False)
             if entry.is_dir(follow_symlinks=False):
                 if entry.path not in skip:
-                    stack.append((entry.path, PARTS.get(entry.name, part)))
+                    # Packages have dist folders of their own.
+                    known = part == "source" or entry.name.startswith(".vite")
+                    stack.append((entry.path, PARTS.get(entry.name, part) if known else part))
                 continue
             seen = inodes.setdefault(info.st_ino, [info.st_blocks * 512, info.st_nlink, {}])[2]
             seen[part] = seen.get(part, 0) + 1
