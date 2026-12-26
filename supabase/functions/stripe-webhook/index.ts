@@ -3,11 +3,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
 import { createEdgeStripe, Stripe } from "../_shared/stripe.ts";
-import {
-  duplicateWebhookResponse,
-  processWebhookEvent,
-  webhookFailureResponse,
-} from "./webhook-event-lifecycle.ts";
+import { processWebhookEvent } from "./webhook-event-lifecycle.ts";
 import { createWebhookHandlers } from "./handlers.ts";
 
 // Validate required environment variables
@@ -30,25 +26,15 @@ const WEBHOOK_SECRET = STRIPE_WEBHOOK_SECRET;
 
 const handlers = createWebhookHandlers({ supabase, stripe });
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, stripe-signature",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
   if (req.method !== "POST") {
-    return new Response("Method Not Allowed", { status: 405, headers: corsHeaders });
+    return new Response("Method Not Allowed", { status: 405 });
   }
 
   const signature = req.headers.get("stripe-signature");
   if (!signature) {
     console.error("[WEBHOOK] Missing stripe-signature header");
-    return new Response("Missing signature", { status: 400, headers: corsHeaders });
+    return new Response("Missing signature", { status: 400 });
   }
 
   const body = await req.text();
@@ -59,7 +45,7 @@ Deno.serve(async (req) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("[WEBHOOK] Signature verification failed:", message);
-    return new Response(`Webhook Error: ${message}`, { status: 400, headers: corsHeaders });
+    return new Response(`Webhook Error: ${message}`, { status: 400 });
   }
 
   console.log(`[WEBHOOK] Received event: ${event.type} (${event.id})`);
@@ -89,32 +75,19 @@ Deno.serve(async (req) => {
       handle: handlers.handle,
     });
     if (outcome === "duplicate") {
-      return new Response(JSON.stringify({ received: true, ...duplicateWebhookResponse() }), {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return Response.json({ received: true, duplicate: true });
     }
     if (outcome === "in_progress") {
       // Another delivery holds the claim. A non-2xx keeps Stripe retrying in
       // case that delivery dies before completing.
-      return new Response(JSON.stringify({ received: false, error: "Event is being processed" }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return Response.json({ received: false, error: "Event is being processed" }, { status: 409 });
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
-    const failure = webhookFailureResponse("Webhook processing failed");
     console.error(`[WEBHOOK] Error processing ${event.type}:`, message);
     // The failed delivery released its claim; return 5xx so Stripe retries.
-    return new Response(JSON.stringify(failure), {
-      status: failure.status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return Response.json({ received: false, error: "Webhook processing failed" }, { status: 500 });
   }
 
-  return new Response(JSON.stringify({ received: true }), {
-    status: 200,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  return Response.json({ received: true });
 });
