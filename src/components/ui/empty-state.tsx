@@ -25,13 +25,12 @@ interface EmptyStateProps {
    * form, and regular beside it on desktop.
    */
   size?: 'regular' | 'compact' | 'compact-below-lg';
-  className?: string;
 }
 
 /** Nothing here yet: the owl with the tool's icon badge, one line on what goes here, and the next step. */
 export function EmptyState({
   icon: Icon, title, description, eyebrow, actionLabel, onAction, action, pose = 'point',
-  headingLevel: Heading = 'h2', size = 'regular', className,
+  headingLevel: Heading = 'h2', size = 'regular',
 }: EmptyStateProps) {
   const compact = size === 'compact';
   const responsive = size === 'compact-below-lg';
@@ -41,7 +40,6 @@ export function EmptyState({
       className={cn(
         'flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-card/60 px-6 text-center motion-safe:animate-in fade-in-0 duration-300',
         compact ? 'py-6' : responsive ? 'py-6 lg:py-10' : 'py-10',
-        className,
       )}
     >
       <div className={cn('relative', compact ? 'mb-3' : responsive ? 'mb-3 lg:mb-4' : 'mb-4')}>
