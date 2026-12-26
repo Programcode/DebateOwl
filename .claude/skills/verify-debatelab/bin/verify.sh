@@ -58,6 +58,21 @@ wait_url() {
   curl --fail --silent --output /dev/null "$@" "$url"
 }
 
+# How `up` starts what must outlive it. On the VPS, `heavy` stops everything left
+# in its systemd scope when its command returns, so under `heavy` each process
+# gets a scope of its own. That scope still stops with the agent that ran `up`.
+# systemd-run --scope execs the command, so $! stays its pid and process group.
+KEEP=(setsid)
+keep_running_after_heavy() {
+  [ -n "${HEAVY_UNIT:-}" ] && grep -q "/$HEAVY_UNIT\$" /proc/self/cgroup || return 0
+  local owner slice
+  owner="$(systemctl --user show -p BindsTo --value "$HEAVY_UNIT")"
+  KEEP=(setsid systemd-run --user --scope --quiet --collect -p MemoryMax=3G)
+  [ -n "$owner" ] || return 0
+  slice="$(systemctl --user show -p Slice --value "$owner")"
+  KEEP+=(-p "BindsTo=$owner" "--slice=$slice")
+}
+
 cmd_up() {
   local collab=false live=false max_calls=400
   while [ "$#" -gt 0 ]; do
@@ -116,7 +131,8 @@ cmd_up() {
 
   # lock_acquire wrote this shell's pid, which dies when `up` returns and would
   # let another worktree reclaim the lock. Hand ownership to a holder we kill in down.
-  setsid sleep infinity >/dev/null 2>&1 &
+  keep_running_after_heavy
+  "${KEEP[@]}" sleep infinity >/dev/null 2>&1 &
   local holder=$!
   echo "$holder" >"$DB_LOCK/pid"
   record HOLDER_PID "$holder"
@@ -194,7 +210,7 @@ cmd_up() {
     node:22-alpine node /fake.mjs >/dev/null
   record FAKE_STARTED true
 
-  setsid supabase functions serve --no-verify-jwt --env-file "$STATE_DIR/function.env" \
+  "${KEEP[@]}" supabase functions serve --no-verify-jwt --env-file "$STATE_DIR/function.env" \
     >"$log_dir/functions.log" 2>&1 &
   record FUNCTIONS_PID "$!"
 
@@ -202,7 +218,7 @@ cmd_up() {
   VITE_LOCAL_SUPABASE_URL="$api_url" \
   VITE_LOCAL_SUPABASE_ANON_KEY="$anon_key" \
   VITE_COLLABORATION_URL="ws://127.0.0.1:$COLLAB_PORT" \
-    setsid npm run dev -- --host 127.0.0.1 --port "$APP_PORT" --strictPort >"$log_dir/vite.log" 2>&1 &
+    "${KEEP[@]}" npm run dev -- --host 127.0.0.1 --port "$APP_PORT" --strictPort >"$log_dir/vite.log" 2>&1 &
   record VITE_PID "$!"
 
   if [ "$collab" = true ]; then
@@ -211,7 +227,7 @@ cmd_up() {
     COLLABORATION_ALLOWED_ORIGINS="$APP_ORIGIN" \
     SUPABASE_URL="$api_url" \
     SUPABASE_ANON_KEY="$anon_key" \
-      setsid npm run start:collaboration >"$log_dir/collaboration.log" 2>&1 &
+      "${KEEP[@]}" npm run start:collaboration >"$log_dir/collaboration.log" 2>&1 &
     record COLLAB_PID "$!"
   fi
 
