@@ -43,12 +43,12 @@ What Vitest still runs are guards, the files listed in [`vitest.config.ts`](../v
 
 - `src/test/ai/anthropic-only-guard.test.ts`: defaults, Auto pools, the testing agent and the live gate stay on Claude pinned to Anthropic.
 - `src/test/vercel-deployment-config.test.ts`: `vercel.json` deploys only `main`, keeps the security headers, and frames only the embed.
-- `src/test/security-hardening.test.ts`, `src/test/checkout-security.test.ts`, `src/test/stripe-account-presence.test.ts`: server-owned entitlements and quota, admin-only analytics, and Stripe customers and redirects bound to the signed-in user.
+- `src/test/checkout-security.test.ts`, `src/test/stripe-account-presence.test.ts`: Stripe customers and redirects bound to the signed-in user.
 - `src/test/scripts/staging-sync.test.ts`, `src/test/supabase/pinned-env.test.ts`: the staging sync and credential-free e2e refuse the production project.
 - `src/test/i18n.test.ts`, `src/test/i18n-keys.test.ts`, `src/test/i18n-untranslated.test.ts`: the three catalogs have the same keys and every literal key exists.
 - `src/test/seo/guide-content.test.ts`, `src/test/seo/comparison-templating.test.ts`: the generated pages' length and duplicate-sentence rules.
 
-Add a guard only for a rule of that kind, and list it in `vitest.config.ts`. A bug fix gets a regression test as a Playwright spec, an agentic test or a recipe, not a unit test.
+Add a guard only for a rule of that kind, and list it in `vitest.config.ts`. Don't search source code or an applied migration for exact text: the check passes when a later change removes the protection, and fails on a harmless rewording. Test what the code does, in pgTAP or an Edge Function test. A bug fix gets a regression test as a Playwright spec, an agentic test or a recipe, not a unit test.
 
 ## Collaboration service tests
 
@@ -115,6 +115,8 @@ P=$(bash scripts/dev/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127
 
 Pull requests run only tests tagged `@smoke` on desktop Chromium (`npm run test:e2e:smoke`, 26 tests): the startup shell, Login, every public and signed-in page in English, and the first-run tour. Each test pays a full page load from the dev server, about 6 seconds on a 2-CPU runner, so the set stays small enough for a 3-minute check. Tool journeys (Crossfire, Sparring, the free tools, layout regressions) run in the weekly suite. Tag a test `@smoke` only when a break there would stop most users and nothing else on the pull request would catch it.
 
+Wait for something the finished page shows before you check that something else is absent. A check that an error is not on screen passes at once on a page that has not rendered yet, and forever if the app no longer uses that text. A test whose result does not depend on the viewport skips one of the two projects with `test.skip(isMobile, …)`.
+
 `scripts/dev/e2e-port.sh` gives each worktree its own port from `18100-18179`, remembered across runs, so two worktrees can run the gate at once. Without `PORT`, Playwright falls back to `18080`. Playwright starts a new Vite server on that port and runs:
 
 - desktop Chromium at 1280 by 800
@@ -126,9 +128,9 @@ Playwright starts that server with `VITE_E2E=1`. The client then keeps the envir
 
 The one-time DebateOwl welcome stays closed whenever `VITE_E2E` or `VITE_LOCAL_PREVIEW` is set, so Playwright, the verify stack and agentic tests never meet it; `?intro=show` opens it anyway and `?intro=skip` keeps it closed in any build. Closing it continues into the tour's Start debate step when that account has not finished the tour. If that chunk fails twice, the app logs once, remembers the welcome, and continues without the tour. The production canary and the service worker offline test (`npm run test:sw`), which drive production builds, seed `debateowl_intro_seen_v1` instead.
 
-`e2e/hungarian-parity.spec.ts` is the focused Hungarian browser contract. On desktop and mobile Chromium it checks persisted `<html lang="hu">`, public and authenticated page chrome, route titles, onboarding, saved-chat empty state, Library controls, Timer semantics, localized close labels, and runtime errors. It deliberately does not reject arbitrary English text because source titles, user content, model names, and citations may legitimately remain in their source language.
+`e2e/hungarian-parity.spec.ts` is the focused Hungarian browser contract. On desktop and mobile Chromium it checks persisted `<html lang="hu">`, public page headings, saved-chat empty state, Library controls, Timer semantics, localized close labels, and runtime errors. It deliberately does not reject arbitrary English text because source titles, user content, model names, and citations may legitimately remain in their source language.
 
-`e2e/first-run.spec.ts` drives the same first run against stubbed Supabase routes in English and Hungarian, so it proves the client flow only.
+`e2e/first-run.spec.ts` drives the tour against stubbed Supabase routes in English, so it proves the client flow only. `e2e/full-stack/first-run.spec.ts` repeats it in both languages against real Auth.
 
 `e2e/translated-page.spec.ts` rewrites every text node the way Chrome's page translator does, then sends a login code, flips a Speech Time Calculator slot, walks the first-run tour, changes Selects and submits Generate. It fails when React removes, or inserts before, a text node the translator replaced: the `NotFoundError: removeChild` that put translated pages into "Unable to load this page". Text React may swap belongs inside an element; the shared Button, AlertDialog buttons and Select do that through `src/lib/wrap-text-nodes.tsx`.
 
