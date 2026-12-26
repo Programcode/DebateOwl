@@ -21,15 +21,6 @@ interface DebateContextControlProps {
   /** The debate the request will use when it is not the Current Debate, such as a reopened chat. */
   debateId?: string | null;
   hidden?: boolean;
-  className?: string;
-}
-
-function listFormat(language: string, parts: string[]): string {
-  try {
-    return new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(parts);
-  } catch {
-    return parts.join(', ');
-  }
 }
 
 /**
@@ -37,7 +28,7 @@ function listFormat(language: string, parts: string[]): string {
  * Current Debate material the next request will send, with a Review sheet to
  * change it for that request.
  */
-export function DebateContextControl({ feature, side, includeSources = true, debateId: debateIdOverride, hidden = false, className = '' }: DebateContextControlProps) {
+export function DebateContextControl({ feature, side, includeSources = true, debateId: debateIdOverride, hidden = false }: DebateContextControlProps) {
   const { t, i18n } = useTranslation();
   const debate = useCurrentDebate();
   const oneOff = useDebateStore((state) => state.oneOff);
@@ -78,14 +69,14 @@ export function DebateContextControl({ feature, side, includeSources = true, deb
       : t(`debate.kinds.${output.ref.kind}`));
     return {
       text: parts.length > 0
-        ? t('debateContext.using', { list: listFormat(i18n.resolvedLanguage ?? 'en', parts) })
+        ? t('debateContext.using', { list: new Intl.ListFormat(i18n.resolvedLanguage ?? 'en').format(parts) })
         : t('debateContext.usingMotionOnly'),
       names: names.join(', '),
     };
   }, [i18n.resolvedLanguage, plan, t]);
 
   if (hidden) return null;
-  const base = `flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm ${className}`;
+  const base = 'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm';
 
   if (!debateId || !plan || !summary) {
     // With no Current Debate the page's debate strip already says so; one notice is enough.

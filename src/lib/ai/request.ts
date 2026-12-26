@@ -10,20 +10,13 @@ import { toast } from '@/hooks/use-toast';
 import { captureException, captureProductEvent } from '@/lib/observability';
 import { isAppLanguage, type AppLanguage } from '@/lib/languages';
 import i18n from '@/i18n';
-import { isSubscriptionRefusalCode, subscriptionLimitMessage } from './limit-message';
-import { serverErrorMessage } from '@/lib/server-errors';
 import type { WorkspaceToolContext } from '@/lib/workspace/tool-context';
 import {
   AIError,
   AIAuthError,
-  AIRateLimitError,
-  AISubscriptionError,
-  AIModelRestrictionError,
-  AIProviderError,
   AIResponseError,
   TimeoutError,
   AINetworkError,
-  AIServerError,
   AIUnknownError,
   classifyAIError,
   mapAIError,
@@ -31,21 +24,19 @@ import {
   browserIsOffline,
   privacySafeCauseType,
   offlineAIMessage,
-  isProviderErrorMessage,
-  isProviderErrorCode,
 } from './errors';
 import { parseSourceAssessments } from './sources';
 import { utf8ByteLength } from './text';
 import { LiveStreamError, readLiveResponse, type LiveGeneration } from './live';
 import { recoverRunResult } from './run-recovery';
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
+import { readEdgeFunctionError } from '@/lib/supabase/edge-function-error';
 import { refreshAIUsage } from '@/lib/query-client';
 import { aiFailureCode, aiFailureHttpStatus, aiFailureStage, type AIFailureStage } from './failure-reason';
 import { captureFirstAISuccess } from '@/lib/activation-events';
 
 // Request timeout in milliseconds (200 seconds)
 export const REQUEST_TIMEOUT_MS = 200 * 1000;
-const MAX_CLIENT_ERROR_BODY_BYTES = 16_000;
 const MAX_CLIENT_REQUEST_BODY_BYTES = 190_000;
 // The session ids the ai function accepts (parseQuotaSessionKey).
 const QUOTA_SESSION_KEY = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -187,8 +178,6 @@ export async function callSupabaseAI<T = unknown>(
     includeSources: options.includeActiveSources !== false,
     workspace: Boolean(options.workspaceContext),
   });
-  // Servers from before Current Debate context read only this field.
-  const sourceIds = debateContext?.sourceIds ?? [];
 
   const provider = 'openrouter';
   captureProductEvent('ai_request_started', {
@@ -213,8 +202,6 @@ export async function callSupabaseAI<T = unknown>(
     });
   };
 
-  // The server said this failure cost nothing (refunded, or a paid session).
-  let notCharged = false;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort();
@@ -234,7 +221,7 @@ export async function callSupabaseAI<T = unknown>(
         provider,
         model: config.model,
         hasAccessToken: !!accessToken,
-        activeSources: sourceIds.length,
+        activeSources: debateContext?.sourceIds?.length ?? 0,
       });
     }
 
@@ -248,7 +235,6 @@ export async function callSupabaseAI<T = unknown>(
       provider,
       model: config.model,
       reasoningEffort: config.reasoningEffort ?? 'low',
-      sourceIds,
       ...(debateContext ? { debateContext } : {}),
       workspaceContext: options.workspaceContext,
       // Beside `input`, so a server from before voice rounds ignores it.
@@ -315,54 +301,8 @@ export async function callSupabaseAI<T = unknown>(
 
     // Handle Supabase function invoke errors
     if (error) {
-      const errorPayload = await extractSupabaseErrorPayload(error);
-      const errorDetails = mapAIError(error, requestId, provider, config.model, errorPayload);
-      throw errorDetails;
-    }
-
-    // Handle response with error field (from edge function)
-    if (data?.error) {
-      notCharged = data.charged === false;
-      const errorMessage = data.error as string;
-      const errorCode = data.code as string | undefined;
-
-      // Subscription errors (402 / trial expired / limit reached)
-      if (isSubscriptionRefusalCode(errorCode)) {
-        const details = {
-          code: errorCode,
-          limit: typeof data.limit === 'number' ? data.limit : undefined,
-          current: typeof data.current === 'number' ? data.current : undefined,
-          units: typeof data.units === 'number' ? data.units : undefined,
-        };
-        throw new AISubscriptionError(subscriptionLimitMessage(details), { statusCode: 402, requestId, ...details });
-      }
-
-      // Model restriction (403 / upgrade_required)
-      if (errorCode === 'upgrade_required') {
-        throw new AIModelRestrictionError(errorMessage, { requestId });
-      }
-
-      // Rate limit error from edge function
-      const normalizedErrorMessage = errorMessage.toLowerCase();
-      if (data.limit !== undefined || normalizedErrorMessage.includes('rate limit') || normalizedErrorMessage.includes('limit exceeded')) {
-        throw new AIRateLimitError(errorMessage, {
-          requestId,
-          limit: data.limit as number | undefined,
-          current: data.current as number | undefined,
-        });
-      }
-
-      // Provider error (OpenAI, Google, etc.)
-      if (isProviderErrorMessage(errorMessage) || isProviderErrorCode(errorCode)) {
-        throw new AIProviderError(errorMessage, {
-          requestId,
-          provider,
-          details: { model: config.model, code: errorCode, ...(data.retryable === true ? { retryable: true } : {}) },
-        });
-      }
-
-      // The function reported a failure that is not a limit, auth, or provider error.
-      throw new AIServerError(serverErrorMessage(errorCode, errorMessage), { statusCode: 500, requestId });
+      const { body } = await readEdgeFunctionError(error);
+      throw mapAIError(error, requestId, provider, config.model, body);
     }
 
     // Validate response has expected output
@@ -416,14 +356,7 @@ export async function callSupabaseAI<T = unknown>(
   } catch (err) {
     // Re-throw our custom errors
     if (err instanceof AIError) {
-      if (notCharged) err.notCharged = true;
       refreshDebatesIfMissing(err, debateContext);
-      reportFailure(err);
-      throw err;
-    }
-
-    // Handle timeout
-    if (err instanceof TimeoutError) {
       reportFailure(err);
       throw err;
     }
@@ -462,60 +395,5 @@ export async function callSupabaseAI<T = unknown>(
     clearTimeout(timeoutId);
     options.signal?.removeEventListener('abort', abortFromCaller);
     refreshAIUsage();
-  }
-}
-
-async function extractSupabaseErrorPayload(error: { context?: unknown }): Promise<Record<string, unknown> | null> {
-  const context = error.context;
-  if (!context || typeof context !== 'object') return null;
-
-  const responseLike = context as {
-    clone?: () => { body?: ReadableStream<Uint8Array> | null; json?: () => Promise<unknown> };
-    body?: ReadableStream<Uint8Array> | null;
-    json?: () => Promise<unknown>;
-  };
-
-  const parser = responseLike.body
-    ? responseLike
-    : typeof responseLike.clone === 'function'
-      ? responseLike.clone()
-      : responseLike;
-
-  try {
-    if (parser.body) {
-      const reader = parser.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let totalBytes = 0;
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const remaining = MAX_CLIENT_ERROR_BODY_BYTES - totalBytes;
-          if (remaining <= 0 || value.byteLength > remaining) {
-            await reader.cancel('Error body exceeded its byte limit');
-            return null;
-          }
-          chunks.push(value);
-          totalBytes += value.byteLength;
-        }
-      } finally {
-        reader.releaseLock();
-      }
-      const bytes = new Uint8Array(totalBytes);
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
-      const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
-      return payload && typeof payload === 'object' ? payload as Record<string, unknown> : null;
-    }
-    // Unit-test doubles may expose only json(). Real fetch Responses have a
-    // stream and always take the bounded branch above.
-    if (typeof parser.json !== 'function') return null;
-    const payload = await parser.json();
-    return payload && typeof payload === 'object' ? payload as Record<string, unknown> : null;
-  } catch {
-    return null;
   }
 }

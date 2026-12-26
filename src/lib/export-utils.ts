@@ -7,8 +7,8 @@ import type { FactoidsOutput } from './ai/schemas/factoids';
 import type { SparringSession } from './stores/sparring-store';
 import { formatEuropeanDate, formatEuropeanDateTime } from './date-format';
 import { captureProductEvent } from '@/lib/observability';
+import { formatDuration } from '@/lib/free-tools/formats';
 import {
-  formatSparringDuration,
   getSparringCategoryLabel,
   getSparringFormatLabel,
   getSparringSideLabel,
@@ -493,7 +493,6 @@ async function callGoogleDocsEdgeFunction(
       console.error('[GDocs Export] Error response:', response.status, respData);
       if (
         respData.code === 'AUTH_EXPIRED' ||
-        respData.code === 'REFRESH_FAILED' ||
         respData.code === 'DRIVE_SCOPE_REQUIRED' ||
         response.status === 401 ||
         response.status === 403
@@ -501,10 +500,6 @@ async function callGoogleDocsEdgeFunction(
         return { success: false, error: typeof respData.error === 'string' ? respData.error : 'Authorization expired.', requiresReauth: true };
       }
       return { success: false, error: typeof respData.error === 'string' ? respData.error : 'Failed to export to Google Docs' };
-    }
-
-    if (typeof respData.newAccessToken === 'string') {
-      sessionStorage.setItem('google_provider_token', respData.newAccessToken);
     }
 
     captureProductEvent('content_exported', { format: 'google_docs', tool: mode });
@@ -555,7 +550,7 @@ export async function exportSparringToDocx(session: SparringSession): Promise<bo
       [i18n.t('export.side'), getSparringSideLabel(session.userSide)],
       [i18n.t('export.sparringDifficulty'), i18n.t(`sparring.difficulty.${session.difficulty}`, session.difficulty)],
       [i18n.t('export.sparringCompleted'), formatEuropeanDateTime(session.updatedAt)],
-      [i18n.t('export.sparringTimeUsed'), `${formatSparringDuration(totalTimeUsedSeconds)} / ${formatSparringDuration(totalTimeLimitSeconds)}`],
+      [i18n.t('export.sparringTimeUsed'), `${formatDuration(totalTimeUsedSeconds)} / ${formatDuration(totalTimeLimitSeconds)}`],
     ].map(([label, value]) => new Paragraph({
       children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value)],
       spacing: { after: 100 },
@@ -616,7 +611,7 @@ export async function exportSparringToDocx(session: SparringSession): Promise<bo
             new TextRun({ text: `${i18n.t('export.side')}: `, bold: true }),
             new TextRun(getSparringSideLabel(speech.side)),
             new TextRun({ text: `   ${i18n.t('export.sparringTimeUsed')}: `, bold: true }),
-            new TextRun(`${formatSparringDuration(speech.timeUsedSeconds)} / ${formatSparringDuration(speech.timeLimitSeconds)}`),
+            new TextRun(`${formatDuration(speech.timeUsedSeconds)} / ${formatDuration(speech.timeLimitSeconds)}`),
           ],
           spacing: { after: 75 },
         }),
