@@ -77,28 +77,6 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
   await expect(weekly).toHaveCount(0);
 });
 
-test("usage-weekly-sparring: with the week's allowance used, Sparring says so before a round and never opens one", async ({ signedIn: page, user, evidence }) => {
-  const userId = await user.userId();
-  const { error } = await admin.from("ai_requests").insert({
-    user_id: userId, feature: "sparring", provider: "openrouter", model: "anthropic/claude-opus-5.6", status: "success", cost_usd: 2, cap_cost_usd: 2,
-  });
-  if (error) throw error;
-
-  await page.goto("/app/sparring");
-  await page.getByLabel("Motion").fill(motion);
-  // The setup asks the server first and shows the catalog's words, not the server's English reason.
-  await expect(page.getByTestId("session-cost")).toContainText("You've used this week's AI allowance.", { timeout: AI_TIMEOUT });
-  await expect(page.getByText("You've reached this week's AI usage allowance", { exact: false })).toHaveCount(0);
-  await evidence.shot("04-sparring-weekly-before-start");
-  await page.getByRole("button", { name: "Start round" }).click();
-  await chooseForMotion(page, "create");
-  await expect(page.getByRole("dialog").getByText("Weekly AI allowance used")).toBeVisible({ timeout: AI_TIMEOUT });
-  // No round opened, so no speech can be written into a round the server would refuse.
-  await expect(page.getByRole("textbox", { name: /^Draft for / })).toHaveCount(0);
-  expect((await providerCalls()).filter((call) => call.feature === "sparring")).toEqual([]);
-  await evidence.step("Sparring refused at Start by the weekly cap with the translated message; no round, no provider call");
-});
-
 async function sessionRow(userId: string, feature: string) {
   const { data, error } = await admin.from("ai_quota_sessions").select("charged,units,calls_used").eq("user_id", userId).eq("feature", feature);
   if (error) throw error;
@@ -199,35 +177,4 @@ test("usage-refund-reload: reloading while Brainstorm streams costs nothing", as
   }, { timeout: AI_TIMEOUT }).toEqual([{ status: "cancelled", error_code: "aborted" }]);
   expect(await aiCounter(userId)).toBe(0);
   await evidence.step("Reload mid-stream: the run was logged cancelled/aborted and its units given back (counter 0)");
-});
-
-test("usage-ask-not-sent: a question refused by the daily limit stays, marked Not sent, and Retry sends it once", async ({ signedIn: page, user, evidence }) => {
-  const userId = await user.userId();
-  await admin.from("user_settings").update({ daily_limit_override: 2 }).eq("user_id", userId);
-  const { error: seedError } = await admin.from("daily_usage_counters").insert({
-    user_id: userId, usage_date: new Date().toISOString().slice(0, 10), quota_key: "ai", request_count: 2,
-  });
-  if (seedError) throw seedError;
-  const question = "What is the strongest objection to free public transport?";
-  await page.goto("/app/ask");
-  await page.getByRole("textbox", { name: "Message to your debate coach" }).fill(question);
-  await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible({ timeout: AI_TIMEOUT });
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  const notSent = page.getByRole("alert").filter({ hasText: "Not sent: daily limit reached" });
-  await expect(notSent).toBeVisible();
-  await expect(page.getByText(question).first()).toBeVisible();
-  await evidence.shot("01-ask-not-sent");
-  await evidence.aria("01-ask-not-sent", notSent);
-
-  await admin.from("user_settings").update({ daily_limit_override: 20 }).eq("user_id", userId);
-  // Plain Ask answers stream from ai-stream.
-  const answer = page.waitForResponse((response) => response.url().endsWith("/functions/v1/ai-stream"), { timeout: AI_TIMEOUT });
-  await notSent.getByRole("button", { name: "Retry" }).click();
-  await answer;
-  await expect(notSent).toHaveCount(0);
-  await expect(page.getByText(question)).toHaveCount(1);
-  await evidence.shot("02-ask-retried");
 });

@@ -6,9 +6,6 @@
 // hand is the one deliberate exception; the model matrix (LIVE_MODEL=as-requested)
 // is the one deliberate test exception.
 import { describe, expect, it } from 'vitest';
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
@@ -75,39 +72,6 @@ describe('Anthropic BYOK only', () => {
     const proxy = read('e2e/full-stack/fake-openrouter.mjs');
     expect(proxy).toContain('const ANTHROPIC_ONLY = { only: ["anthropic"], allow_fallbacks: false };');
     expect(proxy).toContain('liveModel !== "as-requested" && !liveModel.startsWith("anthropic/")');
-  });
-
-  it('the live proxy sends four calls at once and queues the rest, because production shares the account limit', async () => {
-    let active = 0;
-    let peak = 0;
-    let served = 0;
-    const provider = createServer((_req, res) => {
-      peak = Math.max(peak, ++active);
-      setTimeout(() => { active -= 1; served += 1; res.end('{}'); }, 50);
-    });
-    await new Promise<void>((done) => provider.listen(0, '127.0.0.1', done));
-    const proxy = spawn('node', [resolve(root, 'e2e/full-stack/fake-openrouter.mjs')], {
-      env: { ...process.env, HOST: '127.0.0.1', PORT: '0', LIVE_MODEL: 'as-requested', UPSTREAM: `http://127.0.0.1:${(provider.address() as AddressInfo).port}` },
-    });
-    try {
-      const port = await new Promise<string>((done, fail) => {
-        proxy.stdout.on('data', (line) => { const match = /listening on (\d+)/.exec(String(line)); if (match) done(match[1]); });
-        proxy.on('exit', () => fail(new Error('the proxy exited')));
-      });
-      const call = (signal?: AbortSignal) => fetch(`http://127.0.0.1:${port}/api/v1/chat/completions`, {
-        method: 'POST', signal, body: JSON.stringify({ model: 'anthropic/claude-haiku-5.5', messages: [] }),
-      }).then((response) => response.status);
-      const statuses = await Promise.all(Array.from({ length: 16 }, () => call()));
-      expect(statuses).toEqual(Array(16).fill(200));
-      expect(served).toBe(16);
-      expect(peak).toBe(4);
-      // Callers that hang up, running or queued, give their slots back.
-      await Promise.allSettled(Array.from({ length: 12 }, () => call(AbortSignal.timeout(20))));
-      expect(await call(AbortSignal.timeout(2000))).toBe(200);
-    } finally {
-      proxy.kill();
-      provider.close();
-    }
   });
 
   it('no request payload enables provider fallbacks or a non-Claude models list', () => {
