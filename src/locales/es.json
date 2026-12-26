@@ -872,7 +872,8 @@
     "pricingGuide": "Detalles de precios",
     "compareTools": "Comparar herramientas de IA para debate",
     "aiDebate": "Debate con IA",
-    "aiDebatePartner": "Compañero de debate con IA"
+    "aiDebatePartner": "Compañero de debate con IA",
+    "dailyMotion": "Moción del día"
   },
   "announcements": {
     "regionLabel": "Anuncio",
@@ -2724,6 +2725,10 @@
     "aiDebate": {
       "title": "Compañero de debate con IA: discute con una IA | {{brand}}",
       "description": "Debate con una IA que defiende el otro lado. Prueba un intercambio gratis sin cuenta y luego practica rondas cronometradas con una prueba de 3 días."
+    },
+    "dailyMotion": {
+      "title": "Moción del día y archivo | {{brand}}",
+      "description": "Elige entre 30 temas para Public Forum, Lincoln-Douglas y debate escolar. Compara las dos posturas y practica con el cronómetro."
     }
   },
   "validation": {

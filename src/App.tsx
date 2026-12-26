@@ -58,6 +58,8 @@ const AboutPage = prerenderedPage("/about");
 const ContactPage = prerenderedPage("/contact");
 const PressPage = prerenderedPage("/press");
 const AiDebatePage = prerenderedPage("/ai-debate");
+const DailyMotionArchivePage = prerenderedPage("/motion");
+const DailyMotionPage = prerenderedModule(routeLoaders["/motion/:number"]);
 // The Hungarian and Spanish addresses in src/config/localized-routes.json.
 const LOCALIZED_PAGES = LOCALIZED_PATHS.map((entry) => ({ ...entry, Page: prerenderedModule(localizedRouteLoaders[entry.path]) }));
 const HomePage = lazyChunk(routeLoaders["/app"]);
@@ -395,7 +397,6 @@ function OptionalOnboardingTour({ continueFromIntro }: { continueFromIntro: bool
 }
 
 function TimedOnboardingTour({ userId, continueFromIntro }: { userId: string; continueFromIntro: boolean }) {
-  const [eligibleAt] = useState(() => typeof performance === "undefined" ? 0 : performance.now());
   const [Tour, setTour] = useState<OnboardingTourComponent | null>(() => onboardingTourComponent);
   const [gaveUp, setGaveUp] = useState(false);
 
@@ -429,7 +430,7 @@ function TimedOnboardingTour({ userId, continueFromIntro }: { userId: string; co
   }, [Tour, gaveUp]);
 
   if (gaveUp || !Tour) return null;
-  return <Tour eligibleAt={eligibleAt} userId={userId} continueFromIntro={continueFromIntro} />;
+  return <Tour userId={userId} continueFromIntro={continueFromIntro} />;
 }
 
 /**
@@ -481,6 +482,8 @@ function AppRoutes() {
           <Route path="/contact" element={<RouteContent><ContactPage /></RouteContent>} />
           <Route path="/press" element={<RouteContent><PressPage /></RouteContent>} />
           <Route path="/ai-debate" element={<RouteContent><AiDebatePage /></RouteContent>} />
+          <Route path="/motion" element={<RouteContent><DailyMotionArchivePage /></RouteContent>} />
+          <Route path="/motion/:number" element={<RouteContent><DailyMotionPage /></RouteContent>} />
           <Route path="/expocit/sources" element={<RouteContent><SourcesPage /></RouteContent>} />
           <Route path="/login" element={<RouteContent><LoginPage /></RouteContent>} />
           <Route path={AUTH_CALLBACK_PATH} element={<RouteContent><AuthCallbackPage /></RouteContent>} />
