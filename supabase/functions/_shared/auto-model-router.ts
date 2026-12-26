@@ -27,9 +27,9 @@ export const FAST_CANDIDATES = {
   "anthropic/claude-haiku-5.5": "Default for ordinary DebateOwl work: cases, rebuttals, coaching, and structured output.",
 } as const;
 
-// Opus is opt-in only: Auto Pro never routes or falls back to it.
+// Auto Pro is the cheaper Pro choice: it never routes or falls back to Opus.
 export const PRO_CANDIDATES = {
-  "anthropic/claude-sonnet-5.5": "Default for professional DebateOwl work: nuanced rhetoric, adversarial critique, and long-form writing.",
+  "anthropic/claude-sonnet-5.6": "Default for professional DebateOwl work: nuanced rhetoric, adversarial critique, and long-form writing.",
 } as const;
 
 export type AutoModelRouterJev = (args: CallJevArgs) => Promise<JevDecisionResult>;
@@ -73,7 +73,7 @@ function routingState(args: ResolveModelSelectionArgs) {
 }
 
 function fallbackFor(selection: typeof AUTO_FAST | typeof AUTO_PRO): string {
-  return selection === AUTO_FAST ? "anthropic/claude-haiku-5.5" : "anthropic/claude-sonnet-5.5";
+  return selection === AUTO_FAST ? "anthropic/claude-haiku-5.5" : "anthropic/claude-sonnet-5.6";
 }
 
 function isAbort(error: unknown, signal?: AbortSignal): boolean {

@@ -54,7 +54,7 @@ describe('Anthropic BYOK only', () => {
       expect(ids.length).toBeGreaterThan(0);
       for (const id of ids) expect(isClaude(id), `${pool} has ${id}`).toBe(true);
     }
-    expect(router).toMatch(/fallbackFor[\s\S]*?"anthropic\/claude-haiku-5\.5" : "anthropic\/claude-sonnet-5\.5"/);
+    expect(router).toMatch(/fallbackFor[\s\S]*?"anthropic\/claude-haiku-5\.5" : "anthropic\/claude-sonnet-5\.6"/);
   });
 
   it('the agentic testing agent runs on Claude pinned to Anthropic: Haiku acts, Sonnet judges', () => {

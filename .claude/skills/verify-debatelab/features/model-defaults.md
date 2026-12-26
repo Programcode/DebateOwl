@@ -1,13 +1,14 @@
 # Model defaults and the model selector
 
-Every AI tool has a model selector. Basic accounts can pick Claude Haiku 5.5, GPT-6 Luna, or Muse Spark 1.3 (`meta/muse-spark-1.3-contributor`); everything else is Pro. A new Pro account starts every tool on Claude Sonnet 5.5, and a Basic (trial) account on Claude Haiku 5.5. Claude Opus 5.5 is opt-in only: it runs when someone picks it, and Auto Pro never routes or falls back to it. Pro-only models show a `Pro` badge and are disabled for Basic accounts. A setting saved with a retired catalog ID is rewritten on the next load: GPT-5.6 Luna moves to Claude Haiku 5.5, Claude Sonnet 5 to Claude Sonnet 5.5, Claude Opus 5 to Claude Opus 5.5, GPT-5.6 Sol and Terra to GPT-6.1 Sol, DeepSeek V4 Flash to Claude Haiku 5.5, and Muse Spark 1.3 to its contributor tier. The Edge Functions resolve a retired ID from an older client the same way. A retired Basic ID never resolves to a Pro model. The catalog and defaults live in `supabase/functions/_shared/model-catalog.ts`.
+Every AI tool has a model selector. Basic accounts can pick Claude Haiku 5.5 or GPT-6 Luna; everything else is Pro. A new Pro account starts every tool on Claude Opus 5.6, and a Basic (trial) account on Claude Haiku 5.5. Auto Pro runs Claude Sonnet 5.6 and never routes or falls back to Opus. Pro-only models show a `Pro` badge and are disabled for Basic accounts. A setting saved with a retired catalog ID is rewritten on the next load: GPT-5.6 Luna moves to Claude Haiku 5.5, Claude Sonnet 5 and 5.5 and Claude Opus 5 and 5.5 to Claude Opus 5.6, GPT-5.6 Sol and Terra to GPT-6.1 Sol, and DeepSeek V4 Flash and Muse Spark 1.3 to Claude Haiku 5.5. The Edge Functions resolve a retired ID from an older client the same way. A retired Basic ID never resolves to a Pro model. The catalog and defaults live in `supabase/functions/_shared/model-catalog.ts`.
 
 ## Sub-features
 
-- `model-pro-default`: a new Pro account's `user_settings.feature_configs` hold `anthropic/claude-sonnet-5.5` for every tool, the selector shows `Claude Sonnet 5.5` with `Claude Opus 5.5` still enabled, and a Generate run records `model: anthropic/claude-sonnet-5.5` in `ai_requests`.
-- `model-basic-default`: a trial account with no saved settings gets `anthropic/claude-haiku-5.5` everywhere. `Claude Opus 5.5` and `Claude Sonnet 5.5` are disabled options, and a Generate run records Haiku 5.5.
+- `model-pro-default`: a new Pro account's `user_settings.feature_configs` hold `anthropic/claude-opus-5.6` for every tool, the selector shows `Claude Opus 5.6` with `Claude Sonnet 5.6` still enabled, and a Generate run records `model: anthropic/claude-opus-5.6` in `ai_requests`.
+- `model-basic-default`: a trial account with no saved settings gets `anthropic/claude-haiku-5.5` everywhere. `Claude Opus 5.6` and `Claude Sonnet 5.6` are disabled options, and a Generate run records Haiku 5.5.
 - `model-picker-narrow`: with `Auto Fast` picked, the field shows only the name and test id `model-auto-description` shows its description below, in English and Hungarian at 375 px, with neither cut off.
-- `model-retired`: saved `anthropic/claude-sonnet-5` configs become `anthropic/claude-sonnet-5.5` on screen and in `user_settings`.
+- `model-retired`: saved `anthropic/claude-sonnet-5.5` configs become `anthropic/claude-opus-5.6` on screen and in `user_settings`.
+- `model-retired-basic`: a trial account's saved `meta/muse-spark-1.3-contributor` becomes `anthropic/claude-haiku-5.5`, and the list no longer offers Muse Spark.
 
 ## How to get to it (user POV)
 
@@ -21,5 +22,5 @@ Every AI tool has a model selector. Basic accounts can pick Claude Haiku 5.5, GP
 
 ## Gotchas
 
-- Fake mode records the requested model but answers with fake text, and live mode rewrites every chat call to the Claude Haiku 5.5 pin. Neither proves that OpenRouter accepts the Sonnet and Opus 5.5 IDs; that needs a direct OpenRouter call.
-- Existing saved choices of a model still in the catalog are kept. Only retired IDs and unsaved settings move to the new defaults. Saved Opus 5.5 settings from the old Pro default are moved to Sonnet 5.5 once, by the `20261022120000_opus_default_to_sonnet.sql` data migration, not by the client.
+- Fake mode records the requested model but answers with fake text, and live mode rewrites every chat call to the Claude Haiku 5.5 pin. Neither proves that OpenRouter accepts the Sonnet and Opus 5.6 IDs; that needs a direct OpenRouter call.
+- Existing saved choices of a model still in the catalog are kept. Only retired IDs and unsaved settings move to the new defaults. Sonnet 5.5 was the Pro default, so a saved Sonnet 5.5 setting moves to Opus 5.6 even if someone picked it.

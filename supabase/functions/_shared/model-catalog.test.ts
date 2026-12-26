@@ -22,7 +22,6 @@ Deno.test("model catalog marks only the approved Pro entries as Pro-only", () =>
   const basic = new Set([
     "anthropic/claude-haiku-5.5",
     "openai/gpt-6-luna",
-    "meta/muse-spark-1.3-contributor",
   ]);
   for (const entry of MODEL_CATALOG) {
     if (entry.isProOnly === basic.has(entry.id)) throw new Error(`incorrect tier for ${entry.id}`);
@@ -42,7 +41,7 @@ Deno.test("trial and unsupported Pro reasoning resolve server-side", () => {
   if (effectiveReasoningEffort("openai/gpt-6-luna", "high", false) !== "low") {
     throw new Error("trial request did not force low");
   }
-  if (effectiveReasoningEffort("anthropic/claude-opus-5.5", "medium", true) !== "medium") {
+  if (effectiveReasoningEffort("anthropic/claude-opus-5.6", "medium", true) !== "medium") {
     throw new Error("native Pro medium was changed");
   }
   for (const model of ["deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4-pro-0813", "z-ai/glm-5.3-flash"]) {
@@ -53,8 +52,8 @@ Deno.test("trial and unsupported Pro reasoning resolve server-side", () => {
 });
 
 Deno.test("retired model IDs resolve to catalog models without crossing into Pro", () => {
-  const retiredBasic = ["openai/gpt-5.6-luna", "deepseek/deepseek-v4-flash-0731"];
-  const retiredPro = ["anthropic/claude-sonnet-5", "anthropic/claude-opus-5", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra", "meta/muse-spark-1.3"];
+  const retiredBasic = ["openai/gpt-5.6-luna", "deepseek/deepseek-v4-flash-0731", "meta/muse-spark-1.3-contributor"];
+  const retiredPro = ["anthropic/claude-sonnet-5", "anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5", "anthropic/claude-opus-5.5", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra", "meta/muse-spark-1.3"];
   for (const id of [...retiredBasic, ...retiredPro]) {
     const successor = retiredModelSuccessor(id);
     const entry = successor && getModelCatalogEntry(successor);
