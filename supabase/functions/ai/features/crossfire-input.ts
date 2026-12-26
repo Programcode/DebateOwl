@@ -8,18 +8,20 @@ import {
   type CrossfirePromptTurn,
 } from "../prompt-builder.ts";
 import { validateControlInput } from "../../_shared/control-enforcement.ts";
-import { MAX_CROSSFIRE_REPLY_CHARS } from "../../_shared/crossfire-response.ts";
+import {
+  MAX_CROSSFIRE_ARGUMENT_CHARS,
+  MAX_CROSSFIRE_REPLY_CHARS,
+  MAX_CROSSFIRE_RESOLUTION_CHARS,
+  MAX_CROSSFIRE_SEED_QUESTIONS,
+  MAX_CROSSFIRE_TRANSCRIPT_CHARS,
+  MAX_CROSSFIRE_TRANSCRIPT_TURNS,
+  MAX_CROSSFIRE_TURN_CHARS,
+} from "../../_shared/crossfire-limits.ts";
 import type { JsonOutputSchema } from "../../_shared/research.ts";
 import { hasOnlyKeys, isRecord, sanitizePromptInput } from "../request.ts";
 import { sparringIntegritySecret, supabase } from "../runtime.ts";
 
 export const MAX_CROSSFIRE_PROMPT_CHARS = 100_000;
-export const MAX_CROSSFIRE_TRANSCRIPT_TURNS = 40;
-export const MAX_CROSSFIRE_TRANSCRIPT_CHARS = 24_000;
-export const MAX_CROSSFIRE_TURN_CHARS = 2_000;
-export const MAX_CROSSFIRE_RESOLUTION_CHARS = 500;
-export const MAX_CROSSFIRE_ARGUMENT_CHARS = 16_000;
-export const MAX_CROSSFIRE_SEED_QUESTIONS = 10;
 
 export function crossfireText(value: unknown, fieldName: string, maxLength: number): { value: string } | { error: string } {
   if (typeof value !== "string") return { error: `${fieldName} must be a string` };

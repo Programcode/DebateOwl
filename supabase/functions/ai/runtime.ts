@@ -7,7 +7,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
 import {
   deriveSparringIntegritySecret,
   type SparringDatabase,
-  type SparringDatabaseSchema,
 } from "./sparring-persistence.ts";
 import { loadAuthorizedWorkspaceContext } from "../_shared/workspace-context.ts";
 
@@ -32,13 +31,9 @@ export const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 export const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 export const supabase = createClient(supabaseUrl, supabaseServiceKey);
 export const workspaceDatabase = supabase as unknown as Parameters<typeof loadAuthorizedWorkspaceContext>[0];
-export const sparringSupabase = createClient<SparringDatabaseSchema>(supabaseUrl, supabaseServiceKey);
+export const sparringDatabase = supabase as unknown as SparringDatabase;
 export const sparringIntegritySecret = Deno.env.get("SPARRING_INTEGRITY_SECRET")?.trim()
   || await deriveSparringIntegritySecret(supabaseServiceKey);
-
-export function narrowSparringDatabase(database: object): SparringDatabase {
-  return database as SparringDatabase;
-}
 
 export function badRequest(message: string, corsHeaders: Record<string, string>, status = 400) {
   return new Response(JSON.stringify({ error: message }), {

@@ -1,4 +1,5 @@
 import type { JsonOutputSchema } from "../_shared/research.ts";
+import { SPARRING_TURN_PLANS, type SparringTurnKind } from "../_shared/sparring-turns.ts";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MOTION_LENGTH = 1_200;
@@ -68,92 +69,9 @@ export type SparringScorecardRecord = {
 
 type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
-export type SparringDatabaseSchema = {
-  public: {
-    Tables: {
-      sparring_sessions: {
-        Row: {
-          id: string;
-          user_id: string;
-          motion: string;
-          user_side: string;
-          format: string;
-          difficulty: string;
-          persona: string;
-          turns: Json;
-          judge_comments: Json;
-          final_evaluation: Json | null;
-          status: string;
-          claim_token: string | null;
-          schema_version: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: Record<string, never>;
-        Update: Partial<{
-          turns: Json;
-          final_evaluation: Json | null;
-          status: string;
-          updated_at: string;
-        }>;
-        Relationships: [];
-      };
-    };
-    Views: Record<string, never>;
-    Functions: {
-      sparring_request_started_at: { Args: Record<PropertyKey, never>; Returns: string };
-      claim_sparring_score_session: {
-        Args: { p_payload: Json; p_request_started_at: string };
-        Returns: Json;
-      };
-    };
-    Enums: Record<string, never>;
-    CompositeTypes: Record<string, never>;
-  };
-};
-
 export type SparringProviderOutput =
   | { action: "respond"; speech: { content: string; strategy: string; targetedPoints: string[] } }
   | { action: "score"; scorecard: SparringScorecardRecord };
-
-type SparringTurnKind = "introductor" | "r1" | "r2" | "conclusor" | "opening" | "constructive" | "rebuttal" | "summary" | "final";
-
-type PlannedTurn = {
-  label: string;
-  side: "pro" | "con";
-  kind: SparringTurnKind;
-  timeLimitSeconds: number;
-};
-
-const SPARRING_TURN_PLANS: Record<SparringRequest["format"], readonly PlannedTurn[]> = {
-  standard: [
-    { label: "Pro Introductor", side: "pro", kind: "introductor", timeLimitSeconds: 240 },
-    { label: "Con Introductor", side: "con", kind: "introductor", timeLimitSeconds: 240 },
-    { label: "Pro R1", side: "pro", kind: "r1", timeLimitSeconds: 360 },
-    { label: "Con R1", side: "con", kind: "r1", timeLimitSeconds: 360 },
-    { label: "Pro R2", side: "pro", kind: "r2", timeLimitSeconds: 360 },
-    { label: "Con R2", side: "con", kind: "r2", timeLimitSeconds: 360 },
-    { label: "Pro Conclusor", side: "pro", kind: "conclusor", timeLimitSeconds: 180 },
-    { label: "Con Conclusor", side: "con", kind: "conclusor", timeLimitSeconds: 180 },
-  ],
-  ld: [
-    { label: "Affirmative constructive", side: "pro", kind: "constructive", timeLimitSeconds: 360 },
-    { label: "Negative constructive", side: "con", kind: "constructive", timeLimitSeconds: 420 },
-    { label: "First affirmative rebuttal", side: "pro", kind: "rebuttal", timeLimitSeconds: 240 },
-    { label: "Negative rebuttal", side: "con", kind: "rebuttal", timeLimitSeconds: 360 },
-    { label: "Second affirmative rebuttal", side: "pro", kind: "final", timeLimitSeconds: 180 },
-  ],
-  pf: [
-    { label: "Pro constructive", side: "pro", kind: "constructive", timeLimitSeconds: 240 },
-    { label: "Con constructive", side: "con", kind: "constructive", timeLimitSeconds: 240 },
-    { label: "Pro rebuttal", side: "pro", kind: "rebuttal", timeLimitSeconds: 240 },
-    { label: "Con rebuttal", side: "con", kind: "rebuttal", timeLimitSeconds: 240 },
-    { label: "Pro summary", side: "pro", kind: "summary", timeLimitSeconds: 180 },
-    { label: "Con summary", side: "con", kind: "summary", timeLimitSeconds: 180 },
-    { label: "Pro final focus", side: "pro", kind: "final", timeLimitSeconds: 120 },
-    { label: "Con final focus", side: "con", kind: "final", timeLimitSeconds: 120 },
-  ],
-};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -307,30 +225,17 @@ export async function createSparringSpeechIntegrityToken(
 export async function verifySparringTranscriptIntegrity(
   request: SparringRequest,
   userId: string,
-  secrets: string | readonly string[],
+  secret: string,
 ): Promise<boolean> {
-  const keys = await Promise.all((typeof secrets === "string" ? [secrets] : secrets).map(importIntegrityKey));
-  if (keys.length === 0) return false;
+  const key = await importIntegrityKey(secret);
   for (const speech of request.speeches) {
     if (speech.speaker !== "ai") continue;
     const signature = speech.integrityToken ? decodeBase64Url(speech.integrityToken) : null;
     if (!signature) return false;
     const payload = new TextEncoder().encode(integrityPayload(request, userId, speech));
-    const valid = (await Promise.all(keys.map((key) => crypto.subtle.verify("HMAC", key, signature, payload)))).some(Boolean);
-    if (!valid) return false;
+    if (!(await crypto.subtle.verify("HMAC", key, signature, payload))) return false;
   }
   return true;
-}
-
-function parseCurrentTurn(value: unknown): SparringRequest["currentTurn"] | null {
-  if (!isRecord(value)) return null;
-  const id = cleanString(value.id, 120);
-  const label = cleanString(value.label, 200);
-  const side = value.side === "pro" || value.side === "con" ? value.side : null;
-  const kinds: SparringTurnKind[] = ["introductor", "r1", "r2", "conclusor", "opening", "constructive", "rebuttal", "summary", "final"];
-  const kind = typeof value.kind === "string" ? kinds.find((candidate) => candidate === value.kind) : undefined;
-  if (!id || !label || !side || !kind || !integerInRange(value.timeLimitSeconds, 1, 86_400)) return null;
-  return { id, label, side, kind, timeLimitSeconds: value.timeLimitSeconds };
 }
 
 /** Validate and normalize the untrusted request before it reaches a provider. */
@@ -382,12 +287,13 @@ export function parseSparringRequest(value: unknown): { request: SparringRequest
 
   let currentTurn: SparringRequest["currentTurn"] | undefined;
   if (action === "respond") {
-    const suppliedTurn = parseCurrentTurn(value.currentTurn);
+    // Only the turn's id is read; the rest comes from the round plan.
+    const suppliedId = isRecord(value.currentTurn) ? value.currentTurn.id : undefined;
     const expected = turnPlan[normalizedSpeeches.length];
-    if (!suppliedTurn || !expected) return { error: "Invalid sparring current turn" };
+    if (!suppliedId || !expected) return { error: "Invalid sparring current turn" };
     const expectedTurnId = `${format}-${normalizedSpeeches.length + 1}`;
     const expectedSpeaker = expected.side === userSide ? "user" : "ai";
-    if (suppliedTurn.id !== expectedTurnId || expectedSpeaker !== "ai") {
+    if (suppliedId !== expectedTurnId || expectedSpeaker !== "ai") {
       return { error: "Current turn must be the next AI turn in the round plan" };
     }
     currentTurn = { id: expectedTurnId, ...expected };
@@ -477,16 +383,17 @@ export function checkSparringScorecard(value: unknown): Checked<SparringScorecar
   };
 }
 
-export function parseSparringScorecard(value: unknown): SparringScorecardRecord | null {
-  const checked = checkSparringScorecard(value);
-  return checked.ok ? checked.value : null;
-}
-
-function scorecardMatchesDerivedValues(scorecard: SparringScorecardRecord): boolean {
+/** Totals and winner always follow from the four category scores, not from the model's own sums. */
+function deriveSparringScore(scorecard: SparringScorecardRecord): SparringScorecardRecord {
   const userScore = scorecard.categories.reduce((total, category) => total + category.userScore, 0);
   const aiScore = scorecard.categories.reduce((total, category) => total + category.aiScore, 0);
   const winner = userScore === aiScore ? "tie" : userScore > aiScore ? "user" : "ai";
-  return scorecard.userScore === userScore && scorecard.aiScore === aiScore && scorecard.winner === winner;
+  return { ...scorecard, userScore, aiScore, winner };
+}
+
+function scorecardMatchesDerivedValues(scorecard: SparringScorecardRecord): boolean {
+  const derived = deriveSparringScore(scorecard);
+  return scorecard.userScore === derived.userScore && scorecard.aiScore === derived.aiScore && scorecard.winner === derived.winner;
 }
 
 /** Validates a provider answer for the action, or names the first field that is wrong. */
@@ -504,55 +411,7 @@ export function checkSparringProviderOutput(value: unknown, expectedAction: Spar
     return { ok: true, value: { action: "respond", speech: { content, strategy, targetedPoints: targetedPoints.value } } };
   }
   const scorecard = checkSparringScorecard(value.scorecard);
-  return scorecard.ok ? { ok: true, value: { action: "score", scorecard: scorecard.value } } : scorecard;
-}
-
-export function parseSparringProviderOutput(value: unknown, expectedAction: SparringRequest["action"]): SparringProviderOutput | null {
-  const checked = checkSparringProviderOutput(value, expectedAction);
-  return checked.ok ? checked.value : null;
-}
-
-// Narrative list items some models write as objects instead of strings.
-const LIST_ITEM_TEXT_FIELDS = ["text", "moment", "description"] as const;
-
-function flattenListItems(value: unknown): unknown {
-  if (!Array.isArray(value)) return value;
-  return value.map((item) => {
-    if (!isRecord(item)) return item;
-    const field = LIST_ITEM_TEXT_FIELDS.find((name) => typeof item[name] === "string");
-    return field ? item[field] : item;
-  });
-}
-
-/**
- * Repair the common provider shape errors without filling in omitted data.
- * Some models place scorecard narrative fields beside `scorecard` rather than
- * inside it, or write a key moment or improvement area as an object holding
- * its text. Only known fields are moved, and only a text, moment, or
- * description string is taken from an object; then totals and winner are
- * derived from the four validated category scores. An answer that still does
- * not parse is returned with those repairs, so its failing field is the real one.
- */
-export function normalizeSparringOutput(value: unknown, expectedAction: SparringRequest["action"]): unknown {
-  if (expectedAction !== "score" || !isRecord(value) || value.action !== "score" || !isRecord(value.scorecard)) return value;
-
-  const scorecard = { ...value.scorecard };
-  const movableFields = ["overallFeedback", "keyMoments", "improvementAreas", "winner", "verdict"] as const;
-  for (const field of movableFields) {
-    if (scorecard[field] === undefined && value[field] !== undefined) scorecard[field] = value[field];
-  }
-  scorecard.keyMoments = flattenListItems(scorecard.keyMoments);
-  scorecard.improvementAreas = flattenListItems(scorecard.improvementAreas);
-
-  const parsed = parseSparringScorecard(scorecard);
-  if (!parsed) return { action: "score", scorecard };
-  const userScore = parsed.categories.reduce((total, category) => total + category.userScore, 0);
-  const aiScore = parsed.categories.reduce((total, category) => total + category.aiScore, 0);
-  const winner = userScore === aiScore ? "tie" : userScore > aiScore ? "user" : "ai";
-  return {
-    action: "score",
-    scorecard: { ...parsed, userScore, aiScore, winner },
-  };
+  return scorecard.ok ? { ok: true, value: { action: "score", scorecard: deriveSparringScore(scorecard.value) } } : scorecard;
 }
 
 const PROSE = { type: "string" };
@@ -708,8 +567,8 @@ export async function claimSparringScoreSession(
     return { status: "claimed", token: result.data.token };
   }
   if (result.data.status === "complete") {
-    const scorecard = parseSparringScorecard(result.data.scorecard);
-    if (scorecard && scorecardMatchesDerivedValues(scorecard)) return { status: "complete", scorecard };
+    const stored = checkSparringScorecard(result.data.scorecard);
+    if (stored.ok && scorecardMatchesDerivedValues(stored.value)) return { status: "complete", scorecard: stored.value };
     throw new Error("Stored sparring score was invalid");
   }
   if (result.data.status === "conflict" || result.data.status === "in_progress" || result.data.status === "cleared") {

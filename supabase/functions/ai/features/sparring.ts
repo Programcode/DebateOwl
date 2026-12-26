@@ -8,7 +8,6 @@ import {
   completeClaimedSparringScoreSession,
   createSparringSpeechIntegrityToken,
   checkSparringProviderOutput,
-  normalizeSparringOutput,
   sparringOutputSchema,
   type SparringDatabase,
   type SparringRequest,
@@ -69,7 +68,7 @@ export async function handleSparring(ctx: FeatureContext, options: SparringHandl
   const attempt = async (repairPath?: string, earlierUsage?: NormalizedUsage) => {
     const result = await callModel(repairPath);
     const usage = mergeNormalizedUsage([earlierUsage, result.usage]);
-    const checked = checkSparringProviderOutput(normalizeSparringOutput(cleanGeneratedText(result.output), action), action);
+    const checked = checkSparringProviderOutput(cleanGeneratedText(result.output), action);
     if (!checked.ok) {
       // The field path only: the reply is the student's round and is never logged.
       console.warn(`[SPARRING] ${action} reply failed its shape at ${checked.path}${repairPath === undefined ? "" : " after the repair retry"}`);

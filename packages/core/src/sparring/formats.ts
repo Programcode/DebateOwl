@@ -1,6 +1,7 @@
 import type { SparringFormat, SparringSide } from '../ai/schemas/sparring';
+import { SPARRING_TURN_PLANS, type SparringTurnKind } from '../contract/sparring-turns';
 
-export type SparringTurnKind = 'introductor' | 'r1' | 'r2' | 'conclusor' | 'opening' | 'constructive' | 'rebuttal' | 'summary' | 'final';
+export type { SparringTurnKind };
 
 export interface SparringTurn {
   id: string;
@@ -43,38 +44,6 @@ const FORMAT_DEFINITIONS: Record<SparringFormat, SparringFormatDefinition> = {
   },
 };
 
-type TurnTemplate = Omit<SparringTurn, 'id' | 'speaker'>;
-
-const TURN_TEMPLATES: Record<SparringFormat, TurnTemplate[]> = {
-  standard: [
-    { label: 'Pro Introductor', side: 'pro', kind: 'introductor', timeLimitSeconds: 4 * 60 },
-    { label: 'Con Introductor', side: 'con', kind: 'introductor', timeLimitSeconds: 4 * 60 },
-    { label: 'Pro R1', side: 'pro', kind: 'r1', timeLimitSeconds: 6 * 60 },
-    { label: 'Con R1', side: 'con', kind: 'r1', timeLimitSeconds: 6 * 60 },
-    { label: 'Pro R2', side: 'pro', kind: 'r2', timeLimitSeconds: 6 * 60 },
-    { label: 'Con R2', side: 'con', kind: 'r2', timeLimitSeconds: 6 * 60 },
-    { label: 'Pro Conclusor', side: 'pro', kind: 'conclusor', timeLimitSeconds: 3 * 60 },
-    { label: 'Con Conclusor', side: 'con', kind: 'conclusor', timeLimitSeconds: 3 * 60 },
-  ],
-  ld: [
-    { label: 'Affirmative constructive', side: 'pro', kind: 'constructive', timeLimitSeconds: 6 * 60 },
-    { label: 'Negative constructive', side: 'con', kind: 'constructive', timeLimitSeconds: 7 * 60 },
-    { label: 'First affirmative rebuttal', side: 'pro', kind: 'rebuttal', timeLimitSeconds: 4 * 60 },
-    { label: 'Negative rebuttal', side: 'con', kind: 'rebuttal', timeLimitSeconds: 6 * 60 },
-    { label: 'Second affirmative rebuttal', side: 'pro', kind: 'final', timeLimitSeconds: 3 * 60 },
-  ],
-  pf: [
-    { label: 'Pro constructive', side: 'pro', kind: 'constructive', timeLimitSeconds: 4 * 60 },
-    { label: 'Con constructive', side: 'con', kind: 'constructive', timeLimitSeconds: 4 * 60 },
-    { label: 'Pro rebuttal', side: 'pro', kind: 'rebuttal', timeLimitSeconds: 4 * 60 },
-    { label: 'Con rebuttal', side: 'con', kind: 'rebuttal', timeLimitSeconds: 4 * 60 },
-    { label: 'Pro summary', side: 'pro', kind: 'summary', timeLimitSeconds: 3 * 60 },
-    { label: 'Con summary', side: 'con', kind: 'summary', timeLimitSeconds: 3 * 60 },
-    { label: 'Pro final focus', side: 'pro', kind: 'final', timeLimitSeconds: 2 * 60 },
-    { label: 'Con final focus', side: 'con', kind: 'final', timeLimitSeconds: 2 * 60 },
-  ],
-};
-
 export const SPARRING_FORMATS = Object.values(FORMAT_DEFINITIONS);
 
 export function getSparringFormat(format: SparringFormat): SparringFormatDefinition {
@@ -82,7 +51,7 @@ export function getSparringFormat(format: SparringFormat): SparringFormatDefinit
 }
 
 export function buildSparringTurns(format: SparringFormat, userSide: SparringSide): SparringTurn[] {
-  return TURN_TEMPLATES[format].map((turn, index) => ({
+  return SPARRING_TURN_PLANS[format].map((turn, index) => ({
     ...turn,
     id: `${format}-${index + 1}`,
     speaker: turn.side === userSide ? 'user' : 'ai',
