@@ -1484,7 +1484,6 @@
     "debateCurrentDesc": "Todo en DebateOwl pertenece a tu debate actual: su moción, sus fuentes y tus resultados. Ábrelo o cámbialo aquí."
   },
   "debateOwlIntro": {
-    "greeting": "¡Hola, soy DebateOwl!",
     "greetingNamed": "¡Hola, soy {{name}}!",
     "newLook": "DebateLab tiene un aspecto nuevo.",
     "company": "Te haré compañía mientras algo carga.",
