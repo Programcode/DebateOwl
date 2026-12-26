@@ -83,86 +83,107 @@ export default function HistoryPage() {
       return params;
     }, { replace: true });
   };
-  const [caseToDelete, setCaseToDelete] = useState<{ id: string; title: string } | null>(null);
-  const [sparringSessionToDelete, setSparringSessionToDelete] = useState<{ id: string; motion: string } | null>(null);
   const [openCrossfireId, setOpenCrossfireId] = useState<string | null>(null);
-  const [crossfireToDelete, setCrossfireToDelete] = useState<{ id: string; title: string } | null>(null);
-  const [deletingCrossfire, setDeletingCrossfire] = useState(false);
-  const [crossfireDeleteError, setCrossfireDeleteError] = useState(false);
+  // The target stays set while the dialog fades out, so its text does not change on the way.
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: 'case' | 'sparring' | 'crossfire'; id: string } | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const openCrossfire = openCrossfireId ? store.savedCrossfires.find((item) => item.id === openCrossfireId) ?? null : null;
 
   useEffect(() => {
     void hydrateSparringSessions();
   }, [hydrateSparringSessions]);
 
-  const handleLoadCase = (id: string) => {
-    store.loadSavedCase(id);
-    navigate('/app/generate');
+  const openIn = (route: string, load: (id: string) => void) => (id: string) => {
+    load(id);
+    navigate(route);
   };
+  const openCase = openIn('/app/generate', store.loadSavedCase);
+  const openChat = openIn('/app/ask', store.loadSavedChat);
+  const openSparring = openIn('/app/sparring', loadSparringSession);
 
-  const handleLoadChat = (id: string) => {
-    store.loadSavedChat(id);
-    navigate('/app/ask');
+  // Saved results with nothing but a title and a date to show.
+  const simpleTabs = [
+    {
+      value: 'attacks',
+      icon: Zap,
+      items: savedAttacks,
+      title: t('historyPage.attacksTitle'),
+      emptyTitle: t('historyPage.emptyAttacks'),
+      emptyDescription: t('historyPage.emptyAttacksDesc', 'Saved attack analyses will appear here.'),
+      emptyAction: t('historyPage.attackCase', 'Attack a case'),
+      route: '/app/attack',
+      load: store.loadSavedAttack,
+    },
+    {
+      value: 'brainstorms',
+      icon: Brain,
+      items: savedBrainstorms,
+      title: t('historyPage.brainstormsTitle'),
+      emptyTitle: t('historyPage.emptyBrainstorms'),
+      emptyDescription: t('historyPage.emptyBrainstormsDesc', 'Saved ideation sessions will appear here.'),
+      emptyAction: t('historyPage.brainstormIdeas', 'Brainstorm ideas'),
+      route: '/app/brainstorm',
+      load: store.loadSavedBrainstorm,
+    },
+    {
+      value: 'factoids',
+      icon: BookOpen,
+      items: savedFactoids,
+      title: t('historyPage.factoidsTitle'),
+      emptyTitle: t('historyPage.emptyFactoids'),
+      emptyDescription: t('historyPage.emptyFactoidsDesc', 'Saved evidence research will appear here.'),
+      emptyAction: t('historyPage.findEvidence', 'Find evidence'),
+      route: '/app/factoids',
+      load: store.loadSavedFactoids,
+    },
+  ];
+
+  const deleteTexts = {
+    case: {
+      title: t('historyPage.deleteCaseTitle', 'Delete saved case?'),
+      description: t('historyPage.deleteCaseDesc', 'This removes the saved case from your history.'),
+      done: t('historyPage.caseDeleted', 'Saved case deleted.'),
+      failed: t('historyPage.deleteFailed', 'Could not delete saved case.'),
+    },
+    sparring: {
+      title: t('historyPage.deleteSparringTitle'),
+      description: t('historyPage.deleteSparringDesc'),
+      done: t('historyPage.sparringDeleted'),
+      failed: t('historyPage.sparringDeleteFailed'),
+    },
+    crossfire: {
+      title: t('historyPage.deleteCrossfireTitle', 'Delete Crossfire round?'),
+      description: t('historyPage.deleteCrossfireDesc', 'This removes the transcript and debrief from your history.'),
+      done: t('historyPage.crossfireDeleted', 'Crossfire round deleted.'),
+      failed: t('historyPage.crossfireDeleteFailed', 'Could not delete the Crossfire round.'),
+    },
   };
+  const deleteText = deleteTarget && deleteTexts[deleteTarget.kind];
 
-  const handleLoadAttack = (id: string) => {
-    store.loadSavedAttack(id);
-    navigate('/app/attack');
-  };
-
-  const handleLoadBrainstorm = (id: string) => {
-    store.loadSavedBrainstorm(id);
-    navigate('/app/brainstorm');
-  };
-
-  const handleLoadFactoids = (id: string) => {
-    store.loadSavedFactoids(id);
-    navigate('/app/factoids');
-  };
-
-  const confirmDeleteCase = () => {
-    if (!caseToDelete) return;
-    void store.deleteSavedCase(caseToDelete.id)
-      .then(() => {
-        toast({ title: t('common.deleted', 'Deleted'), description: t('historyPage.caseDeleted', 'Saved case deleted.') });
-      })
-      .catch(() => {
-        toast({ title: t('common.error', 'Error'), description: t('historyPage.deleteFailed', 'Could not delete saved case.'), variant: 'destructive' });
-      });
-    setCaseToDelete(null);
-  };
-
-  const handleLoadSparringSession = (id: string) => {
-    loadSparringSession(id);
-    navigate('/app/sparring');
-  };
-
-  const confirmDeleteSparringSession = () => {
-    if (!sparringSessionToDelete) return;
-    void deleteSparringSession(sparringSessionToDelete.id)
-      .then(() => {
-        toast({ title: t('common.deleted', 'Deleted'), description: t('historyPage.sparringDeleted') });
-      })
-      .catch(() => {
-        toast({ title: t('common.error', 'Error'), description: t('historyPage.sparringDeleteFailed'), variant: 'destructive' });
-      });
-    setSparringSessionToDelete(null);
+  const askToDelete = (kind: keyof typeof deleteTexts, id: string) => {
+    setDeleteTarget({ kind, id });
+    setDeleteFailed(false);
+    setDeleteOpen(true);
   };
 
   // The dialog stays open while the delete runs and closes only once it lands.
-  const confirmDeleteCrossfire = () => {
-    if (!crossfireToDelete || deletingCrossfire) return;
-    const { id } = crossfireToDelete;
-    setDeletingCrossfire(true);
-    setCrossfireDeleteError(false);
-    store.deleteRecordedResult('crossfire', id)
+  const confirmDelete = () => {
+    if (!deleteTarget || deleting) return;
+    const { kind, id } = deleteTarget;
+    setDeleting(true);
+    setDeleteFailed(false);
+    const request = kind === 'case' ? store.deleteSavedCase(id)
+      : kind === 'sparring' ? deleteSparringSession(id)
+        : store.deleteRecordedResult('crossfire', id);
+    request
       .then(() => {
-        setCrossfireToDelete(null);
-        setOpenCrossfireId((open) => open === id ? null : open);
-        toast({ title: t('common.deleted', 'Deleted'), description: t('historyPage.crossfireDeleted', 'Crossfire round deleted.') });
+        setDeleteOpen(false);
+        toast({ title: t('common.deleted', 'Deleted'), description: deleteTexts[kind].done });
       })
-      .catch(() => setCrossfireDeleteError(true))
-      .finally(() => setDeletingCrossfire(false));
+      .catch(() => setDeleteFailed(true))
+      .finally(() => setDeleting(false));
   };
 
   return (
@@ -218,10 +239,10 @@ export default function HistoryPage() {
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            <Button variant="outline" size="sm" onClick={() => handleLoadCase(item.id)}>
+                            <Button variant="outline" size="sm" onClick={() => openCase(item.id)}>
                               <Eye className="h-4 w-4 mr-2" /> {t('historyPage.load')}
                             </Button>
-                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setCaseToDelete({ id: item.id, title: item.title })} aria-label={t('historyPage.deleteCaseLabel', { title: item.title })}>
+                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => askToDelete('case', item.id)} aria-label={t('historyPage.deleteCaseLabel', { title: item.title })}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
@@ -250,7 +271,7 @@ export default function HistoryPage() {
                           <h4 className="font-semibold">{item.title}</h4>
                           <p className="text-xs text-muted-foreground">{t('askChat.messageCount', { count: item.data.length })} • {formatEuropeanDateTime(item.createdAt)}</p>
                         </div>
-                        <Button variant="outline" size="sm" onClick={() => handleLoadChat(item.id)}>
+                        <Button variant="outline" size="sm" onClick={() => openChat(item.id)}>
                           <Eye className="h-4 w-4 mr-2" /> {t('historyPage.resume')}
                         </Button>
                       </div>
@@ -261,96 +282,34 @@ export default function HistoryPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="attacks">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('historyPage.attacksTitle')}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {savedAttacks.length === 0 ? (
-                  <EmptyState pose="sleepy" icon={Zap} title={t('historyPage.emptyAttacks')} description={t('historyPage.emptyAttacksDesc', 'Saved attack analyses will appear here.')} actionLabel={t('historyPage.attackCase', 'Attack a case')} onAction={() => navigate('/app/attack')} />
-                ) : (
-                  <div>
+          {simpleTabs.map((section) => (
+            <TabsContent key={section.value} value={section.value}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>{section.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {section.items.length === 0 ? (
+                    <EmptyState pose="sleepy" icon={section.icon} title={section.emptyTitle} description={section.emptyDescription} actionLabel={section.emptyAction} onAction={() => navigate(section.route)} />
+                  ) : (
                     <div className={LIST_CLASS}>
-                      {savedAttacks.map((item) => (
+                      {section.items.map((item) => (
                         <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/5 transition-colors">
                           <div className="space-y-1">
                             <h4 className="font-semibold">{item.title}</h4>
-                            <div className="flex gap-2 text-xs text-muted-foreground">
-                              <span>{formatEuropeanDateTime(item.createdAt)}</span>
-                            </div>
+                            <p className="text-xs text-muted-foreground">{formatEuropeanDateTime(item.createdAt)}</p>
                           </div>
-                          <Button variant="outline" size="sm" onClick={() => handleLoadAttack(item.id)}>
+                          <Button variant="outline" size="sm" onClick={() => openIn(section.route, section.load)(item.id)}>
                             <Eye className="h-4 w-4 mr-2" /> {t('historyPage.load')}
                           </Button>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          <TabsContent value="brainstorms">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('historyPage.brainstormsTitle')}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {savedBrainstorms.length === 0 ? (
-                  <EmptyState pose="sleepy" icon={Brain} title={t('historyPage.emptyBrainstorms')} description={t('historyPage.emptyBrainstormsDesc', 'Saved ideation sessions will appear here.')} actionLabel={t('historyPage.brainstormIdeas', 'Brainstorm ideas')} onAction={() => navigate('/app/brainstorm')} />
-                ) : (
-                  <div>
-                    <div className={LIST_CLASS}>
-                      {savedBrainstorms.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/5 transition-colors">
-                          <div className="space-y-1">
-                            <h4 className="font-semibold">{item.title}</h4>
-                            <div className="flex gap-2 text-xs text-muted-foreground">
-                              <span>{formatEuropeanDateTime(item.createdAt)}</span>
-                            </div>
-                          </div>
-                          <Button variant="outline" size="sm" onClick={() => handleLoadBrainstorm(item.id)}>
-                            <Eye className="h-4 w-4 mr-2" /> {t('historyPage.load')}
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          <TabsContent value="factoids">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('historyPage.factoidsTitle')}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {savedFactoids.length === 0 ? (
-                  <EmptyState pose="sleepy" icon={BookOpen} title={t('historyPage.emptyFactoids')} description={t('historyPage.emptyFactoidsDesc', 'Saved evidence research will appear here.')} actionLabel={t('historyPage.findEvidence', 'Find evidence')} onAction={() => navigate('/app/factoids')} />
-                ) : (
-                  <div>
-                    <div className={LIST_CLASS}>
-                      {savedFactoids.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/5 transition-colors">
-                          <div className="space-y-1">
-                            <h4 className="font-semibold">{item.title}</h4>
-                            <div className="flex gap-2 text-xs text-muted-foreground">
-                              <span>{formatEuropeanDateTime(item.createdAt)}</span>
-                            </div>
-                          </div>
-                          <Button variant="outline" size="sm" onClick={() => handleLoadFactoids(item.id)}>
-                            <Eye className="h-4 w-4 mr-2" /> {t('historyPage.load')}
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          ))}
           <TabsContent value="sparring">
             <Card>
               <CardHeader>
@@ -381,14 +340,14 @@ export default function HistoryPage() {
                             </div>
                           </div>
                           <div className="flex shrink-0 gap-2">
-                            <Button variant="outline" size="sm" onClick={() => handleLoadSparringSession(session.id)}>
+                            <Button variant="outline" size="sm" onClick={() => openSparring(session.id)}>
                               <Eye className="mr-2 h-4 w-4" /> {t('historyPage.load')}
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
                               className="text-destructive"
-                              onClick={() => setSparringSessionToDelete({ id: session.id, motion: session.motion })}
+                              onClick={() => askToDelete('sparring', session.id)}
                               aria-label={t('historyPage.deleteSparringAria', { motion: session.motion })}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -444,7 +403,7 @@ export default function HistoryPage() {
                               variant="ghost"
                               size="icon"
                               className="text-destructive pointer-coarse:h-11 pointer-coarse:w-11"
-                              onClick={() => setCrossfireToDelete({ id: item.id, title: item.title })}
+                              onClick={() => askToDelete('crossfire', item.id)}
                               aria-label={t('historyPage.deleteCrossfireAria', { title: item.title, defaultValue: 'Delete Crossfire round: {{title}}' })}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -475,65 +434,26 @@ export default function HistoryPage() {
             )}
           </SheetContent>
         </Sheet>
-        <AlertDialog
-          open={Boolean(crossfireToDelete)}
-          onOpenChange={(open) => {
-            if (open || deletingCrossfire) return;
-            setCrossfireToDelete(null);
-            setCrossfireDeleteError(false);
-          }}
-        >
+        <AlertDialog open={deleteOpen} onOpenChange={(open) => { if (!open && !deleting) setDeleteOpen(false); }}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{t('historyPage.deleteCrossfireTitle', 'Delete Crossfire round?')}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('historyPage.deleteCrossfireDesc', 'This removes the transcript and debrief from your history.')}
-              </AlertDialogDescription>
+              <AlertDialogTitle>{deleteText?.title}</AlertDialogTitle>
+              <AlertDialogDescription>{deleteText?.description}</AlertDialogDescription>
             </AlertDialogHeader>
-            {crossfireDeleteError && (
-              <p role="alert" className="text-sm text-destructive">{t('historyPage.crossfireDeleteFailed', 'Could not delete the Crossfire round.')}</p>
-            )}
+            {deleteFailed && <p role="alert" className="text-sm text-destructive">{deleteText?.failed}</p>}
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={deletingCrossfire}>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
+              <AlertDialogCancel disabled={deleting}>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 className={buttonVariants({ variant: 'destructive' })}
-                disabled={deletingCrossfire}
+                disabled={deleting}
                 onClick={(event) => {
                   event.preventDefault();
-                  confirmDeleteCrossfire();
+                  confirmDelete();
                 }}
               >
-                {deletingCrossfire && <LoadingSpinner size="sm" className="mr-2" />}
+                {deleting && <LoadingSpinner size="sm" className="mr-2" />}
                 {t('common.delete', 'Delete')}
               </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-        <AlertDialog open={Boolean(caseToDelete)} onOpenChange={(open) => !open && setCaseToDelete(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('historyPage.deleteCaseTitle', 'Delete saved case?')}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('historyPage.deleteCaseDesc', 'This removes the saved case from your history.')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
-              <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={confirmDeleteCase}>{t('common.delete', 'Delete')}</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-        <AlertDialog open={Boolean(sparringSessionToDelete)} onOpenChange={(open) => !open && setSparringSessionToDelete(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('historyPage.deleteSparringTitle')}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('historyPage.deleteSparringDesc')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
-              <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={confirmDeleteSparringSession}>{t('common.delete', 'Delete')}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
