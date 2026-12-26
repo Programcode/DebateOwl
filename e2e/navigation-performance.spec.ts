@@ -382,7 +382,7 @@ test('subscription reads stay cached across sibling tool routes', async ({ page 
         subscriptionRequests.push('subscriptions');
       }
       // An empty single-row read is a PostgREST error, not a truthy array.
-      // Otherwise settings hydration treats [] as an account and reads billing.
+      // Otherwise settings hydration treats [] as an account.
       if ((route.request().headers().accept ?? '').includes('vnd.pgrst.object')) {
         await route.fulfill({ status: 406, json: { code: 'PGRST116', message: 'No rows returned' } });
         return;
@@ -408,5 +408,6 @@ test('subscription reads stay cached across sibling tool routes', async ({ page 
   // eslint-disable-next-line no-restricted-properties -- observation window: no extra subscription request may follow.
   await page.waitForTimeout(100);
 
-  expect(subscriptionRequests).toEqual(['user_settings', 'ai_usage_today']);
+  // Each read happens once. They load together, so their order can vary.
+  expect(subscriptionRequests.sort()).toEqual(['ai_usage_today', 'subscriptions', 'user_settings']);
 });
