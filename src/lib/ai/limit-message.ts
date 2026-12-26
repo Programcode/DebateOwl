@@ -8,16 +8,11 @@ export interface LimitDetails {
   units?: number;
 }
 
-/**
- * Codes the AI functions refuse an account's access or quota with. trial_expired
- * is what functions deployed before trial_ended, payment_failed and
- * subscription_ended sent for all three; it reads as trial_ended.
- */
+/** Codes the AI functions refuse an account's access or quota with. */
 const SUBSCRIPTION_REFUSAL_CODES = new Set([
   'limit_reached',
   'weekly_budget_reached',
   'trial_ended',
-  'trial_expired',
   'payment_failed',
   'subscription_ended',
 ]);
@@ -33,7 +28,7 @@ export function isSubscriptionRefusalCode(code: unknown): code is string {
  * only and never shown, even when the refusal carries no code.
  */
 export function subscriptionLimitMessage({ code, limit, current, units }: LimitDetails): string {
-  if (code === 'trial_ended' || code === 'trial_expired') return i18n.t('limitModal.trialEndedDesc', { days: TRIAL_DAYS });
+  if (code === 'trial_ended') return i18n.t('limitModal.trialEndedDesc', { days: TRIAL_DAYS });
   if (code === 'payment_failed') return i18n.t('limitModal.paymentFailedDesc');
   if (code === 'subscription_ended') return i18n.t('limitModal.subscriptionEndedDesc');
   if (code === 'weekly_budget_reached') return i18n.t('limitModal.weeklyReachedDesc');
