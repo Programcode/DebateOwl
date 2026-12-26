@@ -96,7 +96,8 @@ export function SpeechTimeCalculator() {
                 </span>
                 <span className={cn('inline-flex shrink-0 items-center gap-1 tabular-nums', fit.fits ? 'font-bold text-emerald-800 dark:text-emerald-300' : 'text-destructive')}>
                   {fit.fits && <Check className="h-3.5 w-3.5 self-center" strokeWidth={3} aria-hidden="true" />}
-                  {fit.fits ? t('calc.spare', { time: describeSpare(fit.spareSeconds) }) : t('calc.over', { time: describeSpare(fit.spareSeconds) })}
+                  {/* In a span, so a page translator can't break the icon's insert (see wrapTextNodes). */}
+                  <span>{fit.fits ? t('calc.spare', { time: describeSpare(fit.spareSeconds) }) : t('calc.over', { time: describeSpare(fit.spareSeconds) })}</span>
                 </span>
               </li>
             ))}
