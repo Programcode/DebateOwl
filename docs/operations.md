@@ -88,6 +88,8 @@ After a production deploy, and only with Adam's approval, `npm run seo:indexnow`
 
 A Vercel deploy ships only the frontend. Supabase migrations and Edge Functions are separate operations with their own authorization, so a frontend that depends on new schema must wait until that schema is applied to production.
 
+Merges also deploy functions, though nothing in this repository does it. On December 26, 2026, two merges that changed `supabase/` were each followed about 20 seconds later by a production deploy of every function except `ai-stream` and `create-portal`. It turned off gateway JWT verification on `share`, which had no entry in `config.toml`, and published `workspace-invites`. The source is not confirmed; Supabase's GitHub integration is the likely one. Nobody has seen whether it applies migrations too. So before merging a change under `supabase/`, make sure production can take it at once. Afterwards run `npm run backend:status` and deploy what it still lists, `ai-stream` above all.
+
 ## Staging contract
 
 Protected staging requires:
@@ -169,7 +171,7 @@ Function change dates come from first-parent git history, which dates a merged c
 
 `--check` exits 1 when a migration on this commit is not applied, and exit code 2 means the check itself failed. A scheduled CI step could use it against production, but it would need a Supabase access token and database access in GitHub Actions. That is a production credential, so it waits for Adam's decision.
 
-`workspace-invites` is not deployed to production, because Collaborative Workspace is hidden there. Expect it in the not-deployed list.
+`workspace-invites` was kept off production, because Collaborative Workspace is hidden there. The deploy on merge has published it since December 26, 2026 ([above](#frontend-hosting-on-vercel)). It refuses requests without a login.
 
 ## Supabase changes
 

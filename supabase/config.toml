@@ -42,6 +42,11 @@ verify_jwt = false
 [functions.account]
 verify_jwt = false
 
+# Only signed-in accounts share, so the gateway checks the JWT before the
+# function does. Said outright: deploys on merge set an unlisted function to false.
+[functions.share]
+verify_jwt = true
+
 # Stripe webhook calls come from Stripe (no Supabase JWT), so gateway JWT
 # verification must be disabled for this endpoint.
 [functions.stripe-webhook]
