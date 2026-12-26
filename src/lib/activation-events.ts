@@ -46,15 +46,6 @@ export function captureOncePerAccount(
   return true;
 }
 
-function signedInUserId(): string | null {
-  // Some unit tests replace the client module and omit this export.
-  try {
-    return typeof getActiveUserId === 'function' ? getActiveUserId() : null;
-  } catch {
-    return null;
-  }
-}
-
 export interface ActivationUser {
   id: string;
   created_at?: string;
@@ -74,7 +65,7 @@ export function rememberActivationAccount(user: ActivationUser | null): void {
 
 /** The first answer a new account gets from any tool. */
 export function captureFirstAISuccess(tool: string, now = Date.now()): void {
-  const accountId = signedInUserId();
+  const accountId = getActiveUserId();
   if (!accountId || activationAccount?.id !== accountId) return;
   if (!isNewAccount(activationAccount, now, FIRST_SUCCESS_WINDOW_MS)) return;
   captureOncePerAccount('first_ai_success', accountId, { tool });

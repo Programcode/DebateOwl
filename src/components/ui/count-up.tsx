@@ -5,8 +5,8 @@ import { useCountUp } from '@/hooks/use-count-up';
  * straight away; the ticking digits are hidden from them. Give the parent `tabular-nums`
  * so the digits keep their width while they count.
  */
-export function CountUp({ value, durationMs }: { value: number; durationMs?: number }) {
-  const shown = useCountUp(value, durationMs);
+export function CountUp({ value }: { value: number }) {
+  const shown = useCountUp(value);
   return (
     <>
       <span aria-hidden="true">{shown}</span>

@@ -8,11 +8,10 @@ import { PLAN_DIALOG_CLASS, PLAN_DIALOG_CLOSE_CLASS } from './dialog-layout';
 interface ModelRestrictedModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  modelName?: string;
   onUpgrade: () => void;
 }
 
-export function ModelRestrictedModal({ open, onOpenChange, modelName, onUpgrade }: ModelRestrictedModalProps) {
+export function ModelRestrictedModal({ open, onOpenChange, onUpgrade }: ModelRestrictedModalProps) {
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -23,10 +22,7 @@ export function ModelRestrictedModal({ open, onOpenChange, modelName, onUpgrade 
           </div>
           <DialogTitle className="text-center">{t('modelModal.title')}</DialogTitle>
           <DialogDescription className="text-center">
-            {modelName
-              ? t('modelModal.descriptionWithModel', { model: modelName })
-              : t('modelModal.description')}
-            {' '}{t('modelModal.upgradeNote')}
+            {t('modelModal.description')} {t('modelModal.upgradeNote')}
           </DialogDescription>
         </DialogHeader>
 

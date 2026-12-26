@@ -10,8 +10,8 @@ import type { FactoidsOutput } from './ai/schemas/factoids';
 import type { SparringSession } from './stores/sparring-store';
 import { formatEuropeanDate } from './date-format';
 import { captureProductEvent } from '@/lib/observability';
+import { formatDuration } from '@/lib/free-tools/formats';
 import {
-    formatSparringDuration,
     getSparringCategoryLabel,
     getSparringFormatLabel,
     getSparringSideLabel,
@@ -33,7 +33,6 @@ function binaryString(bytes: Uint8Array): string {
 }
 
 async function installPdfFonts(doc: import('jspdf').jsPDF): Promise<void> {
-    if (typeof doc.addFileToVFS !== 'function') return;
     const [regular, bold] = await Promise.all(
         [liberationSansRegularUrl, liberationSansBoldUrl].map(async (url) => (
             new Uint8Array(await (await fetch(url)).arrayBuffer())
@@ -732,7 +731,7 @@ export async function exportSparringToPdf(session: SparringSession): Promise<boo
             { headerColor: COLORS.success },
         );
         addParagraph(`${i18n.t('export.sparringSpeeches')}: ${session.speeches.length}`);
-        addParagraph(`${i18n.t('export.sparringTimeUsed')}: ${formatSparringDuration(totalTimeUsedSeconds)} / ${formatSparringDuration(totalTimeLimitSeconds)}`);
+        addParagraph(`${i18n.t('export.sparringTimeUsed')}: ${formatDuration(totalTimeUsedSeconds)} / ${formatDuration(totalTimeLimitSeconds)}`);
 
         if (scorecard) {
             addSectionTitle(i18n.t('export.sparringCategories'), COLORS.primary);
@@ -771,7 +770,7 @@ export async function exportSparringToPdf(session: SparringSession): Promise<boo
             session.speeches.forEach((speech, index) => {
                 addSectionTitle(`${index + 1}. ${getSparringTurnLabel(speech)}`, COLORS.secondary);
                 addParagraph(`${i18n.t('export.side')}: ${getSparringSideLabel(speech.side)}`);
-                addParagraph(`${i18n.t('export.sparringTimeUsed')}: ${formatSparringDuration(speech.timeUsedSeconds)} / ${formatSparringDuration(speech.timeLimitSeconds)}`);
+                addParagraph(`${i18n.t('export.sparringTimeUsed')}: ${formatDuration(speech.timeUsedSeconds)} / ${formatDuration(speech.timeLimitSeconds)}`);
                 addSparringTranscriptParagraph(pdf, speech.content);
             });
         }
