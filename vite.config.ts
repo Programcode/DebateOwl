@@ -243,6 +243,9 @@ export default defineConfig(({ mode }) => {
     // Narrows dev prebundling to the SPA entry. Without this, Vite crawls every
     // HTML file under the root, including the static guide pages in public/.
     entries: ['index.html', 'embed/debate-timer/index.html'],
+    // Source maps of the prebundled packages were 35 MB of the 51 MB dev cache in
+    // every worktree. The bundles are not minified, and src/ keeps its own maps.
+    esbuildOptions: { sourcemap: false },
   },
   resolve: {
     alias: {

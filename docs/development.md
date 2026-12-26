@@ -33,7 +33,7 @@ npm ci
 
 The repository is an npm workspace: `npm ci` at the root installs the web app and every package under `packages/`, and links `@debatelab/core` into `node_modules`. Run every script from the root.
 
-New T3 Code worktrees run [`scripts/dev/install.sh`](../scripts/dev/install.sh) instead. On Linux it hard-links `node_modules` from a snapshot of an earlier `npm ci` for the same lockfile, which takes about 2 seconds instead of 40. The linked files are read-only because every worktree shares them; to edit a dependency in place while debugging, run `npm ci` first.
+New T3 Code worktrees run [`scripts/dev/install.sh`](../scripts/dev/install.sh) instead; run it yourself after `git worktree add` or a lockfile change. On Linux it hard-links `node_modules` from a snapshot of an earlier `npm ci` for the same lockfile, which takes about 2 seconds instead of 40 and 20 MB instead of 835. In a worktree, `npm ci` and `npm install` also end by linking what they can ([`share-modules.mjs`](../scripts/dev/share-modules.mjs)). The linked files are read-only because every worktree shares them; to edit a dependency in place while debugging, replace the file with a copy first (`cp f f.tmp && mv -f f.tmp f && chmod u+w f`).
 
 ## Start the client
 

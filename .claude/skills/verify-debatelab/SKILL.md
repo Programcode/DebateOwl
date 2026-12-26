@@ -145,7 +145,7 @@ $H e2e cache ls                                             # recorded agent flo
 Each drive writes to `.verify/artifacts/<UTC-timestamp>-<recipe>/` and prints `EVIDENCE <dir>`:
 
 - `<project>/<test-slug>/`: `run.json` (commit, project, URL), `steps.log` (user actions in order), `*.aria.yml`, `*.png` and `*.json` (provider calls, DB rows).
-- `playwright/`: the full trace (`npx playwright show-trace .../trace.zip`) and the final screenshot.
+- `playwright/`: the trace (`npx playwright show-trace .../trace.zip`) and the final screenshot. A passing run drops the trace's film strip, which was 90% of its size; DOM snapshots before and after every action stay.
 - `report.json`: the pass/fail result.
 
 A proof must meet these standards:
