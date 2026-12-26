@@ -2610,11 +2610,7 @@
   },
   "aiErrors": {
     "genericProvider": "AI provider",
-    "quota": "{{provider}} quota exceeded. Please inform the site admin.",
-    "config": "{{provider}} is not configured correctly. Please inform the site admin.",
-    "rateLimit": "{{provider}} rate limit exceeded. Try again in a minute.",
     "unavailable": "{{provider}} is temporarily unavailable. Try again in a minute.",
-    "safety": "{{provider}} blocked this request for safety reasons. Try rephrasing your input.",
     "unexpectedProvider": "The AI provider returned an unexpected error. Try again in a minute.",
     "invalidOutput": "The AI's answer came back malformed. Please try again.",
     "unexpected": "An unexpected error occurred",

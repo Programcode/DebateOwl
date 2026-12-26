@@ -393,7 +393,7 @@ export default function LibraryPage() {
     const trimmedOrigin = importPreview.origin?.trim();
     // Web pages are matched by their normalized URL in the store; files by name here.
     if (importPreview.type === 'file' && trimmedOrigin && sourceLibrary.some(existing => existing.origin?.trim().toLowerCase() === trimmedOrigin.toLowerCase())) {
-      showSaveError(new DuplicateSourceError(''));
+      showSaveError(new DuplicateSourceError());
       return;
     }
     setIsSavingSource(true);
