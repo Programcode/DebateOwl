@@ -4,7 +4,7 @@ import {
   findCustomerOwnedByUser,
   hasOpenSubscription,
   isAllowedCheckoutRedirectUrl,
-} from "../../supabase/functions/create-checkout/checkout-security";
+} from "../../supabase/functions/_shared/checkout-security";
 
 describe("checkout security", () => {
   it("accepts only configured web callback origins", () => {
