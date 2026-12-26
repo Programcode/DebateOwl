@@ -63,6 +63,7 @@ import {
   type QuotaSession,
   type RateLimitResult,
   refundQuotaReservation,
+  startAccessReads,
 } from "../_shared/entitlements.ts";
 import { REFUND_MAX_DELIVERED_CHARS } from "../_shared/usage-limits.ts";
 import {
@@ -353,6 +354,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     return Object.keys(meta).length > 0 ? { ...enriched, meta } : enriched;
   };
 
+  // Read alongside the debate or Library below. Nothing is reserved until
+  // checkRateLimit judges them, after every refusal that must stay free. A
+  // Crossfire signal is not charged and only checks for a ban.
+  const accessReads = crossfireInput?.operation === "signal" ? undefined : startAccessReads(userId);
   if (debateContextRequest) {
     try {
       loadedDebate = await loadDebateContext(supabase as unknown as DebateContextDatabase, userId, debateContextRequest);
@@ -571,7 +576,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   // Check rate limits (includes subscription gating and model access)
   let rateLimit: RateLimitResult;
   try {
-    rateLimit = await checkRateLimit(userId, requestedModel, quotaSession);
+    rateLimit = await checkRateLimit(userId, requestedModel, quotaSession, accessReads);
   } catch (error) {
     await interruptWorkspaceThread();
     if (sparringScoreClaimed && sparringScoreClaimToken && validatedSparringRequest) {
@@ -746,15 +751,18 @@ export async function handleRequest(req: Request): Promise<Response> {
     completedMainUsage = result.usage;
     return result;
   };
+  // Read now, while the handler researches, instead of after it.
+  const globalPrompt = getGlobalPrompt(feature);
+  globalPrompt.catch(() => undefined);
   // Layered system prompt: identity + task + JSON rules (+ admin/custom/knowledge).
   // Citation-honesty rules are added only when a feature actually obtained web
   // research, never on the promise of it.
-  const buildSystemPromptFor = async (feature: Feature, research?: ResearchContext | null, promptSources = sources) =>
+  const buildSystemPromptFor = async (promptFeature: Feature, research?: ResearchContext | null, promptSources = sources) =>
     buildSystemPrompt({
-      feature,
+      feature: promptFeature,
       dateContext: getCurrentDateContext(),
-      globalPrompt: await getGlobalPrompt(feature),
-      debateContext: debatePromptContextFor(loadedDebate, feature, validatedSparringRequest?.action),
+      globalPrompt: await (promptFeature === feature ? globalPrompt : getGlobalPrompt(promptFeature)),
+      debateContext: debatePromptContextFor(loadedDebate, promptFeature, validatedSparringRequest?.action),
       sparringVoice: validatedSparringRequest
         ? {
           spokenReplies: voiceRequested && validatedSparringRequest.action === "respond",
@@ -764,7 +772,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         : undefined,
       // Sparring is transcript-only. Do not let unrelated saved evidence alter
       // an opponent response or a judge's scorecard.
-      sources: feature === "sparring" && !workspaceAccess ? [] : promptSources,
+      sources: promptFeature === "sparring" && !workspaceAccess ? [] : promptSources,
       researchContext: hasResearch(research)
         ? "WEB RESEARCH RESULTS are attached to this request."
         : undefined,
