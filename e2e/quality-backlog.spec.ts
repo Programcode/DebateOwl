@@ -23,14 +23,16 @@ for (const locale of locales) {
     await seedCurrentDebate(page, 'This House would make public transport free.');
 
     // The Current Debate dashboard lists every tool under its navigation label.
+    // One page load: reloading the app for every tool took 20 of the 30 seconds allowed.
+    await page.goto('/app/debate');
     for (const route of titledRoutes) {
-      await page.goto('/app/debate');
       const toolLink = page.getByRole('region', { name: toolsHeadings[locale] }).locator(`a[href="/app/${route}"]`);
       const label = (await toolLink.innerText()).trim();
       expect(label).toBeTruthy();
       await toolLink.click();
       await expect(page).toHaveURL(new RegExp(`/app/${route}$`));
       await expect(page.getByRole('heading', { level: 1, name: label, exact: true }).last()).toBeVisible();
+      await page.goBack();
     }
   });
 }

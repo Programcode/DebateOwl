@@ -36,6 +36,8 @@ export default defineConfig({
   // shared CI runner it has measured over 3.5s from document to the component
   // that owns the heading, which overruns the 5s default.
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
+  // Runners differ by up to two times in speed, so 30s failed tests that only needed longer.
+  timeout: process.env.CI ? 60_000 : 30_000,
   use: {
     baseURL,
     trace: 'retain-on-failure',
