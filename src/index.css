@@ -1376,6 +1376,75 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
   }
 }
 
+/* A pose change: the new pose pops in while the old one fades. The old one rests at opacity 0, so
+   it is gone at once when reduced motion stops the animation. */
+.owl-pose-in {
+  animation: owl-fade 160ms linear, owl-pose-in 360ms var(--do-ease-overshoot);
+}
+
+.owl-pose-out {
+  opacity: 0;
+  animation: owl-pose-out 160ms linear;
+}
+
+.owl-fade-in {
+  animation: owl-fade 180ms linear;
+}
+
+.owl-fade-out {
+  opacity: 0;
+  animation: owl-fade-out 180ms linear;
+}
+
+@keyframes owl-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes owl-pose-in {
+  from { transform: translateY(6px) scale(0.9); }
+}
+
+/* The exits have their own names. A pose that arrived with owl-fade and left with it reversed
+   would keep that finished animation, and vanish instead of fading. */
+@keyframes owl-pose-out {
+  from { opacity: 1; }
+  to { opacity: 0; transform: scale(0.96); }
+}
+
+@keyframes owl-fade-out {
+  from { opacity: 1; }
+}
+
+/* The one-time welcome (DebateOwlIntro.tsx): the disc lands, then the owl rises into it. */
+.owl-intro-disc {
+  animation: owl-fade 200ms linear, owl-intro-disc 480ms var(--do-ease-overshoot);
+}
+
+.owl-intro-rise {
+  animation: owl-fade 200ms linear 150ms backwards, owl-intro-rise 480ms var(--do-ease-overshoot) 150ms backwards;
+}
+
+@keyframes owl-intro-disc {
+  from { transform: scale(0.6); }
+}
+
+@keyframes owl-intro-rise {
+  from { transform: translateY(36px); }
+}
+
+/* A Crossfire turn that just arrived. */
+.turn-enter {
+  animation: turn-enter 150ms var(--motion-ease-out-strong);
+}
+
+@keyframes turn-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 /* Hovering the owl makes it hop once. */
 @media (hover: hover) and (pointer: fine) {
   .owl:hover > .owl-body {

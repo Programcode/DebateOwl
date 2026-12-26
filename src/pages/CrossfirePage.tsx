@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Key
 import { OwlLoader } from '@/components/ui/loading-spinner';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
@@ -366,7 +365,6 @@ export default function CrossfirePage() {
   // Autosaves fire on every change; the queue keeps an older one from landing last.
   const [saveArtifact] = useState(() => createArtifactSaveQueue(saveWorkspaceArtifact));
   const signalRequestsRef = useRef(new Set<AbortController>());
-  const shouldReduceMotion = useReducedMotion();
   const sourceDebateId = useDebateStore((debates) => debates.oneOff ? null : debates.currentDebateId);
   const activeSourceCount = useSessionStore((session) => sourceDebateId
     ? session.sourceLibrary.filter((source) => source.isActive && source.debateId === sourceDebateId).length
@@ -979,7 +977,7 @@ export default function CrossfirePage() {
         <WorkspaceToolScope context={workspace.context} />
         <div className="mx-auto max-w-5xl space-y-10">
           <CrossfireDebriefView debrief={state.debrief} turns={state.turns} onRestart={restart} />
-          <Transcript turns={state.turns} reduceMotion={shouldReduceMotion} />
+          <Transcript turns={state.turns} />
         </div>
       </div>
     );
@@ -991,7 +989,7 @@ export default function CrossfirePage() {
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
         <div className="mx-auto max-w-4xl space-y-6">
-          <Transcript turns={state.turns} reduceMotion={shouldReduceMotion} />
+          <Transcript turns={state.turns} />
           {state.requestStatus === 'pending' && debriefSections.length > 0 ? (
             <LiveToolRun label={t('crossfire.debriefLoading')} live={liveDebrief} sections={debriefSections} />
           ) : (
@@ -1055,7 +1053,7 @@ export default function CrossfirePage() {
           </div>
         </header>
 
-        <Transcript turns={state.turns} reduceMotion={shouldReduceMotion} live />
+        <Transcript turns={state.turns} live />
 
         {state.voice && !workspace.context && !voiceAvailability.available && (
           <p data-testid="voice-unavailable" className="text-xs leading-5 text-muted-foreground">
@@ -1139,7 +1137,7 @@ export default function CrossfirePage() {
 const NEW_TURN_MS = 1_000;
 
 // `live`: the round is running, so the setup hint never shows; the first turn is on its way or the student's to write.
-function Transcript({ turns, reduceMotion, live = false }: { turns: CrossfireTurn[]; reduceMotion: boolean | null; live?: boolean }) {
+function Transcript({ turns, live = false }: { turns: CrossfireTurn[]; live?: boolean }) {
   const { t } = useTranslation();
   return (
     <section data-testid="crossfire-transcript" aria-label={t('crossfire.transcript')} className="space-y-3">
@@ -1152,16 +1150,14 @@ function Transcript({ turns, reduceMotion, live = false }: { turns: CrossfireTur
       ) : (
         <div className="space-y-3" aria-live="polite">
           {turns.map((turn) => (
-            <motion.article
+            <article
               key={turn.id}
               id={`crossfire-turn-${turn.id}`}
-              // Only a turn that just arrived fades in; a phase change re-renders the
-              // transcript without replaying every card.
-              initial={reduceMotion || Date.now() - turn.createdAt > NEW_TURN_MS ? false : { opacity: 0, transform: 'translateY(4px)' }}
-              animate={{ opacity: 1, transform: 'translateY(0px)' }}
-              transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
               className={cn(
                 'scroll-mt-24 rounded-lg border p-4',
+                // Only a turn that just arrived fades in; a phase change re-renders the
+                // transcript without replaying every card.
+                Date.now() - turn.createdAt <= NEW_TURN_MS && 'turn-enter',
                 turn.speaker === 'user' ? 'ml-auto max-w-[92%] border-primary/25 bg-primary/5' : 'mr-auto max-w-[92%] border-border bg-card',
               )}
             >
@@ -1203,7 +1199,7 @@ function Transcript({ turns, reduceMotion, live = false }: { turns: CrossfireTur
                   ) : null}
                 </div>
               ) : null}
-            </motion.article>
+            </article>
           ))}
         </div>
       )}
