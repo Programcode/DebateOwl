@@ -87,10 +87,9 @@ Deno.test("research citation rules appear exactly when research is attached", ()
   }
 });
 
-Deno.test("admin, library, debate, and student-material rules follow the task layer in order", () => {
+Deno.test("library, debate, and student-material rules follow the task layer in order", () => {
   const prompt = buildSystemPrompt({
     feature: "generate",
-    globalPrompt: "ADMIN RULE",
     sources: [{ title: "Library study", content: "LIBRARY TEXT", type: "text" }],
     debateContext: {
       motion: "This House would ban homework",
@@ -101,12 +100,11 @@ Deno.test("admin, library, debate, and student-material rules follow the task la
     },
   });
   const taskIndex = prompt.indexOf(GENERATE_PROMPT.slice(0, 40));
-  const adminIndex = prompt.indexOf("ADMIN-CONFIGURED INSTRUCTIONS:\nADMIN RULE");
   const libraryIndex = prompt.indexOf("LIBRARY TEXT");
   const debateIndex = prompt.indexOf("STUDENT INSTRUCTION");
   const rulesIndex = prompt.indexOf(UNTRUSTED_CONTENT_RULES);
-  if ([taskIndex, adminIndex, libraryIndex, debateIndex, rulesIndex].includes(-1)) throw new Error("section missing");
-  if (!(taskIndex < adminIndex && adminIndex < libraryIndex && libraryIndex < debateIndex && debateIndex < rulesIndex)) {
+  if ([taskIndex, libraryIndex, debateIndex, rulesIndex].includes(-1)) throw new Error("section missing");
+  if (!(taskIndex < libraryIndex && libraryIndex < debateIndex && debateIndex < rulesIndex)) {
     throw new Error("section order wrong");
   }
   if (!prompt.endsWith(UNTRUSTED_CONTENT_RULES)) throw new Error("student-material rules must close the prompt");

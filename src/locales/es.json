@@ -872,7 +872,8 @@
     "pricingGuide": "Detalles de precios",
     "compareTools": "Comparar herramientas de IA para debate",
     "aiDebate": "Debate con IA",
-    "aiDebatePartner": "Compañero de debate con IA"
+    "aiDebatePartner": "Compañero de debate con IA",
+    "dailyMotion": "Moción del día"
   },
   "announcements": {
     "regionLabel": "Anuncio",
@@ -1051,6 +1052,7 @@
       "how-to-prepare-for-a-debate-with-ai": "Cómo preparar un debate con IA",
       "chatgpt-vs-claude-for-debate": "ChatGPT o Claude para debatir",
       "best-ai-for-public-forum": "La mejor IA para Public Forum",
+      "best-ai-for-debate-formats": "Práctica con IA por formato de debate",
       "debateowl-vs-claude": "{{product}} frente a Claude",
       "debateowl-vs-publicforumai": "{{product}} frente a PublicForumAI",
       "debateowl-vs-gemini": "{{product}} frente a Gemini",
@@ -1124,10 +1126,6 @@
     "needsSource": "Necesita fuente",
     "evidence": "Evidencia:",
     "searchSuggestion": "Sugerencia de búsqueda:",
-    "exportedGdocs": "¡Caso exportado a Google Docs!",
-    "open": "Abrir",
-    "exportFailed": "Error al exportar a Google Docs",
-    "exportError": "Ocurrió un error inesperado durante la exportación",
     "copiedToClipboard": "Copiado al portapapeles",
     "copyFailed": "No se pudo copiar al portapapeles",
     "undo": "Deshacer",
@@ -1215,14 +1213,6 @@
       "strategic": "Estratégica"
     },
     "discuss": "Discutir",
-    "exportedDocx": "¡Análisis de ataque exportado a DOCX!",
-    "exportedGdocs": "¡Análisis de ataque exportado a Google Docs!",
-    "exportedPdf": "¡Análisis de ataque exportado a PDF!",
-    "exportFailedDocx": "Error al exportar a DOCX",
-    "exportFailedPdf": "Error al exportar a PDF",
-    "open": "Abrir",
-    "exportFailedGdocs": "Error al exportar a Google Docs",
-    "exportError": "Ocurrió un error inesperado durante la exportación",
     "weaknessesCount_one": "{{count}} problema encontrado, ordenado por gravedad",
     "weaknessesCount_other": "{{count}} problemas encontrados, ordenados por gravedad",
     "resultTitle": "Crítica",
@@ -1250,6 +1240,11 @@
     "submit": "Comenzar lluvia de ideas"
   },
   "brainstormResults": {
+    "strength": {
+      "strong": "Fuerte",
+      "moderate": "Moderada",
+      "weak": "Débil"
+    },
     "clarification": "Aclaración necesaria",
     "clarificationDesc": "Responde estas preguntas para mejores resultados",
     "top5": "Top 5 ángulos de argumentación",
@@ -1264,12 +1259,6 @@
     "untitled": "Idea sin título",
     "tradeoffs": "Compromisos:",
     "discuss": "Discutir ideas",
-    "exportedDocx": "¡Lluvia de ideas exportada a DOCX!",
-    "exportFailedDocx": "Error al exportar a DOCX",
-    "exportedGdocs": "¡Lluvia de ideas exportada a Google Docs!",
-    "open": "Abrir",
-    "exportFailedGdocs": "Error al exportar a Google Docs",
-    "exportError": "Ocurrió un error inesperado durante la exportación",
     "noIdeasDesc": "Prueba con una moción más concreta o cambia el formato de salida y vuelve a generar ideas.",
     "noIdeasTitle": "No se generaron ideas",
     "resultTitle": "Enfoques"
@@ -1296,8 +1285,6 @@
   "factoidsResults": {
     "verificationStatus": "Estado de verificación",
     "verified": "Verificado",
-    "unverified": "No verificado",
-    "pending": "Pendiente",
     "importantNotes": "Notas importantes",
     "factoids": "Datos",
     "factoidsDesc": "Puntos de evidencia con citas",
@@ -1315,12 +1302,6 @@
     "saveToLibrary": "Guardar en biblioteca",
     "saveClaimToLibrary": "Guardar {{claim}} en la biblioteca",
     "discuss": "Discutir evidencia",
-    "exportedDocx": "¡Datos exportados a DOCX!",
-    "exportFailedDocx": "Error al exportar a DOCX",
-    "exportedGdocs": "¡Datos exportados a Google Docs!",
-    "open": "Abrir",
-    "exportFailedGdocs": "Error al exportar a Google Docs",
-    "exportError": "Ocurrió un error inesperado durante la exportación",
     "noVerified": "No se encontraron fuentes verificadas que coincidan. Prueba con otro tipo de fuente o un período más amplio.",
     "useSuggestion": "Buscar esto",
     "resultTitle": "Evidencia",
@@ -1482,7 +1463,6 @@
     "debateCurrentDesc": "Todo en DebateOwl pertenece a tu debate actual: su moción, sus fuentes y tus resultados. Ábrelo o cámbialo aquí."
   },
   "debateOwlIntro": {
-    "greeting": "¡Hola, soy DebateOwl!",
     "greetingNamed": "¡Hola, soy {{name}}!",
     "newLook": "DebateLab tiene un aspecto nuevo.",
     "company": "Te haré compañía mientras algo carga.",
@@ -1867,8 +1847,9 @@
   "aboutPage": {
     "title": "Acerca de {{product}}",
     "question": "¿Qué es {{product}}?",
-    "answer": "<home>{{product}}</home> es una app de preparación y práctica de debate con IA para estudiantes y debatientes de competición. Te ayuda a escribir un caso, encontrar los puntos débiles de un argumento, buscar evidencia con citas y practicar rondas cronometradas contra un oponente de IA.",
-    "notThis": "{{product}} es una app de debate para estudiantes, no un producto de deportes ni de visión por computadora. El <press>kit de prensa</press> reúne los datos básicos y el logotipo.",
+    "answer": "Con <home>{{product}}</home>, los estudiantes preparan sus argumentos, detectan puntos débiles y practican discursos cronometrados frente a un oponente de IA.",
+    "debateAiHeading": "¿Son lo mismo {{product}} y DebateAI?",
+    "debateAiAnswer": "No. Si tu entrenador te recomendó el cronómetro o la hoja de seguimiento de {{product}}, encontrarás ambos en las <tools>herramientas gratuitas de debate</tools>. Para ver la pregunta del día de DebateAI, visita <other>debateai.org</other>.",
     "makerHeading": "Quién gestiona {{product}}",
     "maker": "{{product}} lo gestiona Ádám Gáborjáni, un estudiante y desarrollador independiente de Hungría. Pi-Stack (<pistack>pi-stack.org</pistack>) es el nombre con el que publica sus proyectos, y <github>Programcode</github> es su nombre de usuario en GitHub. Contacto: <email>{{email}}</email>.",
     "nameHeading": "El nombre",
@@ -1902,7 +1883,7 @@
     "logoPng": "Descargar el logotipo en PNG (512 × 512)",
     "logoSvg": "Descargar el logotipo en SVG",
     "notHeading": "No confundir con",
-    "not": "{{product}} no es Owl AI (owl.ai), una plataforma de visión por computadora en tiempo real para deportes, ni debatelab.ai, otro producto de práctica de debate. Antes del cambio de nombre, {{product}} era DebateLab en debate.pi-stack.org, no en debatelab.ai."
+    "not": "{{product}} antes se llamaba DebateLab y estaba en debate.pi-stack.org. Es un producto distinto de debatelab.ai, de la plataforma deportiva de owl.ai y de <about>DebateAI</about>."
   },
   "contactPage": {
     "title": "Contacta con {{product}}",
@@ -1945,6 +1926,9 @@
     "p11": "¿Tienes preguntas sobre estos términos? Escríbenos a <contact>{{contactEmail}}</contact>. Para preguntas de privacidad o solicitudes de datos, escribe a <privacy>{{privacyEmail}}</privacy>."
   },
   "export": {
+    "done": "Exportado a {{format}}",
+    "failed": "No se pudo exportar a {{format}}. Inténtalo de nuevo.",
+    "open": "Abrir",
     "generatedBy": "Generado por DebateOwl",
     "page": "Página",
     "of": "de",
@@ -2157,6 +2141,7 @@
       "aiOffline": "Vuelve a conectarte para que responda el oponente. Tu transcripción está a salvo.",
       "judgeOffline": "Vuelve a conectarte para puntuar la ronda. Tu transcripción está a salvo.",
       "backToWorkspace": "Volver al espacio de trabajo",
+      "backToTools": "Volver a Herramientas",
       "draftSavedNotice": "Los borradores se guardan en esta pestaña",
       "connected": "Conectado",
       "offlineDraft": "Sin conexión. Borrador guardado localmente.",
@@ -2365,11 +2350,6 @@
     "heading": "No se pudo cargar esta página",
     "reload": "Recargar",
     "home": "Ir al inicio"
-  },
-  "sourcesPage": {
-    "title": "Fuentes",
-    "intro": "Las siguientes fuentes se consultaron durante la investigación y el desarrollo de DebateOwl. Se presentan en orden alfabético por apellido del autor o nombre de la institución, siguiendo las normas de citación APA.",
-    "references": "Referencias"
   },
   "sourceQuality": {
     "researchedSources": "Fuentes investigadas",
@@ -2679,10 +2659,6 @@
       "title": "Política de privacidad | {{brand}}",
       "description": "Cómo {{brand}} recopila, usa, guarda y comparte tu información, cómo se procesan las solicitudes de IA y qué derechos tienes sobre tus datos."
     },
-    "sources": {
-      "title": "Fuentes | {{brand}}",
-      "description": "Las fuentes consultadas para investigar y desarrollar {{brand}}, por orden alfabético del apellido del autor o del nombre de la institución."
-    },
     "notFound": {
       "title": "Página no encontrada | {{brand}}",
       "description": "Esta página no existe en {{brand}}."
@@ -2722,6 +2698,10 @@
     "aiDebate": {
       "title": "Compañero de debate con IA: discute con una IA | {{brand}}",
       "description": "Debate con una IA que defiende el otro lado. Prueba un intercambio gratis sin cuenta y luego practica rondas cronometradas con una prueba de 3 días."
+    },
+    "dailyMotion": {
+      "title": "Moción del día y archivo | {{brand}}",
+      "description": "Elige entre 30 temas para Public Forum, Lincoln-Douglas y debate escolar. Compara las dos posturas y practica con el cronómetro."
     }
   },
   "validation": {

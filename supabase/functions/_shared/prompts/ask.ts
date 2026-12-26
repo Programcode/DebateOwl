@@ -1,6 +1,6 @@
 // Ask: a coaching chat answer in the requested mode, JSON or streamed.
 
-import { ASK_COMMON_RULES, asString, outputLanguageInstruction, type PromptSource } from "./common.ts";
+import { ASK_COMMON_RULES, outputLanguageInstruction, type PromptSource } from "./common.ts";
 import {
   type DebatePromptContext,
   renderDebateContext,
@@ -16,7 +16,6 @@ Output JSON matching:
 {
   "response": "string (markdown supported)",
   "citations": [{ "claim": "string", "source": "string", "verified": boolean, "note": "string" }],
-  "searchInfo": { "webSearchUsed": boolean, "queries": ["string"], "sources": [{ "title": "string", "url": "string", "verified": boolean }] },
   "followUpQuestions": ["string"],
   "uncertainties": ["string"],
   "prosConsAnalysis": { "pros": ["string"], "cons": ["string"] },
@@ -26,7 +25,6 @@ Output JSON matching:
 Rules:
 - Always return valid JSON with response, followUpQuestions, and uncertainties. Use [] when there are no follow-up questions or uncertainties.
 - Answer the user's question first in plain language. Add detail only when it helps.
-- The server fills searchInfo after your response. Do not fabricate searchInfo.
 - If Mode is clarify, make the response explain the unclear parts and include follow-up questions that would resolve ambiguity.
 - If Citation Mode is ON, include citations for factual claims when WEB RESEARCH RESULTS or WEB PAGE CONTEXT provide sources. Use exact URLs when available.
 - If Citation Mode is OFF, set citations to [] unless the user explicitly asks for sources.
@@ -54,6 +52,7 @@ export interface AskBasePromptInput {
   prosConsMode: boolean;
   argumentMapMode: boolean;
   researchAvailable: boolean;
+  language?: unknown;
 }
 
 /** The per-request control block for Ask. Every visible toggle appears here verbatim. */
@@ -66,7 +65,8 @@ Citation Mode: ${input.citationMode ? "ON - cite sourced factual claims using th
 Web Search: ${input.webSearchEnabled ? "ENABLED" : "DISABLED"}
 Pros/Cons: ${input.prosConsMode ? "ON - include prosConsAnalysis" : "OFF - omit prosConsAnalysis"}
 Argument Map: ${input.argumentMapMode ? "ON - include argumentMap" : "OFF - omit argumentMap"}
-Research Context: ${input.researchAvailable ? "AVAILABLE" : "NONE"}`;
+Research Context: ${input.researchAvailable ? "AVAILABLE" : "NONE"}
+${outputLanguageInstruction(input.language)}`;
 }
 
 export interface StreamingAskMaterial {
@@ -94,12 +94,4 @@ export function buildStreamingAskSystemPrompt(modeGuidance: string, language: un
     material.debateContext && renderDebateContext(material.debateContext),
     UNTRUSTED_CONTENT_RULES,
   ].filter(Boolean).join("\n\n");
-}
-
-export function buildAskUserPrompt(input: Record<string, unknown>): string {
-  const mode = asString(input.mode, "general");
-  return `Message: ${asString(input.message)}
-Mode: ${mode}
-Mode Guidance: ${getAskModeGuidance(mode)}
-${outputLanguageInstruction(input.language)}`;
 }

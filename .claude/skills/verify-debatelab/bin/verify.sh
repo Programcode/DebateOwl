@@ -328,6 +328,13 @@ cmd_user() {
   node "$SKILL_DIR/bin/demo-user.mjs" create "${1:-verify}" "$USERS"
 }
 
+# A trace is 90% film frames. A passing run keeps the DOM snapshots, network,
+# console and screenshots without them; a failing run keeps everything.
+slim_traces() {
+  command -v zip >/dev/null || return 0
+  find "$1" -name trace.zip -exec zip -qd {} 'screencast/*' \; >/dev/null || true
+}
+
 cmd_drive() {
   load_state
   local recipe="${1:?usage: verify.sh drive <all|recipes/<name>|e2e/<path>> [playwright args]}"; shift
@@ -341,7 +348,8 @@ cmd_drive() {
   export VERIFY_ARTIFACT_DIR="$ARTIFACTS/$run_id" VERIFY_HEAD="$(git rev-parse HEAD)"
   mkdir -p "$VERIFY_ARTIFACT_DIR"
   local status=0
-  npx playwright test --config "$SKILL_DIR/playwright.verify.config.ts" "$filter" "$@" || status=$?
+  python3 "$REPO/scripts/dev/lib/steady-network.py" npx playwright test --config "$SKILL_DIR/playwright.verify.config.ts" "$filter" "$@" || status=$?
+  [ "$status" != 0 ] || slim_traces "$VERIFY_ARTIFACT_DIR"
   say "EVIDENCE $VERIFY_ARTIFACT_DIR (exit $status)"
   return "$status"
 }
@@ -380,6 +388,8 @@ cmd_e2e() {
         say "info retrying the failures recorded in ${reports[-1]%/report.json}"
       fi
       npx e2e "$sub" --output "$out" "$@" || status=$?
+      # An exploration's film can show a bug it only described, so it stays.
+      [ "$sub" != run ] || [ "$status" != 0 ] || slim_traces "$out"
       say "EVIDENCE $REPO/$out (exit $status)"
       return "$status"
       ;;

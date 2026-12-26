@@ -53,7 +53,9 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
   const response = aiResponse(page, "generate");
   await page.getByRole("button", { name: "Generate debate case" }).click();
   await response;
-  expect(await generateCalls()).toBe(1);
+  // A planned Haiku case is five provider calls and still one use.
+  const haikuCalls = await generateCalls();
+  expect(haikuCalls).toBe(5);
   expect(await aiCounter(userId)).toBe(4);
   await evidence.shot("02-haiku-runs");
   await evidence.step("Haiku ran and used 1 unit (counter 4)");
@@ -68,7 +70,7 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
   await expect(weekly.getByText("Weekly AI allowance used")).toBeVisible({ timeout: AI_TIMEOUT });
   await expect(weekly.getByText("It refreshes on Monday at 00:00 UTC.", { exact: false })).toBeVisible();
   await evidence.shot("03-weekly-cap");
-  expect(await generateCalls()).toBe(1);
+  expect(await generateCalls()).toBe(haikuCalls);
   expect(await aiCounter(userId)).toBe(4);
   await evidence.step("Weekly cap refused the request; no provider call; daily counter unchanged");
   await weekly.getByRole("button", { name: "OK" }).click();

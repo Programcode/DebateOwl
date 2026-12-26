@@ -98,7 +98,7 @@ function appShellRewrites(): Plugin {
     configurePreviewServer: (server) => {
       server.middlewares.use((req, _res, next) => {
         const [pathname, query] = (req.url ?? "").split("?", 2);
-        // Vercel serves files before rewrites, so a prerendered page (/expocit/sources) wins.
+        // Vercel serves files before rewrites, so a prerendered page wins.
         if (existsSync(path.join(outDir, pathname, "index.html"))) return next();
         const route = routes.find(({ pattern }) => pattern.test(pathname));
         if (route) req.url = `${route.destination}${query === undefined ? "" : `?${query}`}`;
@@ -243,6 +243,9 @@ export default defineConfig(({ mode }) => {
     // Narrows dev prebundling to the SPA entry. Without this, Vite crawls every
     // HTML file under the root, including the static guide pages in public/.
     entries: ['index.html', 'embed/debate-timer/index.html'],
+    // Source maps of the prebundled packages were 35 MB of the 51 MB dev cache in
+    // every worktree. The bundles are not minified, and src/ keeps its own maps.
+    esbuildOptions: { sourcemap: false },
   },
   resolve: {
     alias: {

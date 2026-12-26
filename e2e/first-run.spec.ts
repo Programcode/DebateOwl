@@ -180,3 +180,20 @@ for (const locale of ['en', 'hu'] as const) {
     await expect.poll(() => backend.aiDebateIds).toEqual([backend.debates[0].id]);
   });
 }
+
+test('a tour whose file cannot load leaves the app usable', async ({ page }) => {
+  await freshStart(page, 'en', false);
+  let attempts = 0;
+  await page.route('**/src/components/features/onboarding/OnboardingTour.tsx*', async (route) => {
+    attempts += 1;
+    await route.fulfill({ status: 503, contentType: 'text/plain', body: 'chunk unavailable' });
+  });
+  await page.goto('/app', { waitUntil: 'domcontentloaded' });
+
+  // The first failure reloads the page once; the second one is final.
+  await expect.poll(() => attempts, { timeout: 15_000 }).toBe(2);
+  const card = page.getByTestId('home-current-debate');
+  await card.getByRole('button', { name: 'Start debate' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Motion')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Unable to load this page' })).toHaveCount(0);
+});

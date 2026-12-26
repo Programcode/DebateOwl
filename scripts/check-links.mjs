@@ -10,8 +10,8 @@ const DIST = 'dist';
 const SITE_ORIGIN = JSON.parse(readFileSync('src/config/site.json', 'utf8')).origin;
 const MIN_INBOUND = 3;
 const MIN_HOME_LINKS = 15;
-// Pages that are linked from the footer or one source page on purpose, not guides that need readers.
-const EXEMPT = new Set(['/terms', '/privacy', '/expocit/sources']);
+// Pages that are linked from the footer on purpose, not guides that need readers.
+const EXEMPT = new Set(['/terms', '/privacy']);
 
 const sitemap = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => new URL(loc).pathname);

@@ -1,14 +1,17 @@
 import { z } from 'zod';
+import {
+  MAX_CROSSFIRE_RESOLUTION_CHARS,
+  MAX_CROSSFIRE_ARGUMENT_CHARS,
+  MAX_CROSSFIRE_SEED_QUESTIONS,
+  MAX_CROSSFIRE_TURN_CHARS,
+  MAX_CROSSFIRE_TRANSCRIPT_TURNS,
+  MAX_CROSSFIRE_TRANSCRIPT_CHARS,
+  MAX_CROSSFIRE_REPLY_CHARS,
+  MAX_CROSSFIRE_DEBRIEF_ITEMS,
+} from '../contract/crossfire-limits';
 import { SpeechDeliverySchema } from '../voice/delivery';
 
-export const MAX_CROSSFIRE_RESOLUTION_CHARS = 500;
-export const MAX_CROSSFIRE_ARGUMENT_CHARS = 16_000;
-export const MAX_CROSSFIRE_SEED_QUESTIONS = 10;
-export const MAX_CROSSFIRE_TURN_CHARS = 2_000;
-export const MAX_CROSSFIRE_TRANSCRIPT_TURNS = 40;
-export const MAX_CROSSFIRE_TRANSCRIPT_CHARS = 24_000;
-export const MAX_CROSSFIRE_REPLY_CHARS = 2_500;
-export const MAX_CROSSFIRE_DEBRIEF_ITEMS = 8;
+export * from '../contract/crossfire-limits';
 export const CROSSFIRE_DURATION_OPTIONS = [180, 300, 480] as const;
 
 const boundedText = (minimum: number, maximum: number) => z.string().trim().min(minimum).max(maximum);

@@ -872,7 +872,8 @@
     "pricingGuide": "Árak részletei",
     "compareTools": "MI-alapú vitaeszközök összehasonlítása",
     "aiDebate": "MI-vita",
-    "aiDebatePartner": "MI-vitapartner"
+    "aiDebatePartner": "MI-vitapartner",
+    "dailyMotion": "Napi vitatéma"
   },
   "announcements": {
     "regionLabel": "Közlemény",
@@ -1051,6 +1052,7 @@
       "how-to-prepare-for-a-debate-with-ai": "Hogyan készülj fel egy vitára MI-vel",
       "chatgpt-vs-claude-for-debate": "ChatGPT vagy Claude vitára",
       "best-ai-for-public-forum": "A legjobb MI Public Forumhoz",
+      "best-ai-for-debate-formats": "Gyakorlás MI-vel vitaformátumonként",
       "debateowl-vs-claude": "{{product}} vagy Claude",
       "debateowl-vs-publicforumai": "{{product}} vagy PublicForumAI",
       "debateowl-vs-gemini": "{{product}} vagy Gemini",
@@ -1124,10 +1126,6 @@
     "needsSource": "Forrás szükséges",
     "evidence": "Bizonyíték:",
     "searchSuggestion": "Keresési javaslat:",
-    "exportedGdocs": "Eset exportálva Google Docs-ba!",
-    "open": "Megnyitás",
-    "exportFailed": "Nem sikerült exportálni Google Docs-ba",
-    "exportError": "Váratlan hiba történt az exportálás során",
     "copiedToClipboard": "Vágólapra másolva",
     "copyFailed": "Nem sikerült a vágólapra másolni",
     "undo": "Visszavonás",
@@ -1215,14 +1213,6 @@
       "strategic": "Stratégiai"
     },
     "discuss": "Megvitatás",
-    "exportedDocx": "Támadás elemzés exportálva DOCX-ba!",
-    "exportedGdocs": "Támadás elemzés exportálva Google Docs-ba!",
-    "exportedPdf": "Támadás elemzés exportálva PDF-be!",
-    "exportFailedDocx": "Nem sikerült exportálni DOCX-ba",
-    "exportFailedPdf": "Nem sikerült exportálni PDF-be",
-    "open": "Megnyitás",
-    "exportFailedGdocs": "Nem sikerült exportálni Google Docs-ba",
-    "exportError": "Váratlan hiba történt az exportálás során",
     "weaknessesCount_one": "{{count}} probléma található, súlyosság szerint rendezve",
     "weaknessesCount_other": "{{count}} probléma található, súlyosság szerint rendezve",
     "resultTitle": "Kritika",
@@ -1250,6 +1240,11 @@
     "submit": "Ötletelés indítása"
   },
   "brainstormResults": {
+    "strength": {
+      "strong": "Erős",
+      "moderate": "Közepes",
+      "weak": "Gyenge"
+    },
     "clarification": "Pontosítás szükséges",
     "clarificationDesc": "Válaszolj ezekre a kérdésekre a jobb eredményekért",
     "top5": "Az 5 legerősebb érvelési szög",
@@ -1264,12 +1259,6 @@
     "untitled": "Névtelen ötlet",
     "tradeoffs": "Kompromisszumok:",
     "discuss": "Ötletek megvitatása",
-    "exportedDocx": "Ötletelés exportálva DOCX-ba!",
-    "exportFailedDocx": "Nem sikerült exportálni DOCX-ba",
-    "exportedGdocs": "Ötletelés exportálva Google Docs-ba!",
-    "open": "Megnyitás",
-    "exportFailedGdocs": "Nem sikerült exportálni Google Docs-ba",
-    "exportError": "Váratlan hiba történt az exportálás során",
     "noIdeasDesc": "Próbálj pontosabb tételt vagy más kimeneti formátumot, majd ötletelj újra.",
     "noIdeasTitle": "Nem születtek ötletek",
     "resultTitle": "Szempontok"
@@ -1296,8 +1285,6 @@
   "factoidsResults": {
     "verificationStatus": "Ellenőrzési állapot",
     "verified": "Ellenőrzött",
-    "unverified": "Nem ellenőrzött",
-    "pending": "Függőben",
     "importantNotes": "Fontos megjegyzések",
     "factoids": "Tény",
     "factoidsDesc": "Bizonyítékok hivatkozásokkal",
@@ -1315,12 +1302,6 @@
     "saveToLibrary": "Mentés a könyvtárba",
     "saveClaimToLibrary": "„{{claim}}” mentése a könyvtárba",
     "discuss": "Bizonyítékok megvitatása",
-    "exportedDocx": "Tények exportálva DOCX-ba!",
-    "exportFailedDocx": "Nem sikerült exportálni DOCX-ba",
-    "exportedGdocs": "Tények exportálva Google Docs-ba!",
-    "open": "Megnyitás",
-    "exportFailedGdocs": "Nem sikerült exportálni Google Docs-ba",
-    "exportError": "Váratlan hiba történt az exportálás során",
     "noVerified": "Nem találtunk megfelelő, ellenőrzött forrásokat. Próbálj más forrástípust vagy hosszabb időszakot.",
     "useSuggestion": "Keresés erre",
     "resultTitle": "Bizonyítékok",
@@ -1482,7 +1463,6 @@
     "debateCurrentDesc": "A DebateOwl-ban minden az aktuális vitádhoz tartozik: a tételéhez, a forrásaihoz és az eredményeidhez. Itt nyithatod meg vagy cserélheted le."
   },
   "debateOwlIntro": {
-    "greeting": "Szia, én vagyok a DebateOwl!",
     "greetingNamed": "Szia, {{name}} vagyok!",
     "newLook": "A DebateLab új külsőt kapott.",
     "company": "Veled leszek, amíg valami betöltődik.",
@@ -1867,8 +1847,9 @@
   "aboutPage": {
     "title": "A {{product}} bemutatása",
     "question": "Mi az a {{product}}?",
-    "answer": "A <home>{{product}}</home> MI-alapú vitafelkészítő és gyakorló alkalmazás diákoknak és versenyzőknek. Segít megírni az esetet, megtalálni egy érvelés gyenge pontjait, hivatkozásokkal ellátott bizonyítékot keresni, és időre gyakorolni egy MI-ellenféllel.",
-    "notThis": "A {{product}} vitaalkalmazás diákoknak, nem sport- vagy gépilátás-termék. A <press>sajtóanyagban</press> megtalálod a rövid adatokat és a logót.",
+    "answer": "A diákok a <home>{{product}}</home> segítségével érveket dolgozhatnak ki, megkereshetik az érvelés gyenge pontjait, és időre gyakorolhatják a beszédeiket egy MI-ellenféllel.",
+    "debateAiHeading": "A {{product}} és a DebateAI ugyanaz?",
+    "debateAiAnswer": "Nem. Ha a tanárod a {{product}} időmérőjét vagy jegyzetlapját ajánlotta, mindkettőt megtalálod az <tools>ingyenes vitaeszközök</tools> között. A DebateAI napi kérdését a <other>debateai.org</other> oldalon találod.",
     "makerHeading": "Ki üzemelteti a {{product}}-t",
     "maker": "A {{product}}-t Gáborjáni Ádám, egy magyarországi független diákfejlesztő üzemelteti. A Pi-Stack (<pistack>pi-stack.org</pistack>) az a név, amelyen a projektjeit közzéteszi, a <github>Programcode</github> pedig a GitHub-felhasználóneve. Kapcsolat: <email>{{email}}</email>.",
     "nameHeading": "A név",
@@ -1902,7 +1883,7 @@
     "logoPng": "A logó letöltése PNG-ben (512 × 512)",
     "logoSvg": "A logó letöltése SVG-ben",
     "notHeading": "Nem összetévesztendő",
-    "not": "A {{product}} nem azonos az Owl AI-jal (owl.ai), amely valós idejű gépi látás platform sporthoz, és a debatelab.ai-jal sem, amely egy másik vitagyakorló termék. Átnevezése előtt a {{product}} DebateLab néven a debate.pi-stack.org címen futott, nem a debatelab.ai-n."
+    "not": "A {{product}} korábban DebateLab néven működött a debate.pi-stack.org címen. A debatelab.ai, az owl.ai sportplatform és a <about>DebateAI</about> külön szolgáltatások."
   },
   "contactPage": {
     "title": "Kapcsolat",
@@ -1945,6 +1926,9 @@
     "p11": "Kérdésed van ezekkel a feltételekkel kapcsolatban? Írj nekünk: <contact>{{contactEmail}}</contact>. Adatvédelmi kérdésekkel vagy adatkérésekkel ide írj: <privacy>{{privacyEmail}}</privacy>."
   },
   "export": {
+    "done": "Exportálás kész: {{format}}",
+    "failed": "Nem sikerült az exportálás ({{format}}). Próbáld újra.",
+    "open": "Megnyitás",
     "generatedBy": "A DebateOwl készítette",
     "page": "Oldal",
     "of": "/",
@@ -2157,6 +2141,7 @@
       "aiOffline": "Csatlakozz újra, hogy az ellenfél válaszolhasson. Az átiratod biztonságban van.",
       "judgeOffline": "Csatlakozz újra a forduló értékeléséhez. Az átiratod biztonságban van.",
       "backToWorkspace": "Vissza a munkaterülethez",
+      "backToTools": "Vissza az Eszközökhöz",
       "draftSavedNotice": "A piszkozatok ezen a böngészőfülön mentődnek",
       "connected": "Csatlakozva",
       "offlineDraft": "Offline vagy. A piszkozat helyben mentve.",
@@ -2365,11 +2350,6 @@
     "heading": "Az oldal nem tölthető be",
     "reload": "Újratöltés",
     "home": "Ugrás a kezdőlapra"
-  },
-  "sourcesPage": {
-    "title": "Források",
-    "intro": "Az alábbi forrásokat használtuk fel a DebateOwl kutatása és fejlesztése során. A szerző vezetékneve vagy az intézmény neve szerint, ábécérendben, az APA-hivatkozási szabályok alapján szerepelnek.",
-    "references": "Hivatkozások"
   },
   "sourceQuality": {
     "researchedSources": "Kutatási források",
@@ -2679,10 +2659,6 @@
       "title": "Adatvédelmi tájékoztató | {{brand}}",
       "description": "Hogyan gyűjti, használja, tárolja és osztja meg a {{brand}} az adataidat, hogyan dolgozza fel az MI-kéréseket, és milyen jogaid vannak."
     },
-    "sources": {
-      "title": "Források | {{brand}}",
-      "description": "A {{brand}} kutatása és fejlesztése során felhasznált források, a szerző vezetékneve vagy az intézmény neve szerint betűrendben."
-    },
     "notFound": {
       "title": "Az oldal nem található | {{brand}}",
       "description": "Ez az oldal nem létezik a {{brand}} webhelyén."
@@ -2722,6 +2698,10 @@
     "aiDebate": {
       "title": "MI-vitapartner: vitázz egy MI-ellenféllel | {{brand}}",
       "description": "Vitázz egy MI-vel, amely a másik oldalt képviseli. Próbálj ki egy ingyenes kört fiók nélkül, majd gyakorolj teljes, időzített köröket 3 napos próbával."
+    },
+    "dailyMotion": {
+      "title": "Napi vitatéma és archívum | {{brand}}",
+      "description": "Válassz 30 téma közül Public Forum, Lincoln-Douglas vagy iskolai vitához. Vesd össze a két oldal érveit, és gyakorolj az időmérővel."
     }
   },
   "validation": {

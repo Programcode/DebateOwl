@@ -33,7 +33,7 @@ npm ci
 
 The repository is an npm workspace: `npm ci` at the root installs the web app and every package under `packages/`, and links `@debatelab/core` into `node_modules`. Run every script from the root.
 
-New T3 Code worktrees run [`scripts/dev/install.sh`](../scripts/dev/install.sh) instead. On Linux it hard-links `node_modules` from a snapshot of an earlier `npm ci` for the same lockfile, which takes about 2 seconds instead of 40. The linked files are read-only because every worktree shares them; to edit a dependency in place while debugging, run `npm ci` first.
+New T3 Code worktrees run [`scripts/dev/install.sh`](../scripts/dev/install.sh) instead; run it yourself after `git worktree add` or a lockfile change. On Linux it hard-links `node_modules` from a snapshot of an earlier `npm ci` for the same lockfile, which takes about 2 seconds instead of 40 and 20 MB instead of 835. In a worktree, `npm ci` and `npm install` also end by linking what they can ([`share-modules.mjs`](../scripts/dev/share-modules.mjs)). The linked files are read-only because every worktree shares them; to edit a dependency in place while debugging, replace the file with a copy first (`cp f f.tmp && mv -f f.tmp f && chmod u+w f`).
 
 ## Start the client
 
@@ -192,6 +192,10 @@ Choose a free explicit development port. Do not point browser automation at an u
 ### Browser tests attach to old state
 
 Use the required `CI=1`, `PORT`, and `PLAYWRIGHT_BASE_URL` values. Playwright sets `reuseExistingServer: false`.
+
+### Browser tests fail with `ERR_NETWORK_CHANGED`
+
+Another Docker container started or stopped while Chrome was loading the page. `verify.sh drive`, `npm run verify` and the full database gate already guard against it. When you run Playwright directly, put `python3 scripts/dev/lib/steady-network.py` in front of the command.
 
 ### Local Supabase will not start
 

@@ -188,4 +188,4 @@ FAKE_OPENROUTER_URL="$FAKE_OPENROUTER_URL" \
 LIVE_MODEL="$LIVE_MODEL" \
 DEMO_CODE_PEPPER="$(sed -n 's/^DEMO_CODE_PEPPER=//p' scripts/dev/workspace-test.env)" \
 PLAYWRIGHT_BASE_URL="$app_origin" \
-  bash "$DIR/heavy.sh" npx playwright test --config=playwright.workspace.config.ts "${test_selection[@]}"
+  bash "$DIR/heavy.sh" python3 "$DIR/lib/steady-network.py" npx playwright test --config=playwright.workspace.config.ts "${test_selection[@]}"

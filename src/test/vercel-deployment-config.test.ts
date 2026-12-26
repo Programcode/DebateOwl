@@ -88,7 +88,7 @@ describe("Vercel frontend deployment configuration", () => {
     const config = loadConfig();
 
     expect(config.rewrites).toEqual(
-      ["/app", "/app/:path*", "/login", "/auth/callback", "/share/:path*", "/expocit/sources"]
+      ["/app", "/app/:path*", "/login", "/auth/callback", "/share/:path*"]
         .map((source) => ({ source, destination: "/app-shell.html" })),
     );
     // Rewrite sources match exactly, so /app/settings/ must first lose its slash.
@@ -112,7 +112,7 @@ describe("Vercel frontend deployment configuration", () => {
     expect(pattern.test("/sw.js")).toBe(false);
   });
 
-  it("permanently redirects the retired brand pages to the landing page", () => {
+  it("permanently redirects the retired brand and event pages to the landing page", () => {
     const config = loadConfig();
 
     const pages = "debatelab|debate-lab|debatelab-ai|debatelab-app|what-is-debatelab|debatelab-by-programcode|about-debatelab";
@@ -122,6 +122,7 @@ describe("Vercel frontend deployment configuration", () => {
       destination: "/",
       statusCode: 301,
     })));
+    expect(config.redirects).toContainEqual({ source: "/expocit/sources", destination: "/", statusCode: 301 });
   });
 
   it("301s the renamed /debatelab-* pages to /debateowl-*, with or without a locale prefix or trailing slash", () => {
@@ -204,7 +205,7 @@ describe("Vercel frontend deployment configuration", () => {
       "/ai-vs-traditional-debate-prep": "/ai-debate-practice",
     };
     const guideRedirects = (loadConfig().redirects ?? [])
-      .filter((rule) => !rule.source.startsWith("/:page(") && !rule.source.startsWith("/:locale(") && !rule.has);
+      .filter((rule) => !rule.source.startsWith("/:page(") && !rule.source.startsWith("/:locale(") && !rule.has && rule.destination !== "/");
     const retired = new Set(Object.keys(retiredGuides));
     const pages = readdirSync(resolve(process.cwd(), "public"), { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(resolve(process.cwd(), "public", entry.name, "index.html")))
@@ -265,7 +266,6 @@ describe("Vercel frontend deployment configuration", () => {
     expect(indexHtml).not.toContain('// Prevent flash of wrong theme');
     expect(themeBootstrap).toContain("document.documentElement.classList.add('app-shell')");
     expect(themeBootstrap).toContain("pathname === '/login'");
-    expect(themeBootstrap).toContain("pathname === '/expocit/sources'");
     expect(themeBootstrap).toContain("noindex, nofollow");
     expect(themeBootstrap).toContain('window.__showDebateBootstrapError = showBootstrapError');
     expect(themeBootstrap).toContain("debate-trainer-settings");
@@ -376,13 +376,12 @@ describe("Vercel frontend deployment configuration", () => {
     },
   );
 
-  it("indexes the public sources page and noindexes the app shell document", () => {
+  it("indexes the home page and noindexes the app shell document", () => {
     const config = loadConfig();
     const indexHtml = readProjectFile("index.html");
     const prerender = readProjectFile("scripts/prerender.mjs");
     const publicRobots = "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1";
 
-    expect(headersAt(config, "/expocit/sources")).not.toHaveProperty("X-Robots-Tag");
     expect(headersAt(config, "/")).not.toHaveProperty("X-Robots-Tag");
     expect(headersAt(config, "/app")).toMatchObject({ "X-Robots-Tag": "noindex, nofollow" });
     expect(indexHtml).toContain('<meta name="robots" content="noindex, nofollow" />');
@@ -444,7 +443,7 @@ describe("Vercel frontend deployment configuration", () => {
     const deleted = html?.transforms?.filter((transform) => transform.op === "delete").map((transform) => transform.target?.key);
     expect(deleted).toEqual(["access-control-allow-origin", "Access-Control-Allow-Origin"]);
     const pattern = new RegExp(html?.src ?? "$^");
-    for (const path of ["/", "/app", "/login", "/share/abc", "/expocit/sources", "/terms", "/index.html", "/online-debate-timer"]) {
+    for (const path of ["/", "/app", "/login", "/share/abc", "/terms", "/index.html", "/online-debate-timer"]) {
       expect(pattern.test(path), path).toBe(true);
     }
     for (const path of ["/favicon.png", "/hero-visual.jpg", "/assets/main.js", "/theme-init.js", "/sw.js", "/robots.txt", "/_vercel/insights/script.js"]) {

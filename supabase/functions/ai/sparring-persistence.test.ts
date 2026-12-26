@@ -4,8 +4,6 @@ import {
   completeClaimedSparringScoreSession,
   createSparringSpeechIntegrityToken,
   deriveSparringIntegritySecret,
-  normalizeSparringOutput,
-  parseSparringProviderOutput,
   parseSparringRequest,
   verifySparringTranscriptIntegrity,
   type SparringRequest,
@@ -46,17 +44,8 @@ const request: SparringRequest = {
 
 const DATABASE_REQUEST_STARTED_AT = "2026-08-30T12:34:56.000Z";
 
-function scorecardFields() {
-  return {
-    keyMoments: ["The first clash"],
-    improvementAreas: ["Make the warrant explicit"],
-    winner: "ai",
-    verdict: "AI edge",
-  };
-}
-
-Deno.test("normalizes misplaced score fields and derives totals and winner", () => {
-  const raw = {
+Deno.test("derives totals and winner from the category scores", () => {
+  const checked = checkSparringProviderOutput({
     action: "score",
     scorecard: {
       userScore: 1,
@@ -68,52 +57,17 @@ Deno.test("normalizes misplaced score fields and derives totals and winner", () 
         { name: "Strategy", userScore: 20, aiScore: 13, feedback: "Strategy feedback" },
       ],
       overallFeedback: "The user controlled the comparison.",
+      keyMoments: ["The first clash"],
+      improvementAreas: ["Make the warrant explicit"],
+      winner: "ai",
+      verdict: "AI edge",
     },
-    ...scorecardFields(),
-  };
-  const normalized = normalizeSparringOutput(raw, "score");
-  const parsed = parseSparringProviderOutput(normalized, "score");
-  if (!parsed || parsed.action !== "score") throw new Error("normalized scorecard was rejected");
-  if (parsed.scorecard.userScore !== 80 || parsed.scorecard.aiScore !== 52 || parsed.scorecard.winner !== "user") {
+  }, "score");
+  if (!checked.ok || checked.value.action !== "score") throw new Error("the scorecard was rejected");
+  const { userScore, aiScore, winner } = checked.value.scorecard;
+  if (userScore !== 80 || aiScore !== 52 || winner !== "user") {
     throw new Error("scorecard totals or winner were not derived from categories");
   }
-  if (!normalized || typeof normalized !== "object" || Array.isArray(normalized)) throw new Error("normalized output was not an object");
-  for (const field of ["keyMoments", "improvementAreas", "winner", "verdict"]) {
-    if (field in normalized) throw new Error(`top-level score field was not removed: ${field}`);
-  }
-});
-
-Deno.test("repairs a stray overallFeedback and object list items, the shapes Sonnet returns", () => {
-  const raw = {
-    action: "score",
-    scorecard: {
-      userScore: 0,
-      aiScore: 0,
-      categories: [
-        { name: "Logic", userScore: 20, aiScore: 10, feedback: "Logic feedback" },
-        { name: "Evidence", userScore: 20, aiScore: 15, feedback: "Evidence feedback" },
-        { name: "Delivery", userScore: 20, aiScore: 14, feedback: "Delivery feedback" },
-        { name: "Strategy", userScore: 20, aiScore: 13, feedback: "Strategy feedback" },
-      ],
-      keyMoments: [{ moment: "Con R1 dropped the cost warrant" }, { text: "Pro R2 weighed probability" }, "A plain moment"],
-      improvementAreas: [{ description: "Signpost the second contention" }],
-      winner: "user",
-      verdict: "User edge",
-    },
-    overallFeedback: "The user controlled the comparison.",
-  };
-  const parsed = parseSparringProviderOutput(normalizeSparringOutput(raw, "score"), "score");
-  if (!parsed || parsed.action !== "score") throw new Error("the repaired scorecard was rejected");
-  if (parsed.scorecard.overallFeedback !== "The user controlled the comparison.") throw new Error("overallFeedback was not moved into the scorecard");
-  if (JSON.stringify(parsed.scorecard.keyMoments) !== JSON.stringify(["Con R1 dropped the cost warrant", "Pro R2 weighed probability", "A plain moment"])) {
-    throw new Error(`keyMoments were not flattened: ${JSON.stringify(parsed.scorecard.keyMoments)}`);
-  }
-  if (parsed.scorecard.improvementAreas[0] !== "Signpost the second contention") throw new Error("improvementAreas were not flattened");
-
-  // An object without a known text field is not guessed at.
-  const unknownItem = { ...raw, scorecard: { ...raw.scorecard, keyMoments: [{ note: "?" }] } };
-  const checked = checkSparringProviderOutput(normalizeSparringOutput(unknownItem, "score"), "score");
-  if (checked.ok || checked.path !== "scorecard.keyMoments[0]") throw new Error(`unexpected result: ${JSON.stringify(checked)}`);
 });
 
 Deno.test("a rejected reply names the failing field and never echoes the model's text", () => {
@@ -292,7 +246,6 @@ Deno.test("signs AI turns and rejects changed provider-authored content", async 
     speeches: signedSpeeches,
   };
   if (!(await verifySparringTranscriptIntegrity(signedRequest, userId, secret))) throw new Error("valid signed turn was rejected");
-  if (!(await verifySparringTranscriptIntegrity(signedRequest, userId, ["new-secret", secret]))) throw new Error("legacy signed turn was rejected during key rotation");
   const tampered = {
     ...signedRequest,
     speeches: signedRequest.speeches.map((speech, index) => index === 1 ? { ...speech, content: `${speech.content} changed` } : speech),
@@ -379,4 +332,15 @@ Deno.test("claim conflicts fail closed across users but return the same owner's 
   const attackerId = "00000000-0000-4000-8000-000000000003";
   const attacker = await claimSparringScoreSession(makeDatabase(attackerId), request, attackerId);
   if (attacker.status !== "conflict") throw new Error("cross-user UUID collision did not fail closed");
+});
+
+Deno.test("line breaks in a speech become spaces, so sentences are not glued together", () => {
+  const checked = checkSparringProviderOutput({
+    action: "respond",
+    speech: { content: "First point ends here.\nSecond point starts.\r\n\r\nThird.", strategy: "Press.", targetedPoints: [] },
+  }, "respond");
+  const output = checked.ok ? checked.value : undefined;
+  if (output?.action !== "respond" || output.speech.content !== "First point ends here. Second point starts. Third.") {
+    throw new Error(`line breaks were lost: ${JSON.stringify(output)}`);
+  }
 });

@@ -6,35 +6,37 @@ import { readCase, sourceLine } from '@debatelab/core/ai/case-view';
 
 // Plain-text versions of tool results for the Clipboard button, in what each result view shows.
 
-export function caseText(result: GenerateOutput): string {
+export function caseText(result: GenerateOutput, t: TFunction): string {
   const view = readCase(result);
   const lines: string[] = [];
-  const block = (title: string, body: string[]) => {
-    if (!body.length) return;
+  const block = (title: string, body: Array<string | false | null | undefined>) => {
+    const written = body.filter(Boolean);
+    if (!written.length) return;
     if (lines.length) lines.push('');
-    lines.push(title, ...body);
+    lines.push(title.toUpperCase(), ...written.map((line) => `  ${line}`));
   };
-  block('OPENING:', [
+  const labelled = (key: string, value: string | null | undefined) => value && `${t(`export.${key}`)}: ${value}`;
+  block(t('export.opening'), [
     view.opening.hook,
-    view.opening.definition && `What we mean: ${view.opening.definition}`,
+    labelled('definition', view.opening.definition),
     view.opening.roadmap,
-    view.legacy.framework && `How to judge this debate: ${view.legacy.framework}`,
-    view.legacy.burdenOfProof && `What we have to show: ${view.legacy.burdenOfProof}`,
-  ].filter((line): line is string => Boolean(line)).map((line) => `  ${line}`));
+    labelled('legacyJudgeBy', view.legacy.framework),
+    labelled('legacyMustShow', view.legacy.burdenOfProof),
+  ]);
   view.arguments.forEach((argument, i) => {
-    block(`ARGUMENT ${i + 1}: ${argument.title ?? argument.point}`, [
-      argument.title && argument.point && `  Point: ${argument.point}`,
-      argument.explanation && `  Explanation: ${argument.explanation}`,
-      argument.evidence && `  Evidence: ${argument.evidence}`,
-      argument.whyItMatters && `  Why it matters: ${argument.whyItMatters}`,
-    ].filter((line): line is string => Boolean(line)));
+    block(`${t('export.argumentNumber', { number: i + 1 })}: ${argument.title ?? argument.point}`, [
+      argument.title && labelled('point', argument.point),
+      labelled('explanation', argument.explanation),
+      labelled('evidence', argument.evidence),
+      labelled('whyItMatters', argument.whyItMatters),
+    ]);
   });
-  view.reinforce.forEach((item, i) => block(`BACKING UP ${item.argument || `ARGUMENT ${i + 1}`}:`, [`  ${item.text}`]));
-  block('WHY WE WIN:', view.whyWeWin.map((reason, i) => `  ${i + 1}. ${reason}`));
-  block('IF THEY SAY...', view.ifTheySay.map((answer) =>
-    `  "${answer.theySay}" -> ${answer.weAnswer}${answer.inRound ? ` ${answer.inRound}` : ''}${answer.source ? ` (${answer.source})` : ''}`));
-  if (view.closingLine) block('CLOSING LINE:', [`  ${view.closingLine}`]);
-  block('SOURCES:', view.sources.map((source) => `  - ${sourceLine(source)}`));
+  block(t('export.reinforce'), view.reinforce.map((item) => (item.argument ? `${item.argument}: ${item.text}` : item.text)));
+  block(t('export.whyWeWin'), view.whyWeWin.map((reason, i) => `${i + 1}. ${reason}`));
+  block(t('export.ifTheySay'), view.ifTheySay.map((answer) =>
+    `"${answer.theySay}" -> ${answer.weAnswer}${answer.inRound ? ` ${answer.inRound}` : ''}${answer.source ? ` (${answer.source})` : ''}`));
+  block(t('export.closingLine'), [view.closingLine]);
+  block(t('export.sources'), view.sources.map((source) => `- ${sourceLine(source)}`));
   return lines.join('\n');
 }
 

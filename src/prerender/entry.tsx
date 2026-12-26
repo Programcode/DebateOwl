@@ -21,7 +21,10 @@ import ContactPage from '@/pages/ContactPage';
 import PressPage from '@/pages/PressPage';
 import AiDebatePage from '@/pages/AiDebatePage';
 import NotFound from '@/pages/NotFound';
-import SourcesPage from '@/pages/SourcesPage';
+import DailyMotionArchivePage from '@/pages/DailyMotionArchivePage';
+import { DailyMotionRoutes } from '@/pages/DailyMotionPage';
+import { dailyMotionHead } from '@/lib/daily-motion/pages';
+import { dailyMotions } from '@/lib/daily-motion/schedule';
 import { PRACTICE_TOOLS, PREPARE_TOOLS, PREP_MODE_COUNT, UTILITY_TOOLS } from '@/components/features/tools/tool-links';
 import { TOOL_PAGES } from './tool-pages';
 
@@ -181,7 +184,7 @@ function localizedLandingStructuredData(head: PageHead, language: PageLanguage, 
 }
 
 /** Home, then the page: the trail the guides and tool pages already carry. */
-function breadcrumbList(route: '/terms' | '/privacy' | '/about' | '/contact' | '/press' | '/expocit/sources', name: string) {
+function breadcrumbList(route: '/terms' | '/privacy' | '/about' | '/contact' | '/press', name: string) {
   return {
     '@type': 'BreadcrumbList',
     itemListElement: [
@@ -202,7 +205,7 @@ function legalStructuredData(route: '/terms' | '/privacy', page: 'termsPage' | '
 }
 
 // The day each page's copy last changed; move it when its text does.
-const PAGE_MODIFIED = { '/about': '2026-11-03', '/contact': '2026-10-28', '/press': '2026-11-03' };
+const PAGE_MODIFIED = { '/about': '2026-12-26', '/contact': '2026-10-28', '/press': '2026-12-26' };
 
 /**
  * /about as an AboutPage and /press as a WebPage, each about the Organization,
@@ -265,6 +268,28 @@ async function localizedPages(landingModified: string | undefined): Promise<Prer
   return pages;
 }
 
+function dailyMotionPages(): PrerenderedPage[] {
+  return [
+    {
+      route: '/motion',
+      file: 'motion/index.html',
+      module: 'src/pages/DailyMotionArchivePage.tsx',
+      head: PAGE_HEADS['/motion'],
+      body: render('/motion', DailyMotionArchivePage),
+    },
+    ...dailyMotions.map((day) => {
+      const head = dailyMotionHead(day);
+      return {
+        route: head.canonicalPath!,
+        file: `${head.canonicalPath!.slice(1)}/index.html`,
+        module: 'src/pages/DailyMotionPage.tsx',
+        head,
+        body: render(head.canonicalPath!, DailyMotionRoutes),
+      };
+    }),
+  ];
+}
+
 const alternatesOf = (route: string) => (isLocalizedRoute(route) ? { alternates: hreflangAlternates(route) } : {});
 
 /**
@@ -273,6 +298,8 @@ const alternatesOf = (route: string) => (isLocalizedRoute(route) ? { alternates:
  */
 export async function prerenderPages({ landingModified }: { landingModified?: string }): Promise<PrerenderedPage[]> {
   await i18n.changeLanguage('en');
+  // First: the landing page and the tool pages show the day the build is for.
+  const dailyMotions = dailyMotionPages();
   return [
     {
       ...alternatesOf('/'),
@@ -315,6 +342,8 @@ export async function prerenderPages({ landingModified }: { landingModified?: st
       head: PAGE_HEADS['/ai-debate'],
       body: render('/ai-debate', AiDebatePage),
     },
+    // Like /ai-debate, the Daily Motion pages render their own JSON-LD in the body.
+    ...dailyMotions,
     // The tool pages render their own JSON-LD in the body.
     ...TOOL_PAGES.map(({ route, module, Page }) => ({
       ...alternatesOf(route),
@@ -324,17 +353,6 @@ export async function prerenderPages({ landingModified }: { landingModified?: st
       head: PAGE_HEADS[route],
       body: render(route, Page),
     })),
-    {
-      route: '/expocit/sources',
-      file: 'expocit/sources/index.html',
-      module: 'src/pages/SourcesPage.tsx',
-      head: PAGE_HEADS['/expocit/sources'],
-      body: render('/expocit/sources', SourcesPage),
-      structuredData: {
-        '@context': 'https://schema.org',
-        '@graph': [webPage('/expocit/sources', undefined), breadcrumbList('/expocit/sources', i18n.t('sourcesPage.title'))],
-      },
-    },
     {
       route: '*',
       file: '404.html',

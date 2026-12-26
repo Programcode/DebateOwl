@@ -872,7 +872,8 @@
     "pricingGuide": "Pricing details",
     "compareTools": "Compare AI debate tools",
     "aiDebate": "AI debate",
-    "aiDebatePartner": "AI debate partner"
+    "aiDebatePartner": "AI debate partner",
+    "dailyMotion": "Daily motion"
   },
   "announcements": {
     "regionLabel": "Announcement",
@@ -1051,6 +1052,7 @@
       "how-to-prepare-for-a-debate-with-ai": "How to prepare for a debate with AI",
       "chatgpt-vs-claude-for-debate": "ChatGPT vs Claude for debate",
       "best-ai-for-public-forum": "Best AI for Public Forum",
+      "best-ai-for-debate-formats": "AI practice by debate format",
       "debateowl-vs-claude": "{{product}} vs Claude",
       "debateowl-vs-publicforumai": "{{product}} vs PublicForumAI",
       "debateowl-vs-gemini": "{{product}} vs Gemini",
@@ -1124,10 +1126,6 @@
     "needsSource": "Needs source",
     "evidence": "Evidence:",
     "searchSuggestion": "Search suggestion:",
-    "exportedGdocs": "Case exported to Google Docs!",
-    "open": "Open",
-    "exportFailed": "Failed to export to Google Docs",
-    "exportError": "An unexpected error occurred during export",
     "copiedToClipboard": "Copied to clipboard",
     "copyFailed": "Unable to copy to clipboard",
     "undo": "Undo",
@@ -1215,14 +1213,6 @@
       "strategic": "Strategic"
     },
     "discuss": "Discuss",
-    "exportedDocx": "Attack analysis exported to DOCX!",
-    "exportedGdocs": "Attack analysis exported to Google Docs!",
-    "exportedPdf": "Attack analysis exported to PDF!",
-    "exportFailedDocx": "Failed to export to DOCX",
-    "exportFailedPdf": "Failed to export to PDF",
-    "open": "Open",
-    "exportFailedGdocs": "Failed to export to Google Docs",
-    "exportError": "An unexpected error occurred during export",
     "weaknessesCount_one": "{{count}} issue found, sorted by severity",
     "weaknessesCount_other": "{{count}} issues found, sorted by severity",
     "resultTitle": "Critique",
@@ -1250,6 +1240,11 @@
     "submit": "Start brainstorming"
   },
   "brainstormResults": {
+    "strength": {
+      "strong": "Strong",
+      "moderate": "Moderate",
+      "weak": "Weak"
+    },
     "clarification": "Clarification needed",
     "clarificationDesc": "Please answer these questions for better results",
     "top5": "Top 5 argument angles",
@@ -1264,12 +1259,6 @@
     "untitled": "Untitled idea",
     "tradeoffs": "Tradeoffs:",
     "discuss": "Discuss ideas",
-    "exportedDocx": "Brainstorm exported to DOCX!",
-    "exportFailedDocx": "Failed to export to DOCX",
-    "exportedGdocs": "Brainstorm exported to Google Docs!",
-    "open": "Open",
-    "exportFailedGdocs": "Failed to export to Google Docs",
-    "exportError": "An unexpected error occurred during export",
     "noIdeasDesc": "Try a more specific motion or switch the output format, then brainstorm again.",
     "noIdeasTitle": "No ideas returned",
     "resultTitle": "Angles"
@@ -1296,8 +1285,6 @@
   "factoidsResults": {
     "verificationStatus": "Verification status",
     "verified": "Verified",
-    "unverified": "Unverified",
-    "pending": "Pending",
     "importantNotes": "Important notes",
     "factoids": "Factoids",
     "factoidsDesc": "Evidence points with citations",
@@ -1315,12 +1302,6 @@
     "saveToLibrary": "Save to Library",
     "saveClaimToLibrary": "Save {{claim}} to library",
     "discuss": "Discuss evidence",
-    "exportedDocx": "Factoids exported to DOCX!",
-    "exportFailedDocx": "Failed to export to DOCX",
-    "exportedGdocs": "Factoids exported to Google Docs!",
-    "open": "Open",
-    "exportFailedGdocs": "Failed to export to Google Docs",
-    "exportError": "An unexpected error occurred during export",
     "noVerified": "No verified matching sources were found. Try a broader source type or timeframe.",
     "useSuggestion": "Search this",
     "resultTitle": "Evidence",
@@ -1482,7 +1463,6 @@
     "debateCurrentDesc": "Everything in DebateOwl belongs to your Current Debate: its motion, its sources, and your results. Open or change it here."
   },
   "debateOwlIntro": {
-    "greeting": "Hi, I'm DebateOwl!",
     "greetingNamed": "Hi, I'm {{name}}!",
     "newLook": "DebateLab has a new look.",
     "company": "I'll keep you company while things load.",
@@ -1867,8 +1847,9 @@
   "aboutPage": {
     "title": "About {{product}}",
     "question": "What is {{product}}?",
-    "answer": "<home>{{product}}</home> is an AI debate prep and practice app for students and competitive debaters. It helps you write a case, find the weak points in an argument, research evidence with citations and practice timed rounds against an AI opponent.",
-    "notThis": "{{product}} is a debate app for students, not a sports or computer-vision product. The <press>press kit</press> has the short facts and the logo.",
+    "answer": "Students use <home>{{product}}</home> to build a case, check arguments for weak spots and practise timed speeches against an AI opponent.",
+    "debateAiHeading": "Is {{product}} the same as DebateAI?",
+    "debateAiAnswer": "No. If your coach shared a {{product}} timer or flow sheet, you can find both in our <tools>free debate tools</tools>. For DebateAI’s question of the day, visit <other>debateai.org</other>.",
     "makerHeading": "Who runs {{product}}",
     "maker": "{{product}} is run by Ádám Gáborjáni, an independent student developer in Hungary. Pi-Stack (<pistack>pi-stack.org</pistack>) is the name he publishes his projects under, and <github>Programcode</github> is his GitHub username. Contact: <email>{{email}}</email>.",
     "nameHeading": "The name",
@@ -1902,7 +1883,7 @@
     "logoPng": "Download the logo as PNG (512 × 512)",
     "logoSvg": "Download the logo as SVG",
     "notHeading": "Not to be confused with",
-    "not": "{{product}} is not Owl AI (owl.ai), a real-time computer-vision platform for sports, and it is not debatelab.ai, a separate debate practice product. Before its rename, {{product}} was DebateLab at debate.pi-stack.org, not at debatelab.ai."
+    "not": "{{product}} used to be called DebateLab at debate.pi-stack.org. It’s separate from debatelab.ai, the sports platform at owl.ai and <about>DebateAI</about>."
   },
   "contactPage": {
     "title": "Contact {{product}}",
@@ -1945,6 +1926,9 @@
     "p11": "Questions about these terms? Email <contact>{{contactEmail}}</contact>. For privacy questions or data requests, email <privacy>{{privacyEmail}}</privacy>."
   },
   "export": {
+    "done": "Exported to {{format}}",
+    "failed": "Could not export to {{format}}. Please try again.",
+    "open": "Open",
     "generatedBy": "Generated by DebateOwl",
     "page": "Page",
     "of": "of",
@@ -2157,6 +2141,7 @@
       "aiOffline": "Reconnect to let the opponent answer. Your transcript is safe.",
       "judgeOffline": "Reconnect to score this round. Your transcript is safe.",
       "backToWorkspace": "Back to workspace",
+      "backToTools": "Back to Tools",
       "draftSavedNotice": "Drafts save in this tab",
       "connected": "Connected",
       "offlineDraft": "Offline. Draft saved locally.",
@@ -2365,11 +2350,6 @@
     "heading": "Unable to load this page",
     "reload": "Reload",
     "home": "Go to home"
-  },
-  "sourcesPage": {
-    "title": "Sources",
-    "intro": "The following sources were consulted during the research and development of DebateOwl. They are listed alphabetically by author surname or institutional name, following APA citation conventions.",
-    "references": "References"
   },
   "sourceQuality": {
     "researchedSources": "Researched sources",
@@ -2679,10 +2659,6 @@
       "title": "Privacy Policy | {{brand}}",
       "description": "How {{brand}} collects, uses, stores and shares your information, how it processes AI requests, and which rights you have over your data."
     },
-    "sources": {
-      "title": "Sources | {{brand}}",
-      "description": "The books, articles and institutions consulted while researching and building {{brand}}, listed alphabetically by author or institution name."
-    },
     "notFound": {
       "title": "Page not found | {{brand}}",
       "description": "This page does not exist on {{brand}}."
@@ -2722,6 +2698,10 @@
     "aiDebate": {
       "title": "AI Debate Partner: Argue Against an AI Opponent | {{brand}}",
       "description": "Debate an AI that argues the other side. Try one free exchange with no account, then practice full timed rounds with a 3-day trial."
+    },
+    "dailyMotion": {
+      "title": "Daily debate motion and archive | {{brand}}",
+      "description": "Choose from 30 numbered topics for Public Forum, Lincoln-Douglas and school debate. Compare both sides and practise with the timer."
     }
   },
   "validation": {

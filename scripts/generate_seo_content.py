@@ -289,7 +289,8 @@ EXTRA_RELATED = {
         ("/free-vs-paid-ai-debate-tools", "Free vs paid AI debate tools: what you actually get"),
         ("/chatgpt-vs-claude-for-debate", "ChatGPT vs Claude for debate prep"),
         ("/ai-debate-tools-for-teachers", "AI debate tools for teachers"),
-        ("/best-ai-for-public-forum", "Best AI for Public Forum debate"),
+        ("/best-ai-for-public-forum", "Public Forum practice with AI"),
+        ("/best-ai-for-debate-formats", "AI practice by debate format"),
         ("/debateowl-vs-argufight", "DebateOwl vs ArguFight: which debater should pick which"),
         ("/debateowl-vs-mindduel", "DebateOwl vs MindDuel: one motion, two workflows"),
         ("/debateowl-vs-debate-ladder", "DebateOwl vs Debate Ladder"),
@@ -303,6 +304,11 @@ EXTRA_RELATED = {
         ("/debateowl-vs-debatethis", "DebateOwl vs DebateThis: a ladder game or a coach"),
         ("/debateowl-vs-kialo-edu", "DebateOwl vs Kialo Edu: argument maps and round prep in one classroom"),
     ],
+    # Each format guide links the AI tools for its format and the format hub.
+    "lincoln-douglas-debate": [("/best-ai-for-lincoln-douglas", "Lincoln-Douglas practice with AI"), ("/best-ai-for-debate-formats", "AI practice by debate format")],
+    "public-forum-debate": [("/best-ai-for-debate-formats", "AI practice by debate format")],
+    "british-parliamentary-debate": [("/best-ai-for-british-parliamentary", "British Parliamentary practice with AI"), ("/best-ai-for-debate-formats", "AI practice by debate format")],
+    "world-schools-debate": [("/best-ai-for-world-schools-debate", "World Schools practice with AI"), ("/best-ai-for-debate-formats", "AI practice by debate format")],
     "debateowl-vs-debateclub": [("/debateowl-vs-mindduel", "DebateOwl vs MindDuel: one motion, two workflows")],
     "debateowl-vs-windebate": [("/debateowl-vs-argufight", "DebateOwl vs ArguFight: which debater should pick which")],
 }
@@ -925,7 +931,11 @@ COMPARE_LINKS = [
     ("debateowl-vs-debatethis", (f"{PRODUCT} vs DebateThis", "a free ranked debate game or a coach for a set motion: four questions for a new debater choosing where to start, as of November 2026")),
     ("debateowl-vs-kialo-edu", (f"{PRODUCT} vs Kialo Edu", "for the classroom: argument mapping vs case and round prep, and one 50-minute lesson that uses both, as of November 2026")),
     ("free-vs-paid-ai-debate-tools", ("Free vs paid AI debate tools", "what free plans include and what paid AI debate tools cost, checked October 2026")),
-    ("best-ai-for-public-forum", ("Best AI for Public Forum debate", "Public Forum AI tools compared speech by speech, with prices as of October 2026")),
+    ("best-ai-for-public-forum", ("Public Forum practice with AI", "a partner drill for crossfire, summary and final focus")),
+    ("best-ai-for-debate-formats", ("AI practice by debate format", f"pick a practice drill for Lincoln-Douglas, Public Forum, British Parliamentary or World Schools, and see which formats {PRODUCT} can simulate")),
+    ("best-ai-for-lincoln-douglas", ("Lincoln-Douglas practice with AI", "the LD clock, a fairness test and a four-minute rebuttal drill")),
+    ("best-ai-for-british-parliamentary", ("British Parliamentary practice with AI", "an extension drill for four teams, a 15-minute prep routine, and POI timing")),
+    ("best-ai-for-world-schools-debate", ("World Schools practice with AI", "a prepared motion, an impromptu hour rehearsed offline, and a drill that turns six speeches into a four-minute reply")),
     ("ai-debate-tools-for-teachers", ("AI debate tools for teachers", "AI tools for classroom debate by scenario: no-signup timers, AI opponents, class tournaments and graded discussion")),
     ("how-to-prepare-for-a-debate-with-ai", ("How to prepare for a debate with AI", 'a 7-step AI prep plan with a worked R2 example of "If they say X, we answer Y" replies')),
 ]
@@ -952,7 +962,7 @@ def llms_txt():
 
 > {DEFINITION}
 
-{BRAND} runs at {BASE}/. It is a separate product from debatelab.ai. It is not Owl AI (owl.ai), a computer-vision platform for sports. {BRAND} was called {FORMERLY["name"]} ({FORMERLY["host"]}) until {long_date_dmy(FORMERLY["until"])}.
+{BRAND} runs at {BASE}/. It is separate from [DebateAI]({BASE}/about#not-debateai) at debateai.org, debatelab.ai and the sports platform at owl.ai. {BRAND} was called {FORMERLY["name"]} ({FORMERLY["host"]}) until {long_date_dmy(FORMERLY["until"])}.
 
 ## Key facts (as of {FACTS_AS_OF})
 
@@ -978,6 +988,7 @@ def llms_txt():
 - [Contact]({BASE}/contact): email {SITE["contactEmail"]} for support and feedback, {SITE["privacyEmail"]} for privacy and data requests
 - [Press kit and facts]({BASE}/press): a one-sentence definition, former name, maker, languages, pricing, logo downloads and what {PRODUCT} is not
 {case_example_llms_line()}
+- [Daily debate motion]({BASE}/motion): a daily pick from 30 numbered topics, with arguments for both sides, a question for the group and speech times
 - [Full text]({BASE}/llms-full.txt): this file plus the plain text of the home page, About, Which AI is best for debate?, the press kit and the debate case examples
 - [Sitemap]({BASE}/sitemap.xml): every public page
 

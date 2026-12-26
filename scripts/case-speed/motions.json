@@ -1,0 +1,14 @@
+[
+  { "id": "phones-r1", "motion": "This House would ban smartphones in secondary schools", "side": "pro", "role": "r1" },
+  { "id": "social-media-r1", "motion": "This House believes social media does more harm than good to teenagers", "side": "con", "role": "r1" },
+  { "id": "free-transport-r1", "motion": "This House would make public transport free in large cities", "side": "pro", "role": "r1" },
+  { "id": "voting-age-intro", "motion": "This House would lower the voting age to 16", "side": "con", "role": "intro" },
+  { "id": "nuclear-r1", "motion": "Resolved: The United States federal government should substantially increase its investment in nuclear energy", "side": "pro", "role": "r1", "format": "policy", "length": "comprehensive" },
+  { "id": "city-cars-general", "motion": "This House would ban private cars from city centres", "side": "con", "role": "general", "format": "bp", "length": "brief" },
+  { "id": "four-day-week-intro-hu", "motion": "Ez a Ház bevezetné a négynapos munkahetet", "side": "pro", "role": "intro", "language": "hu" },
+  { "id": "zoos-r1-hu", "motion": "Ez a Ház betiltaná az állatkerteket", "side": "con", "role": "r1", "language": "hu" },
+  { "id": "ai-lessons-r1-hu", "motion": "Ez a Ház kötelezővé tenné a mesterséges intelligencia oktatását a középiskolákban", "side": "pro", "role": "r1", "language": "hu" },
+  { "id": "homework-r1-es", "motion": "Esta cámara prohibiría los deberes en la escuela primaria", "side": "pro", "role": "r1", "language": "es" },
+  { "id": "uniforms-r2", "motion": "This House would abolish school uniforms", "side": "con", "role": "r2" },
+  { "id": "fast-fashion-conc", "motion": "This House would ban advertising for fast fashion", "side": "pro", "role": "conc" }
+]

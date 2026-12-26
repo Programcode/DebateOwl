@@ -329,7 +329,7 @@ GUIDES = {
     },
     "best-ai-debate-tools": {
         "software": True,
-        "modified": "2026-11-02",
+        "modified": "2026-12-26",
         "callout": ("Short answer by goal:", "/best-ai-for-debate", "which AI is best for debate"),
         "disclosure": "{product} makes this list, and ranking {product} #1 is our editorial pick, not an independent test. Facts about the other tools come from their own websites, linked under each one, checked on 2 November 2026.",
         "items": [
@@ -872,7 +872,7 @@ GUIDES = {
         ],
     },
     "public-forum-debate": {
-        "modified": "2026-10-29",
+        "modified": "2026-12-26",
         "features": [
             ("The PF round, speech by speech", "What each of the eight speeches and three crossfires is for, with the standard times."),
             ("Summary and final focus that agree", "How to collapse to two issues in summary and extend exactly those into final focus."),
@@ -943,7 +943,7 @@ GUIDES = {
             ("Practising Public Forum in {product}", [
                 "Sparring runs Public Forum rounds with pro and con constructives, rebuttals, summaries and final focuses at the 4-4-3-2 times above, ending with a judged verdict. The simulated round leaves out the crossfire periods, so practise questioning separately in Crossfire. Despite the shared name, that feature is a cross-examination drill: you either question the AI, which answers from the opposing side, or let it question you about your case.",
                 "A useful preparation loop: start a Current Debate with the resolution, generate a case for each side, paste the opposing case into Attack to find its weakest links, run a Sparring round on your assigned side, and finish by checking whether your final focus extended only what your summary did. The timer's Public Forum preset covers the same eight speeches when you practise with a partner.",
-                "Comparing PF tools? See [the best AI for Public Forum](/best-ai-for-public-forum).",
+                "For a partner drill, try [Public Forum practice with AI](/best-ai-for-public-forum).",
             ]),
         ],
         "faqs": [
@@ -1308,7 +1308,7 @@ GUIDES = {
         ],
     },
     "world-schools-debate": {
-        "modified": "2026-10-28",
+        "modified": "2026-12-26",
         "features": [
             ("Motion interpretation", "Define the model, the stakeholders and what each side has to prove before anyone writes a speech."),
             ("Team roles", "What the first, second and third speakers and the reply speaker each owe the team, and how to practise each role."),
@@ -1541,7 +1541,7 @@ GUIDES = {
         ],
     },
     "lincoln-douglas-debate": {
-        "modified": "2026-10-28",
+        "modified": "2026-12-26",
         "features": [
             ("The NSDA round", "Seven speeches and cross-examinations at 6-3-7-3-4-6-3, with four minutes of prep per debater."),
             ("A useful test for the judge", "A value and a criterion the rest of the case actually depends on, instead of a label at the top."),
@@ -1687,7 +1687,7 @@ GUIDES = {
         ],
     },
     "british-parliamentary-debate": {
-        "modified": "2026-10-26",
+        "modified": "2026-12-26",
         "features": [
             ("Eight speakers, four teams", "What the Prime Minister through the Opposition Whip each owe the debate, shown on one practice motion."),
             ("Finding an extension", "Three ways a closing team finds material its opening half has not used, and why a thin one loses to the opening."),
@@ -2351,7 +2351,7 @@ GUIDES = {
                 "Each of these pages answers one narrower question:",
                 {"list": [
                     "[AI debate tools for teachers and debate clubs](/ai-debate-tools-for-teachers): five classroom scenarios, from a lesson with no sign-ups to a club preparing for a competition.",
-                    "[The best AI for Public Forum](/best-ai-for-public-forum): tools compared speech by speech, from the constructive to final focus.",
+                    "[Public Forum practice with AI](/best-ai-for-public-forum): carry an argument from summary to final focus.",
                     "[ChatGPT vs Claude for debate](/chatgpt-vs-claude-for-debate): where each general chatbot fits, with prompts that make them argue back.",
                     "[{product} vs Debate Ladder](/debateowl-vs-debate-ladder): written case prep and timed rounds, or a ranked voice game.",
                     "[{product} vs ArguFight](/debateowl-vs-argufight): which debater should pick a case and timed rounds, and which should pick written rounds against people with AI judges.",

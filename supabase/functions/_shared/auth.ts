@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "https://esm.sh/@supabase/supabase-js@2.114.0";
+import { jsonResponse } from "./json-response.ts";
 
 function requiredEnv(name: string) {
   const value = Deno.env.get(name);
@@ -79,8 +80,5 @@ export function jsonError(error: unknown, corsHeaders: Record<string, string>) {
     console.error("[AUTH] Internal error:", error instanceof Error ? error.message.slice(0, 2000) : String(error).slice(0, 2000));
   }
   const message = error instanceof HttpError ? error.message : "Internal server error";
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  return jsonResponse({ error: message }, status, corsHeaders);
 }
