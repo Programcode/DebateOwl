@@ -1,5 +1,4 @@
-import { useState, type CSSProperties } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import point from '@/assets/owl/owl-point.svg';
 import idea from '@/assets/owl/owl-idea.svg';
@@ -82,9 +81,20 @@ function OwlLids({ eyes, size }: { eyes: readonly [EyeBox, EyeBox]; size: number
   );
 }
 
-// A pose change crossfades with a small pop on the design system's `pop` spring. With reduced
-// motion, App's MotionConfig drops the scale and travel and only the fade remains.
-const POSE_TRANSITION = { type: 'spring', stiffness: 420, damping: 22, mass: 1, opacity: { duration: 0.16 } } as const;
+// Long enough for the outgoing pose to fade (index.css, "A pose change").
+const POSE_CHANGE_MS = 400;
+
+/** The poses to draw: the current one, and for a moment the one it replaces, fading out. */
+function usePoseChange(pose: OwlPose): { shown: OwlPose[]; changed: boolean } {
+  const [state, setState] = useState<{ pose: OwlPose; leaving: OwlPose | null; changed: boolean }>({ pose, leaving: null, changed: false });
+  if (state.pose !== pose) setState({ pose, leaving: state.pose, changed: true });
+  useEffect(() => {
+    if (!state.leaving) return;
+    const timer = window.setTimeout(() => setState((current) => ({ ...current, leaving: null })), POSE_CHANGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [state.pose, state.leaving]);
+  return { shown: state.leaving && state.leaving !== pose ? [state.leaving, pose] : [pose], changed: state.changed };
+}
 
 interface OwlProps {
   pose: OwlPose;
@@ -108,8 +118,7 @@ interface OwlProps {
  */
 export function Owl({ pose, size, className, label, priority = false, gesture, breathe = true }: OwlProps) {
   const clock = useBlinkClock();
-  const move = gesture === undefined ? GESTURES[pose] : gesture;
-  const eyes = size >= MIN_BLINK_SIZE ? EYES[pose] : undefined;
+  const { shown, changed } = usePoseChange(pose);
   return (
     <span
       className={cn('owl relative inline-block shrink-0', className)}
@@ -119,31 +128,28 @@ export function Owl({ pose, size, className, label, priority = false, gesture, b
       aria-hidden={label ? undefined : true}
     >
       <span className={cn('owl-body absolute inset-0', breathe && 'owl-breathe')}>
-        <AnimatePresence initial={false}>
-          <motion.span
-            key={pose}
-            className="absolute inset-0"
-            initial={{ opacity: 0, scale: 0.9, y: 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 0 }}
-            transition={POSE_TRANSITION}
-          >
-            {/* Keyed with the pose, so the gesture replays on every change. */}
-            <span className={cn('absolute inset-0', move && `owl-gesture-${move}`)}>
-              <img
-                src={POSES[pose]}
-                width={size}
-                height={size}
-                alt={label ?? ''}
-                draggable={false}
-                decoding="async"
-                loading={priority ? 'eager' : 'lazy'}
-                className="absolute inset-0 h-full w-full select-none object-contain"
-              />
-              {eyes && <OwlLids eyes={eyes} size={size} />}
+        {shown.map((drawn) => {
+          const move = gesture === undefined ? GESTURES[drawn] : gesture;
+          const eyes = size >= MIN_BLINK_SIZE ? EYES[drawn] : undefined;
+          return (
+            // Keyed with the pose, so the gesture replays on every change.
+            <span key={drawn} className={cn('absolute inset-0', drawn !== pose ? 'owl-pose-out' : changed && 'owl-pose-in')}>
+              <span className={cn('absolute inset-0', move && `owl-gesture-${move}`)}>
+                <img
+                  src={POSES[drawn]}
+                  width={size}
+                  height={size}
+                  alt={drawn === pose ? label ?? '' : ''}
+                  draggable={false}
+                  decoding="async"
+                  loading={priority ? 'eager' : 'lazy'}
+                  className="absolute inset-0 h-full w-full select-none object-contain"
+                />
+                {eyes && <OwlLids eyes={eyes} size={size} />}
+              </span>
             </span>
-          </motion.span>
-        </AnimatePresence>
+          );
+        })}
       </span>
     </span>
   );
@@ -165,8 +171,7 @@ interface OwlAvatarProps {
 /** The owl's head and shoulders in a tinted circle: the Ask coach and the Sparring opponent. */
 export function OwlAvatar({ pose, size = 40, className, label, blink = false }: OwlAvatarProps) {
   const clock = useBlinkClock();
-  // The avatar zooms 1.6x onto the head, so its lids are big enough from a smaller size.
-  const eyes = blink && size * 1.6 >= MIN_BLINK_SIZE ? EYES[pose] : undefined;
+  const { shown, changed } = usePoseChange(pose);
   return (
     <span
       className={cn(
@@ -178,28 +183,28 @@ export function OwlAvatar({ pose, size = 40, className, label, blink = false }: 
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={pose}
-          // The full pose, zoomed onto the head and shoulders; the lids zoom with it.
-          className="absolute inset-0 origin-[52%_32%] scale-[1.6]"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-        >
-          <img
-            src={POSES[pose]}
-            width={size}
-            height={size}
-            alt={label ?? ''}
-            draggable={false}
-            decoding="async"
-            className="absolute inset-0 h-full w-full select-none object-contain"
-          />
-          {eyes && <OwlLids eyes={eyes} size={size * 1.6} />}
-        </motion.span>
-      </AnimatePresence>
+      {shown.map((drawn) => {
+        // The avatar zooms 1.6x onto the head, so its lids are big enough from a smaller size.
+        const eyes = blink && size * 1.6 >= MIN_BLINK_SIZE ? EYES[drawn] : undefined;
+        return (
+          <span
+            key={drawn}
+            // The full pose, zoomed onto the head and shoulders; the lids zoom with it.
+            className={cn('absolute inset-0 origin-[52%_32%] scale-[1.6]', drawn !== pose ? 'owl-fade-out' : changed && 'owl-fade-in')}
+          >
+            <img
+              src={POSES[drawn]}
+              width={size}
+              height={size}
+              alt={drawn === pose ? label ?? '' : ''}
+              draggable={false}
+              decoding="async"
+              className="absolute inset-0 h-full w-full select-none object-contain"
+            />
+            {eyes && <OwlLids eyes={eyes} size={size * 1.6} />}
+          </span>
+        );
+      })}
     </span>
   );
 }
