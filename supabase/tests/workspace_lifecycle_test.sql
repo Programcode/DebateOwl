@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(27);
+SELECT plan(34);
 
 -- Who can see, edit, share out, hand over and delete a workspace: its owner (…01),
 -- the member who becomes the next owner (…02), a member who gets removed (…03),
@@ -24,6 +24,12 @@ $$SELECT public.change_workspace_state((pg_temp.shared()).id, action, (pg_temp.s
 CREATE FUNCTION pg_temp.rename(new_title text, workspace_title text DEFAULT 'Shared', behind int DEFAULT 0) RETURNS bigint LANGUAGE sql AS
 $$SELECT public.update_workspace_document((pg_temp.shared()).id, pg_temp.document_in(workspace_title), new_title,
   NULL, NULL, NULL, false, NULL, (pg_temp.shared()).revision - behind, gen_random_uuid())$$;
+CREATE FUNCTION pg_temp.add(kind text) RETURNS uuid LANGUAGE sql AS
+$$SELECT CASE kind
+  WHEN 'source' THEN public.save_workspace_source((pg_temp.shared()).id, gen_random_uuid(), 'Study', 'Evidence', 'url', '{"url":"https://example.com"}', '{"title":"Study"}')
+  WHEN 'thread' THEN public.create_workspace_thread((pg_temp.shared()).id, gen_random_uuid(), 'Both sides')
+  WHEN 'result' THEN public.save_workspace_artifact((pg_temp.shared()).id, gen_random_uuid(), gen_random_uuid(), pg_temp.document_in('Shared'), 0,
+    'attack', 'complete', '{}', '{}', '{}') END$$;
 
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SET LOCAL ROLE authenticated;
@@ -38,6 +44,11 @@ SET LOCAL ROLE authenticated;
 
 SELECT pg_temp.sign_in(3);
 SELECT lives_ok($$SELECT pg_temp.rename('Opening')$$, 'a member edits a file');
+SELECT is((SELECT title FROM public.workspace_documents WHERE id = pg_temp.document_in('Shared')), 'Opening', 'and the edit is saved');
+SELECT lives_ok($$SELECT pg_temp.add(kind) FROM unnest(ARRAY['source', 'thread', 'result']) AS kind$$, 'a member adds a source, a team thread and a tool result');
+SELECT is(
+  (SELECT count(*) FROM public.workspace_sources) + (SELECT count(*) FROM public.workspace_threads) + (SELECT count(*) FROM public.workspace_artifacts),
+  3::bigint, 'and sees all three');
 SELECT throws_ok($$SELECT pg_temp.rename('Stale', behind => 1)$$, 'P0001', 'workspace conflict', 'an edit made on an old version is refused, not written over a newer one');
 SELECT throws_ok($$SELECT pg_temp.rename('Taken', 'Private')$$, 'P0001', 'workspace unavailable', 'a file from someone else''s workspace cannot be edited through this one');
 SELECT throws_ok(
@@ -53,6 +64,11 @@ SELECT throws_ok($$SELECT pg_temp.rename('Outsider')$$, 'P0001', 'workspace unav
 SELECT throws_ok(
   $$SELECT public.create_workspace_document((pg_temp.shared()).id, 'Outsider', 'pro', NULL, (pg_temp.shared()).revision, gen_random_uuid())$$,
   'P0001', 'workspace unavailable', 'an outsider cannot add a file');
+SELECT throws_ok(format('SELECT pg_temp.add(%L)', kind), 'P0001', 'workspace unavailable', 'an outsider cannot add a ' || kind)
+FROM unnest(ARRAY['source', 'thread', 'result']) AS kind;
+SELECT is(
+  (SELECT count(*) FROM public.workspace_sources) + (SELECT count(*) FROM public.workspace_threads) + (SELECT count(*) FROM public.workspace_artifacts),
+  0::bigint, 'or see any');
 
 SELECT pg_temp.sign_in(3);
 SELECT throws_ok($$SELECT pg_temp.access('remove', 1)$$, 'P0001', 'workspace unavailable', 'a member cannot remove the owner');
