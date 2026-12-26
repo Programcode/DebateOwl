@@ -54,37 +54,31 @@ test('onboarding follows visible home targets when secondary navigation is close
   await expect(page.locator('.react-joyride__tooltip')).toHaveCount(0);
 });
 
-test('onboarding keeps its original start schedule after a delayed lazy chunk', async ({ page }) => {
+test('onboarding waits for a slow Tools page and opens below the Current Debate card', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('debate-trainer-onboarding', JSON.stringify({
       state: { hasCompletedOnboarding: false, isTourRunning: false },
       version: 0,
     }));
   });
-  await page.route('**/src/components/features/onboarding/OnboardingTour.tsx*', async (route) => {
-    const response = await route.fetch();
-    const source = await response.text();
-    const body = source.replace(
-      /const\s+deadline\s*=\s*startedAt\s*\+\s*autoStartDelay;/,
-      'window.localStorage.setItem("__onboarding-auto-start-delay", String(autoStartDelay));\n        const deadline = startedAt + autoStartDelay;',
-    );
-    if (body === source) throw new Error('Unable to instrument the onboarding auto-start delay');
-    await new Promise((resolve) => setTimeout(resolve, 750));
-    await route.fulfill({ response, body });
-  });
-  await page.route('**/node_modules/.vite/deps/react-joyride.js*', async (route) => {
-    const response = await route.fetch();
-    const body = await response.body();
-    await route.fulfill({ response, body });
+  // Hold the page back until the tour has loaded and had time to open without its card.
+  const tourLoaded = page.waitForResponse('**/src/components/features/onboarding/OnboardingTour.tsx*');
+  await page.route('**/src/pages/HomePage.tsx*', async (route) => {
+    await tourLoaded;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
   });
 
   await page.goto('/app', { waitUntil: 'domcontentloaded' });
 
-  await expect.poll(
-    () => page.evaluate(() => Number(window.localStorage.getItem('__onboarding-auto-start-delay') ?? -1)),
-    { timeout: 15_000 },
-  ).toBe(0);
-  await expect(page.locator('.react-joyride__tooltip')).toBeVisible({ timeout: 15_000 });
+  const card = page.locator('[data-tour="current-debate"]');
+  const tooltip = page.locator('.react-joyride__tooltip');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(tooltip).toBeVisible({ timeout: 15_000 });
+  await expect.poll(async () => {
+    const [tip, target] = await Promise.all([tooltip.boundingBox(), card.boundingBox()]);
+    return !!tip && !!target && tip.y >= target.y + target.height;
+  }).toBe(true);
 });
 
 test('onboarding stays closed on a protected tool and starts when it reaches home', async ({ page }) => {
@@ -97,8 +91,7 @@ test('onboarding stays closed on a protected tool and starts when it reaches hom
   });
   await page.goto('/app/generate', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Your case will appear here' })).toBeVisible({ timeout: 15_000 });
-  // Advance past the tour's 500ms deadline while still on the tool. The tour
-  // now starts when its Home target exists, rather than after a fixed delay.
+  // Give the tour time to open on the tool. It starts only when its Home target exists.
   await page.clock.runFor(1_000);
   await expect(page.locator('.react-joyride__tooltip')).toHaveCount(0);
 

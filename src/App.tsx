@@ -397,7 +397,6 @@ function OptionalOnboardingTour({ continueFromIntro }: { continueFromIntro: bool
 }
 
 function TimedOnboardingTour({ userId, continueFromIntro }: { userId: string; continueFromIntro: boolean }) {
-  const [eligibleAt] = useState(() => typeof performance === "undefined" ? 0 : performance.now());
   const [Tour, setTour] = useState<OnboardingTourComponent | null>(() => onboardingTourComponent);
   const [gaveUp, setGaveUp] = useState(false);
 
@@ -431,7 +430,7 @@ function TimedOnboardingTour({ userId, continueFromIntro }: { userId: string; co
   }, [Tour, gaveUp]);
 
   if (gaveUp || !Tour) return null;
-  return <Tour eligibleAt={eligibleAt} userId={userId} continueFromIntro={continueFromIntro} />;
+  return <Tour userId={userId} continueFromIntro={continueFromIntro} />;
 }
 
 /**
