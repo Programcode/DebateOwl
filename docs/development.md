@@ -33,6 +33,8 @@ npm ci
 
 The repository is an npm workspace: `npm ci` at the root installs the web app and every package under `packages/`, and links `@debatelab/core` into `node_modules`. Run every script from the root.
 
+New T3 Code and Superset worktrees run [`.superset/install.sh`](../.superset/install.sh) instead. On Linux it hard-links `node_modules` from a snapshot of an earlier `npm ci` for the same lockfile, which takes about 2 seconds instead of 40. The linked files are read-only because every worktree shares them; to edit a dependency in place while debugging, run `npm ci` first.
+
 ## Start the client
 
 Outside Superset, start Vite directly:
