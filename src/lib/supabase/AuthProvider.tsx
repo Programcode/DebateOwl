@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AUTH_STORAGE_KEY, setActiveAccessToken, supabase } from './client';
 import { allowSessionsAfterSignIn, rejectDeadSession, restoredSessionsBlocked } from './session-expiry';
+import { readEdgeFunctionError } from './edge-function-error';
 import { clearSignOutIntent, markSignOutIntent } from './sign-out-intent';
 import { AuthContext, useAuth, type AuthContextValue } from './auth-context';
 import { useSessionStore } from '@/lib/stores/session-store';
@@ -37,34 +38,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function parseDemoCodeHandoff(value: unknown): DemoCodeHandoff {
-  if (!isRecord(value) || typeof value.email !== 'string' || value.type !== 'magiclink') {
+  const email = isRecord(value) && typeof value.email === 'string' ? value.email.trim() : '';
+  if (!isRecord(value) || value.type !== 'magiclink' || !email || typeof value.tokenHash !== 'string' || !value.tokenHash) {
     throw new Error('Demo sign-in returned an invalid session handoff.');
   }
-
-  const tokenHash = typeof value.tokenHash === 'string'
-    ? value.tokenHash
-    : typeof value.token_hash === 'string'
-      ? value.token_hash
-      : '';
-  const email = value.email.trim();
-  if (!email || !tokenHash) throw new Error('Demo sign-in returned an invalid session handoff.');
-
-  return {
-    email,
-    tokenHash,
-  };
-}
-
-async function getFunctionError(error: unknown) {
-  if (isRecord(error) && error.context instanceof Response) {
-    try {
-      const body: unknown = await error.context.json();
-      if (isRecord(body) && typeof body.error === 'string' && body.error) return new Error(body.error);
-    } catch {
-      // Fall back to the SDK error below when the response is not JSON.
-    }
-  }
-  return error instanceof Error ? error : new Error('Demo sign-in failed.');
+  return { email, tokenHash: value.tokenHash };
 }
 
 function getDemoBrowserFingerprint() {
@@ -145,7 +123,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (cached) return cached;
       const pending = (async () => {
         if (restoredSessionsBlocked()) return false;
-        if (typeof supabase.auth.getUser !== 'function') return true;
         try {
           // Bounded: during a sign-in callback nothing else ends the wait.
           const { error } = await withAuthTimeout(supabase.auth.getUser(), 'User lookup timeout');
@@ -483,7 +460,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           browserFingerprint: getDemoBrowserFingerprint(),
         },
       });
-      if (error) throw await getFunctionError(error);
+      if (error) {
+        // auth-errors.ts translates the function's exact text; without one, the SDK error says more.
+        const { body } = await readEdgeFunctionError(error);
+        throw typeof body?.error === 'string' && body.error ? new Error(body.error) : error;
+      }
 
       const handoff = parseDemoCodeHandoff(data);
       const { error: verificationError } = await supabase.auth.verifyOtp({

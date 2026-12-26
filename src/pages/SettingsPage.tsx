@@ -83,8 +83,7 @@ export default function SettingsPage() {
   const checkoutSettled = useRef(false);
   const [checkoutPoll, setCheckoutPoll] = useState(0);
   const confirmingCheckout = checkout === 'success'
-    && subscription.tier !== 'pro'
-    && subscription.tier !== 'legacy_free';
+    && subscription.tier !== 'pro';
 
   useEffect(() => {
     const elapsed = checkoutStarted.current === null ? 0 : Date.now() - checkoutStarted.current;

@@ -117,13 +117,6 @@ check("lifetime promo Pro shows no end date", settings({ subscription_tier: "pro
   state: "pro", access: true, limit: 50,
 });
 
-check("legacy free in its grace period", settings({ subscription_tier: "legacy_free", grace_period_ends_at: at(5) }), [], {
-  state: "legacy_free", access: true, limit: 50, date: at(5), dateKind: "ends",
-});
-
-check("legacy free after its grace has no access", settings({ subscription_tier: "legacy_free", grace_period_ends_at: at(-5) }), [], {
-  state: "trial_ended", access: false, refusal: "trial_ended", limit: 0,
-});
 
 check("after the payment grace, the payer's own running trial still applies (QB-17)", settings({ subscription_tier: "pro", trial_ends_at: at(1) }), [
   { status: "past_due", current_period_start: at(-PAYMENT_GRACE_DAYS - 1), current_period_end: at(15) },

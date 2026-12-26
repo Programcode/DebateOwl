@@ -105,7 +105,6 @@ setup('authenticate with the protected staging demo code', async ({ page }) => {
     body: JSON.stringify({
       code: config.demoCode,
       browserFingerprint: `playwright-staging-${Date.now()}`,
-      redirectTo: `${config.baseUrl}/app`,
     }),
   });
   if (!response.ok) {

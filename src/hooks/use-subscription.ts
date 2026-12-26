@@ -9,7 +9,7 @@ import {
   type BillingSubscriptionRow,
 } from '../../supabase/functions/_shared/billing-state';
 
-export type SubscriptionTier = 'trial' | 'pro' | 'legacy_free' | 'expired';
+export type SubscriptionTier = 'trial' | 'pro' | 'expired';
 export type { BillingDateKind, BillingStateName };
 
 // The server's tier defaults (supabase/functions/_shared/usage-limits.ts).
@@ -190,7 +190,7 @@ export function useSubscription(): SubscriptionState {
   const { tier, billingState, billingDate, billingDateKind, hasOpenSubscription, dailyLimit, dailyUsed, hasStripeBilling } = snapshot;
   const usageKnown = Boolean(userId) && !query.isError && snapshot.usageKnown;
 
-  const isPro = tier === 'pro' || tier === 'legacy_free';
+  const isPro = tier === 'pro';
   const isTrialActive = tier === 'trial';
   const isExpired = tier === 'expired';
 
