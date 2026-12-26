@@ -1869,7 +1869,7 @@
   "privacyPage": {
     "title": "Adatvédelmi irányelvek",
     "lastUpdated": "Utolsó frissítés",
-    "date": "2026. október 28.",
+    "date": "2026. december 26.",
     "s1": "Gyűjtött információk",
     "p1": "Gyűjtjük a fiók létrehozásakor megadott adatokat, például a nevedet és az e-mail-címedet, amelyek Google- vagy e-mailes bejelentkezésből származhatnak, valamint a használati adatokat, például a generált tartalmakat, a mentett elemeket és az interakciós mintákat. Adminisztrátor által kiadott demókód használatakor a kódot a demo-fiókod hitelesítéséhez dolgozzuk fel.",
     "s2": "Hogyan használjuk az információidat",
@@ -1879,7 +1879,7 @@
     "s4": "Adattárolás",
     "p4": "Adataidat biztonságosan, a Supabase infrastruktúráján tároljuk, nyugalmi és átvitel közbeni titkosítással.",
     "s5": "Adatmegosztás",
-    "p5": "Nem adjuk el személyes adataidat. Csak az OpenRouterrel osztunk meg adatot MI-feldolgozás céljából, az ElevenLabsszel az ellenfél hangjához a hangos körökben, az Exával webes kutatáshoz, a PostHoggal és a Sentryvel analitikához és hibamegfigyeléshez (lásd: Sütik és nyomkövetés), a Jammel hibabejelentésekhez (lásd: Hibabejelentés a Jammel), valamint fizetési szolgáltatókkal a számlázáshoz.",
+    "p5": "Nem adjuk el személyes adataidat. Csak az OpenRouterrel osztunk meg adatot MI-feldolgozás céljából, az ElevenLabsszel az ellenfél hangjához a hangos körökben, az Exával webes kutatáshoz, a PostHoggal és a Sentryvel analitikához és hibamegfigyeléshez (lásd: Sütik és nyomkövetés), a Jammel hibabejelentésekhez (lásd: Hibabejelentés a Jammel), valamint fizetési szolgáltatókkal a számlázáshoz. Ha úgy döntesz, hogy közzéteszel egy ingyenes gyakorlókört, a tétele, az érveid és az MI válaszai nyilvános oldalra kerülnek, amelyet bárki elolvashat vagy lemásolhat, amíg vissza nem vonod. A mások által elmentett másolatok ezután is megmaradhatnak.",
     "s6": "Jogaid",
     "p6": "A Beállításokban letöltheted az adataidat egy JSON-fájlban, törölheted a mentett munkáidat, vagy törölheted a fiókodat. A fiók törlése véglegesen eltávolítja a fiókot és minden hozzá tárolt adatot, és azonnal lemondja az esetleges Pro-előfizetést. A Stripe a saját számlázási nyilvántartásait, például a számlákat és a befizetéseket, az adózási és számviteli előírások szerint megőrzi.",
     "s7": "Sütik és nyomkövetés",

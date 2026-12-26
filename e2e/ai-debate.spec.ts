@@ -137,7 +137,7 @@ const ROUND = {
 
 test.describe('published round page', () => {
   for (const indexable of [true, false]) {
-    test(`an ${indexable ? 'indexable' : 'thin'} round is ${indexable ? 'indexed with a canonical URL' : 'noindex'}`, async ({ page }) => {
+    test(`${indexable ? 'an indexable' : 'a thin'} round is ${indexable ? 'indexed with a canonical URL' : 'noindex'}`, async ({ page }) => {
       await page.route('**/rest/v1/rpc/get_published_demo_round', (route) => route.fulfill({
         headers: { 'Access-Control-Allow-Origin': '*' },
         contentType: 'application/json',

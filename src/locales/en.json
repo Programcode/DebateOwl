@@ -1869,7 +1869,7 @@
   "privacyPage": {
     "title": "Privacy Policy",
     "lastUpdated": "Last updated",
-    "date": "October 28, 2026",
+    "date": "December 26, 2026",
     "s1": "Information We Collect",
     "p1": "We collect information you provide when creating an account, including your name and email from Google sign-in or email sign-in, plus usage data such as generated content, saved items, and interaction patterns. If you use an admin-issued demo code, we process that code to authenticate your demo account.",
     "s2": "How We Use Your Information",
@@ -1879,7 +1879,7 @@
     "s4": "Data Storage",
     "p4": "Your data is stored securely using Supabase infrastructure with encryption at rest and in transit.",
     "s5": "Data Sharing",
-    "p5": "We do not sell your personal data. We share data only with OpenRouter for AI processing, ElevenLabs for the opponent's voice in voice rounds, Exa for web research, PostHog and Sentry for analytics and error monitoring (see Cookies and Tracking), Jam for bug reports (see Bug Reports with Jam), and payment processors for billing.",
+    "p5": "We do not sell your personal data. We share data only with OpenRouter for AI processing, ElevenLabs for the opponent's voice in voice rounds, Exa for web research, PostHog and Sentry for analytics and error monitoring (see Cookies and Tracking), Jam for bug reports (see Bug Reports with Jam), and payment processors for billing. If you choose to publish a free practice round, its motion, your arguments and the AI responses become a public page that anyone can read or copy until you unpublish it. Copies saved by others may remain after that.",
     "s6": "Your Rights",
     "p6": "In Settings you can download a copy of your data as a JSON file, erase your saved work, or delete your account. Deleting your account permanently removes it and all data stored with it, and cancels any Pro subscription immediately. Stripe keeps its own billing records, such as invoices and payments, as required for tax and accounting.",
     "s7": "Cookies and Tracking",

@@ -1869,7 +1869,7 @@
   "privacyPage": {
     "title": "Política de privacidad",
     "lastUpdated": "Última actualización",
-    "date": "28 de octubre de 2026",
+    "date": "26 de diciembre de 2026",
     "s1": "Información que recopilamos",
     "p1": "Recopilamos la información que proporcionas al crear una cuenta, incluido tu nombre y correo electrónico, que pueden proceder del inicio de sesión con Google o por email, además de datos de uso como contenido generado, elementos guardados y patrones de interacción. Si usas un código demo emitido por un administrador, procesamos ese código para autenticar tu cuenta demo.",
     "s2": "Cómo usamos tu información",
@@ -1879,7 +1879,7 @@
     "s4": "Almacenamiento de datos",
     "p4": "Tus datos se almacenan de forma segura usando infraestructura de Supabase con cifrado en reposo y en tránsito.",
     "s5": "Compartir datos",
-    "p5": "No vendemos tus datos personales. Solo compartimos datos con OpenRouter para el procesamiento de IA, con ElevenLabs para la voz del oponente en las rondas con voz, con Exa para la búsqueda web, con PostHog y Sentry para la analítica y la monitorización de errores (consulta Cookies y seguimiento), con Jam para los informes de errores (consulta Informes de errores con Jam) y con procesadores de pago para la facturación.",
+    "p5": "No vendemos tus datos personales. Solo compartimos datos con OpenRouter para el procesamiento de IA, con ElevenLabs para la voz del oponente en las rondas con voz, con Exa para la búsqueda web, con PostHog y Sentry para la analítica y la monitorización de errores (consulta Cookies y seguimiento), con Jam para los informes de errores (consulta Informes de errores con Jam) y con procesadores de pago para la facturación. Si decides publicar una ronda de práctica gratuita, su moción, tus argumentos y las respuestas de la IA pasan a ser una página pública que cualquiera puede leer o copiar hasta que la retires. Las copias que otras personas hayan guardado pueden seguir existiendo después.",
     "s6": "Tus derechos",
     "p6": "En Configuración puedes descargar una copia de tus datos en un archivo JSON, borrar tu trabajo guardado o eliminar tu cuenta. Eliminar la cuenta la borra para siempre junto con todos los datos guardados en ella y cancela de inmediato cualquier suscripción Pro. Stripe conserva sus propios registros de facturación, como facturas y pagos, según exigen las normas fiscales y contables.",
     "s7": "Cookies y seguimiento",

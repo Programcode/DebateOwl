@@ -30,7 +30,7 @@ const FAQ: FaqEntry[] = [
   },
   {
     question: 'Who can read my round?',
-    answer: 'Only you see it here unless you choose Publish round. A public page includes your motion, your words and the AI responses. Anyone can copy it. It may also appear on this page and in search results.',
+    answer: 'Your words go to our AI provider so it can answer you. DebateOwl does not save them unless you choose Publish round. A public page includes your motion, your words and the AI responses. Anyone can copy it. It may also appear on this page and in search results.',
   },
   {
     question: 'How do I take a round down?',

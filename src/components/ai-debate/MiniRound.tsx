@@ -183,7 +183,7 @@ function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0]
   return (
     <div className="space-y-4 rounded-2xl border border-brand-tint-border bg-brand-tint p-5 text-sm leading-6" data-testid="demo-publish">
       <h3 className="font-display text-xl font-semibold text-heading">Share this round?</h3>
-      <p>Your round is private. Publishing puts the motion, both sides and AI notes on a public page. Anyone can copy it. It may appear on DebateOwl and in search results.</p>
+      <p>Other visitors can’t see your round. Publishing puts the motion, both sides and AI notes on a public page. Anyone can copy it. It may appear on DebateOwl and in search results.</p>
       <p>Check for names, school details and contact information. The automatic filter can miss them. You can take the page down from this browser while it has your saved data.</p>
       <div className="flex items-start gap-3">
         <Checkbox id="demo-publish-consent" checked={consent} onCheckedChange={(value) => setConsent(value === true)} className="mt-0.5" />
