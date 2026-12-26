@@ -932,10 +932,10 @@ COMPARE_LINKS = [
     ("debateowl-vs-kialo-edu", (f"{PRODUCT} vs Kialo Edu", "for the classroom: argument mapping vs case and round prep, and one 50-minute lesson that uses both, as of November 2026")),
     ("free-vs-paid-ai-debate-tools", ("Free vs paid AI debate tools", "what free plans include and what paid AI debate tools cost, checked October 2026")),
     ("best-ai-for-public-forum", ("Public Forum practice with AI", "a partner drill for crossfire, summary and final focus")),
-    ("best-ai-for-debate-formats", ("AI practice by debate format", f"Lincoln-Douglas, Public Forum, British Parliamentary and World Schools side by side: what {PRODUCT} does in each and where it stops")),
+    ("best-ai-for-debate-formats", ("AI practice by debate format", f"pick a practice drill for Lincoln-Douglas, Public Forum, British Parliamentary or World Schools, and see which formats {PRODUCT} can simulate")),
     ("best-ai-for-lincoln-douglas", ("Lincoln-Douglas practice with AI", "the LD clock, a fairness test and a four-minute rebuttal drill")),
     ("best-ai-for-british-parliamentary", ("British Parliamentary practice with AI", "an extension drill for four teams, a 15-minute prep routine, and POI timing")),
-    ("best-ai-for-world-schools-debate", ("World Schools practice with AI", "prepared motions versus the impromptu hour, each WSDC speech and the reply, and where AI helps")),
+    ("best-ai-for-world-schools-debate", ("World Schools practice with AI", "a prepared motion, an impromptu hour rehearsed offline, and a drill that turns six speeches into a four-minute reply")),
     ("ai-debate-tools-for-teachers", ("AI debate tools for teachers", "AI tools for classroom debate by scenario: no-signup timers, AI opponents, class tournaments and graded discussion")),
     ("how-to-prepare-for-a-debate-with-ai", ("How to prepare for a debate with AI", 'a 7-step AI prep plan with a worked R2 example of "If they say X, we answer Y" replies')),
 ]
