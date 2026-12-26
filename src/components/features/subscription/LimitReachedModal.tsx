@@ -9,11 +9,9 @@ import { subscriptionLimitMessage } from '@/lib/ai/error-display';
 import { BILLING_ACTION_LABELS } from '@/lib/billing/plan';
 import { PLAN_DIALOG_CLASS, PLAN_DIALOG_CLOSE_CLASS } from './dialog-layout';
 
-/** trial_expired is what functions older than the other access codes sent; it shows as trial_ended. */
 export type LimitModalVariant =
   | 'limit_reached'
   | 'trial_ended'
-  | 'trial_expired'
   | 'payment_failed'
   | 'subscription_ended'
   | 'weekly_budget_reached';
@@ -32,7 +30,6 @@ interface LimitReachedModalProps {
 const TITLES: Record<LimitModalVariant, string> = {
   limit_reached: 'limitModal.limitReached',
   trial_ended: 'limitModal.trialEnded',
-  trial_expired: 'limitModal.trialEnded',
   payment_failed: 'limitModal.paymentFailed',
   subscription_ended: 'limitModal.subscriptionEnded',
   weekly_budget_reached: 'limitModal.weeklyReached',
@@ -42,7 +39,7 @@ export function LimitReachedModal({ open, onOpenChange, variant, limit, current,
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { billingState, billingDate } = useSubscription();
-  const accessEnded = variant === 'trial_ended' || variant === 'trial_expired' || variant === 'subscription_ended';
+  const accessEnded = variant === 'trial_ended' || variant === 'subscription_ended';
   const isWeeklyBudget = variant === 'weekly_budget_reached';
   // A paying student who used today's included requests already has Pro, so selling it again is the wrong
   // next step. Legacy free is served at Pro limits but pays nothing, so it is still offered Pro.
