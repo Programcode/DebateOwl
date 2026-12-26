@@ -9,14 +9,6 @@ SELECT ok(
   'clients hold no privilege on the keepalive tables'
 );
 
-INSERT INTO public.keepalive_heartbeat (id, source) VALUES ('external-keepalive', 'external-keepalive-monitor');
-INSERT INTO public.keepalive_events (source) VALUES ('external-keepalive-monitor');
-
--- The publishable key: what the audit showed it could do.
-SET LOCAL ROLE anon;
-SELECT set_config('request.jwt.claim.role', 'anon', true);
-RESET ROLE;
-
 -- The monitor's own path: REST upsert of the heartbeat and an event insert.
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);

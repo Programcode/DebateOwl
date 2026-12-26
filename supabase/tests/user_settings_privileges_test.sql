@@ -45,9 +45,5 @@ SELECT ok(
   'users cannot delete settings rows'
 );
 
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.role', 'authenticated', true);
-SELECT set_config('request.jwt.claim.sub', 'c7000000-0000-4000-8000-00000000000a', true);
-
 SELECT * FROM finish();
 ROLLBACK;

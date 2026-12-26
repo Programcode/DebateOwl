@@ -15,6 +15,7 @@ import {
   type ResearchSource,
 } from "../../_shared/research.ts";
 import { enforceAskControls } from "../../_shared/control-enforcement.ts";
+import { serverNote } from "../../_shared/server-notes.ts";
 import { boundAskHistory, MAX_ASK_CONTEXT_CHARS } from "../../_shared/prompt-budget.ts";
 import { hasResearch, type FeatureContext } from "./types.ts";
 
@@ -75,6 +76,7 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
     webSearchEnabled,
     prosConsMode,
     argumentMapMode,
+    language: sanitizedInput.language,
     researchAvailable: Boolean(webSearchContext || urlContext),
   };
   const initialBasePrompt = buildAskBasePrompt(askPromptInput);
@@ -132,7 +134,7 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
     const citationFallbackSources = researchSources.filter((source) => source.qualityLabel !== "weak");
     if (citationMode && citationFallbackSources.length > 0 && (!Array.isArray(typedOutput.citations) || typedOutput.citations.length === 0)) {
       typedOutput.citations = citationFallbackSources.slice(0, 3).map((source) => ({
-        claim: "Research source used for this answer",
+        claim: serverNote("researchSource", sanitizedInput.language),
         source: source.url,
         verified: source.verified,
         note: `${source.title} (${source.qualityLabel} ${source.sourceType})`,
@@ -144,12 +146,12 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
       typedOutput.citations = [];
       typedOutput.uncertainties = [
         ...(Array.isArray(typedOutput.uncertainties) ? typedOutput.uncertainties : []),
-        "Search ran, but the available sources were too weak for citation fallback.",
+        serverNote("weakSources", sanitizedInput.language),
       ];
     }
     // Deterministic control enforcement runs last so fallback citations
     // respect the toggles too, and clarify mode always surfaces its note.
-    enforceAskControls(typedOutput, { mode, citationMode, prosConsMode, argumentMapMode });
+    enforceAskControls(typedOutput, { mode, citationMode, prosConsMode, argumentMapMode }, sanitizedInput.language);
   }
 
   // Log usage and return

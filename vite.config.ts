@@ -98,7 +98,7 @@ function appShellRewrites(): Plugin {
     configurePreviewServer: (server) => {
       server.middlewares.use((req, _res, next) => {
         const [pathname, query] = (req.url ?? "").split("?", 2);
-        // Vercel serves files before rewrites, so a prerendered page (/expocit/sources) wins.
+        // Vercel serves files before rewrites, so a prerendered page wins.
         if (existsSync(path.join(outDir, pathname, "index.html"))) return next();
         const route = routes.find(({ pattern }) => pattern.test(pathname));
         if (route) req.url = `${route.destination}${query === undefined ? "" : `?${query}`}`;

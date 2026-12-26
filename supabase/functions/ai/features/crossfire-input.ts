@@ -29,17 +29,19 @@ export const MAX_CROSSFIRE_SEED_QUESTIONS = 10;
 
 export function crossfireText(value: unknown, fieldName: string, maxLength: number): { value: string } | { error: string } {
   if (typeof value !== "string") return { error: `${fieldName} must be a string` };
-  const sanitized = sanitizePromptInput(value, fieldName);
-  if ("rejected" in sanitized) return { error: sanitized.rejected };
+  const sanitized = sanitizePromptInput(value);
   if (!sanitized.sanitized.trim()) return { error: `${fieldName} must not be empty` };
   if (sanitized.sanitized.length > maxLength) return { error: `${fieldName} exceeds ${maxLength} characters` };
   return { value: sanitized.sanitized.trim() };
 }
 
+function crossfireSourceLabel(value: unknown, fieldName: string) {
+  return crossfireText(typeof value === "string" ? value.trim().slice(0, 240) : value, fieldName, 240);
+}
+
 export function crossfireSourceContent(value: unknown, fieldName: string): { value: string; truncated: boolean } | { error: string } {
   if (typeof value !== "string") return { error: `${fieldName} must be a string` };
-  const sanitized = sanitizePromptInput(value, fieldName);
-  if ("rejected" in sanitized) return { error: sanitized.rejected };
+  const sanitized = sanitizePromptInput(value);
   const trimmed = sanitized.sanitized.trim();
   if (!trimmed) return { error: `${fieldName} must not be empty` };
   return {
@@ -271,7 +273,8 @@ export function boundCrossfireSources(value: unknown, enabled: boolean): { value
   for (let index = 0; index < Math.min(value.length, MAX_PROMPT_SOURCE_COUNT); index += 1) {
     const source = value[index];
     if (!isRecord(source)) return { error: `sources[${index}] is invalid` };
-    const title = crossfireText(source.title, `sources[${index}].title`, 240);
+    // A long title or link is shortened, as for every other tool, never a reason to refuse the turn.
+    const title = crossfireSourceLabel(source.title, `sources[${index}].title`);
     if ("error" in title) return title;
     const content = crossfireSourceContent(source.content, `sources[${index}].content`);
     if ("error" in content) return content;
@@ -279,7 +282,7 @@ export function boundCrossfireSources(value: unknown, enabled: boolean): { value
     if ("error" in type) return type;
     let origin: string | undefined;
     if (source.origin !== undefined && source.origin !== null) {
-      const sourceOrigin = crossfireText(source.origin, `sources[${index}].origin`, 240);
+      const sourceOrigin = crossfireSourceLabel(source.origin, `sources[${index}].origin`);
       if ("error" in sourceOrigin) return sourceOrigin;
       origin = sourceOrigin.value;
     }

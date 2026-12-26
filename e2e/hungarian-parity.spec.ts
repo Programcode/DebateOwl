@@ -52,7 +52,6 @@ test.describe('Hungarian parity', () => {
       ['/login', 'Bejelentkezés a DebateOwl-ba'],
       ['/terms', 'Felhasználási feltételek'],
       ['/privacy', 'Adatvédelmi irányelvek'],
-      ['/expocit/sources', 'Források'],
     ] as const) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expectHungarianDocument(page);

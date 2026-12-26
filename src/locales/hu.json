@@ -2369,11 +2369,6 @@
     "reload": "Újratöltés",
     "home": "Ugrás a kezdőlapra"
   },
-  "sourcesPage": {
-    "title": "Források",
-    "intro": "Az alábbi forrásokat használtuk fel a DebateOwl kutatása és fejlesztése során. A szerző vezetékneve vagy az intézmény neve szerint, ábécérendben, az APA-hivatkozási szabályok alapján szerepelnek.",
-    "references": "Hivatkozások"
-  },
   "sourceQuality": {
     "researchedSources": "Kutatási források",
     "fallbackOnly": "csak háttérkontextus",
@@ -2681,10 +2676,6 @@
     "privacy": {
       "title": "Adatvédelmi tájékoztató | {{brand}}",
       "description": "Hogyan gyűjti, használja, tárolja és osztja meg a {{brand}} az adataidat, hogyan dolgozza fel az MI-kéréseket, és milyen jogaid vannak."
-    },
-    "sources": {
-      "title": "Források | {{brand}}",
-      "description": "A {{brand}} kutatása és fejlesztése során felhasznált források, a szerző vezetékneve vagy az intézmény neve szerint betűrendben."
     },
     "notFound": {
       "title": "Az oldal nem található | {{brand}}",

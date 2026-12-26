@@ -124,11 +124,6 @@ SELECT throws_ok(
 );
 
 RESET ROLE;
-SET LOCAL ROLE anon;
-SELECT set_config('request.jwt.claim.sub', '', true);
-SELECT set_config('request.jwt.claim.role', 'anon', true);
-
-RESET ROLE;
 SELECT throws_ok(
   $$DELETE FROM auth.users WHERE id = '11111111-1111-4111-8111-111111111111'$$,
   '23503', NULL,

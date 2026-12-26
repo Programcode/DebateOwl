@@ -1,19 +1,6 @@
 BEGIN;
 SELECT plan(6);
 
--- Returns how many rows a statement changed; a privilege or RLS rejection changes none.
-CREATE FUNCTION pg_temp.rows_changed(statement text)
-RETURNS bigint LANGUAGE plpgsql AS $$
-DECLARE changed bigint;
-BEGIN
-  EXECUTE statement;
-  GET DIAGNOSTICS changed = ROW_COUNT;
-  RETURN changed;
-EXCEPTION WHEN insufficient_privilege THEN
-  RETURN 0;
-END;
-$$;
-
 -- Shares are capabilities: the share Edge Function writes them with the service
 -- role, and clients read one item at a time through get_shared_item(code).
 SELECT ok(
@@ -60,11 +47,6 @@ SELECT is_empty(
   $$SELECT * FROM public.get_shared_item('pgtap-share-%')$$,
   'share codes are matched exactly, not as patterns'
 );
-RESET ROLE;
-
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', 'd1111111-1111-4111-8111-111111111111', true);
-SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 RESET ROLE;
 
 SELECT * FROM finish();

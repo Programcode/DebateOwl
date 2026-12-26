@@ -83,7 +83,6 @@ const SharedPage = lazyChunk(routeLoaders["/share/:code"]);
 const FlowchartPage = lazyChunk(routeLoaders["/app/flowchart"]);
 const LoginPage = lazyChunk(routeLoaders["/login"]);
 const AuthCallbackPage = lazyChunk(routeLoaders["/auth/callback"]);
-const SourcesPage = lazyChunk(routeLoaders["/expocit/sources"]);
 const NotFound = prerenderedPage("*");
 const ToolsHubPage = prerenderedPage("/tools");
 const DebateTimerToolPage = prerenderedPage("/tools/debate-timer");
@@ -180,7 +179,6 @@ const ROUTE_FALLBACKS: Record<string, RouteFallback> = {
   "/about": { variant: "public", label: "About", labelKey: "footer.about" },
   "/contact": { variant: "public", label: "Contact", labelKey: "footer.contact" },
   "/press": { variant: "public", label: "Press kit", labelKey: "footer.press" },
-  "/expocit/sources": { variant: "public", label: "Sources", labelKey: "crossfire.sources" },
   "/login": { variant: "public", label: "Sign in", labelKey: "login.title" },
   "/auth/callback": { variant: "public", label: "Sign in", labelKey: "login.title" },
   "/app": { variant: "home-grid", label: "Tools", labelKey: "nav.tools" },
@@ -484,7 +482,6 @@ function AppRoutes() {
           <Route path="/ai-debate" element={<RouteContent><AiDebatePage /></RouteContent>} />
           <Route path="/motion" element={<RouteContent><DailyMotionArchivePage /></RouteContent>} />
           <Route path="/motion/:number" element={<RouteContent><DailyMotionPage /></RouteContent>} />
-          <Route path="/expocit/sources" element={<RouteContent><SourcesPage /></RouteContent>} />
           <Route path="/login" element={<RouteContent><LoginPage /></RouteContent>} />
           <Route path={AUTH_CALLBACK_PATH} element={<RouteContent><AuthCallbackPage /></RouteContent>} />
           <Route path="/share/:code" element={<RouteContent><SharedPage /></RouteContent>} />

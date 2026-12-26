@@ -3,8 +3,7 @@ SELECT plan(7);
 
 INSERT INTO auth.users (id)
 VALUES
-  ('44444444-4444-4444-8444-444444444444'),
-  ('55555555-5555-4555-8555-555555555555');
+  ('44444444-4444-4444-8444-444444444444');
 SELECT results_eq(
   $$SELECT count(*)::bigint
     FROM pg_proc
@@ -59,10 +58,6 @@ SELECT results_eq(
   $$VALUES ('ai'::text, 2), ('import_source'::text, 1)$$,
   'ai and import reservations update only their own counters'
 );
-
-RESET ROLE;
-INSERT INTO public.daily_usage_counters (user_id, usage_date, request_count)
-VALUES ('55555555-5555-4555-8555-555555555555', CURRENT_DATE - 1, 7);
 
 SELECT * FROM finish();
 ROLLBACK;

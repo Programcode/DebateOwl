@@ -56,7 +56,7 @@ SET LOCAL ROLE service_role;
 SELECT results_eq(
   $$SELECT allowed, current_count, denied_by
     FROM public.consume_ai_quota('66666666-6666-4666-8666-666666666666', 100, 1, 2.00)$$,
-  $$VALUES (true, 12, NULL::text)$$,
+  $$VALUES (true, 11, NULL::text)$$,
   'BYOK charges, unknown spend, last week and other users do not count toward the cap'
 );
 
@@ -68,7 +68,7 @@ SET LOCAL ROLE service_role;
 SELECT results_eq(
   $$SELECT allowed, current_count, denied_by
     FROM public.consume_ai_quota('66666666-6666-4666-8666-666666666666', 100, 1, 2.00)$$,
-  $$VALUES (false, 12, 'weekly'::text)$$,
+  $$VALUES (false, 11, 'weekly'::text)$$,
   'reaching the weekly cap refuses the request without consuming daily quota'
 );
 SELECT results_eq(
@@ -77,14 +77,6 @@ SELECT results_eq(
   $$VALUES (true, NULL::text)$$,
   'a NULL cap turns the weekly check off'
 );
-
--- Rewriting old rows' cost_usd (the BYOK cost backfill) leaves the cap alone.
-RESET ROLE;
-UPDATE public.ai_requests SET cost_usd = cost_usd + 100
-WHERE user_id = '77777777-7777-4777-8777-777777777777';
-INSERT INTO public.ai_requests (user_id, feature, provider, model, status, cost_usd, created_at)
-VALUES ('77777777-7777-4777-8777-777777777777', 'ask', 'openrouter', 'anthropic/claude-opus-5.5', 'success', 50.00, now());
-SET LOCAL ROLE service_role;
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;

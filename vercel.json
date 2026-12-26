@@ -132,6 +132,11 @@
       "source": "/ai-vs-traditional-debate-prep",
       "destination": "/ai-debate-practice",
       "statusCode": 301
+    },
+    {
+      "source": "/expocit/sources",
+      "destination": "/",
+      "statusCode": 301
     }
   ],
   "rewrites": [
@@ -153,10 +158,6 @@
     },
     {
       "source": "/share/:path*",
-      "destination": "/app-shell.html"
-    },
-    {
-      "source": "/expocit/sources",
       "destination": "/app-shell.html"
     }
   ],

@@ -31,7 +31,7 @@ export async function handleAttack(ctx: FeatureContext): Promise<Response> {
   const messages = [{ role: "user", content: userPrompt }];
   const aiResult = recordMainResult(await callAI(provider, model, systemPrompt, messages, reasoningEffort, "attack", workSignal, ctx.stream));
   const output = cleanGeneratedText(aiResult.output);
-  enforceAttackControls(output, detectFallacies, analyzeWeighing);
+  enforceAttackControls(output, detectFallacies, analyzeWeighing, sanitizedInput.language);
 
   const discoveredSources = buildDiscoveredSources(research);
   console.log(`[ATTACK] Found ${discoveredSources.length} sources`);

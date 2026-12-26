@@ -1,19 +1,6 @@
 BEGIN;
 SELECT plan(5);
 
--- Returns how many rows a statement changed; a privilege or RLS rejection changes none.
-CREATE FUNCTION pg_temp.rows_changed(statement text)
-RETURNS bigint LANGUAGE plpgsql AS $$
-DECLARE changed bigint;
-BEGIN
-  EXECUTE statement;
-  GET DIAGNOSTICS changed = ROW_COUNT;
-  RETURN changed;
-EXCEPTION WHEN insufficient_privilege THEN
-  RETURN 0;
-END;
-$$;
-
 INSERT INTO auth.users (id) VALUES
   ('b1111111-1111-4111-8111-111111111111'),
   ('b2222222-2222-4222-8222-222222222222'),

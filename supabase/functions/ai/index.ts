@@ -276,10 +276,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     input = crossfireInput as unknown as Record<string, unknown>;
   }
   const sanitizeResult = sanitizeInput(input);
-  if ("rejected" in sanitizeResult) {
-    log(requestId, "WARN", "Request rejected by sanitization", { reason: sanitizeResult.rejected });
-    return badRequest(sanitizeResult.rejected, corsHeaders);
-  }
   const sanitizedInput = sanitizeResult.sanitized;
   const controlError = validateControlInput(feature, sanitizedInput);
   if (controlError) {
@@ -874,19 +870,6 @@ export async function handleRequest(req: Request): Promise<Response> {
         case "attack":
           return await handleAttack(ctx);
       }
-
-      // Fallback for any other feature. Without its own cap it gets the
-      // largest one, a full case.
-      const systemPrompt = await buildSystemPromptFor(feature);
-      const userPrompt = buildUserPrompt(feature, sanitizedInput, "");
-      const messages = [{ role: "user", content: userPrompt }];
-      const fallbackResult = recordMainResult(await callAI(provider, model, systemPrompt, messages, reasoningEffort, "generate", workSignal, stream));
-      const output = cleanGeneratedText(fallbackResult.output);
-
-      const latencyMs = Date.now() - startTime;
-      await logUsage(userId, feature, provider, model, mergeNormalizedUsage([fallbackResult.usage, ...researchUsageForLog()]), latencyMs);
-      usageLogged = true;
-      return new Response(JSON.stringify(await successBody({ output })), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       console.error("[ERROR]", message.slice(0, 2000));

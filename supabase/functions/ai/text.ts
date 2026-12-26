@@ -9,9 +9,12 @@ export function truncateTextToBudget(text: string, budget: number): { text: stri
 export function cleanGeneratedText(value: unknown): unknown {
   if (typeof value === "string") {
     return value
-      .replace(/[—–]/g, ", ")
+      // A dash between numbers is a range ("2014–2019"), so it stays. Links keep theirs too.
+      .replace(/(?<=[\d%])(?:[—–]| – )(?=[\d$€£])/g, "–")
+      .replace(/https?:\/\/\S+|\s*—\s*|\s+–\s+/g, (match) => match.startsWith("http") ? match : ", ")
       .replace(/\b(Magnitude|Probability|Timeframe):\s*/gi, "")
-      .replace(/\s{2,}/g, " ")
+      .replace(/[^\S\n]{2,}/g, " ")
+      .replace(/\s*\n\s*\n\s*/g, "\n\n")
       .trim();
   }
   if (Array.isArray(value)) return value.map(cleanGeneratedText);
