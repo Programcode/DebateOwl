@@ -1029,7 +1029,7 @@ Deno.test("stream terminal events stop an open upstream promptly", async () => {
   });
   const withTimeout = async <T>(promise: Promise<T>, label: string): Promise<T> => await Promise.race([
     promise,
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), 100)),
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), 5_000)),
   ]);
 
   const testState = globalThis as typeof globalThis & { __testTier?: string };

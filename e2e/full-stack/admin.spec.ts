@@ -46,8 +46,7 @@ async function accessToken(page: import("@playwright/test").Page) {
   });
 }
 
-// Production's rate_limits had no updated_at, so Set limit failed there (DB-01);
-// scripts/test-admin-table-drift-migration.sh replays that shape. This drives the real function.
+// Production's rate_limits had no updated_at, so Set limit failed there (DB-01). This drives the real function.
 test("an admin sets a per-user and a global rate limit through the admin function", async ({ signedIn: page, user }) => {
   const limitType = `fullstack_daily_${Date.now()}`;
   const userId = await user.userId();

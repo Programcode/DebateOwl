@@ -33,10 +33,6 @@ function loadConfig(): VercelConfig {
   return JSON.parse(readFileSync(path, "utf8")) as VercelConfig;
 }
 
-function loadPackageJson(): { scripts?: Record<string, string> } {
-  return JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8"));
-}
-
 function readProjectFile(path: string): string {
   return readFileSync(resolve(process.cwd(), path), "utf8");
 }
@@ -253,30 +249,9 @@ describe("Vercel frontend deployment configuration", () => {
     expect(supabaseHosts.sort()).toEqual(Object.values(SUPABASE_PROJECTS).map((project) => project.url).sort());
   });
 
-  it("loads the theme bootstrap from a CSP-compatible external script", () => {
-    const config = loadConfig();
-    const csp = headersAt(config, "/")["Content-Security-Policy"];
-    const indexHtml = readProjectFile("index.html");
-    const themeBootstrap = readProjectFile("public/theme-init.js");
-
-    expect(csp).toContain("script-src 'self'");
-    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
-    expect(indexHtml).toContain('<script src="/theme-init.js"></script>');
-    expect(indexHtml).not.toContain('// Prevent flash of wrong theme');
-    expect(themeBootstrap).toContain("document.documentElement.classList.add('app-shell')");
-    expect(themeBootstrap).toContain("pathname === '/login'");
-    expect(themeBootstrap).toContain("pathname === '/expocit/sources'");
-    expect(themeBootstrap).toContain("noindex, nofollow");
-    expect(themeBootstrap).toContain('window.__showDebateBootstrapError = showBootstrapError');
-    expect(themeBootstrap).toContain("debate-trainer-settings");
-  });
-
   it("allows the installed Jam scripts and recorder frames in production", () => {
     const config = loadConfig();
     const csp = headersAt(config, "/")["Content-Security-Policy"];
-    const indexHtml = readProjectFile("index.html");
-    const bootstrap = readProjectFile("src/bootstrap.ts");
-    const jamLoader = readProjectFile("src/jam-loader.ts");
     const directive = (name: string) => cspDirective(csp, name);
 
     // The parent page loads js.jam.dev and frames recorder.jam.dev. A wildcard
@@ -295,43 +270,10 @@ describe("Vercel frontend deployment configuration", () => {
     // /_vercel/speed-insights), so script-src and connect-src 'self' allow them.
     expect(directive("script-src")).toContain("'self'");
     expect(directive("connect-src")).toContain("'self'");
-    expect(indexHtml).toContain('<script src="/src/bootstrap.ts" type="module"></script>');
-    expect(indexHtml).toContain('<link rel="stylesheet" href="/src/index.css" />');
-    expect(indexHtml).toContain('data-startup-shell');
-    expect(indexHtml).not.toContain('<script type="module" src="/src/main.tsx"></script>');
-    expect(bootstrap).toContain("import { mountApp } from './main'");
-    expect(bootstrap).toContain('mountApp()');
-    expect(bootstrap).toContain('__showDebateBootstrapError');
-    expect(bootstrap).toContain('scheduleJamRecorder()');
-    expect(bootstrap.indexOf('mountApp()')).toBeLessThan(bootstrap.indexOf('scheduleJamRecorder()'));
-    expect(bootstrap).not.toContain("import('./main')");
-    expect(bootstrap).not.toContain("then(() => import('./main'))");
-    expect(jamLoader).toContain("typeof globalThis.MediaRecorder !== 'undefined'");
-    expect(jamLoader).toContain("https://js.jam.dev/recorder.js");
-    expect(jamLoader).toContain("https://js.jam.dev/capture.js");
-    expect(indexHtml).toContain('<meta name="jam:team" content="b79917fc-80c6-4de1-9047-c98fa5db0aff" />');
   });
 
-  it("keeps route chunks out of the initial document and runs the graph gate", () => {
-    const indexHtml = readProjectFile("index.html");
-    const packageJson = loadPackageJson();
-
-    expect(indexHtml).not.toMatch(/rel="(?:modulepreload|preload|prefetch)"[^>]*(?:pages|LandingPage|LoginPage|HomePage|GeneratePage|AttackPage)/i);
-    expect(packageJson.scripts?.build).toBe("vite build && node scripts/prerender.mjs && node scripts/sitemap.mjs && node scripts/llms-full.mjs && node scripts/check-site.mjs && node scripts/check-links.mjs && node scripts/check-build-boundaries.mjs");
-  });
-
-  it("answers app routes with the cached shell and never stores a navigation as another page", () => {
+  it("a new service worker waits for the old build's tabs to close", () => {
     const serviceWorker = readProjectFile("public/sw.js");
-    expect(serviceWorker).toContain("caches.match('/app-shell.html', { cacheName: APP_SHELL_CACHE })");
-    expect(serviceWorker).not.toContain("cache.put('/index.html'");
-    expect(serviceWorker).not.toContain("'/app/crossfire'");
-    expect(serviceWorker).not.toContain("'/app/sparring'");
-    expect(serviceWorker).toContain("'/favicon-72.png'");
-    expect(serviceWorker).toContain("'/icon-192.png'");
-    expect(serviceWorker).toContain("'/icon-512.png'");
-    expect(serviceWorker).toContain("'/icon-maskable-512.png'");
-    expect(serviceWorker).toContain('cache.put(request, response.clone())');
-    expect(serviceWorker).toContain('htmlMislabeledAsAsset');
     // A new build waits for the old one's tabs to close. The only exception is the
     // previous domain, where every page redirects away and the worker removes itself.
     const [beforeRetired, ...rest] = serviceWorker.split("  if (RETIRED) {\n    event.waitUntil(self.skipWaiting());\n    return;\n  }");

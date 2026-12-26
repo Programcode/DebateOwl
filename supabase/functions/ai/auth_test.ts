@@ -21,3 +21,10 @@ Deno.test("ai rejects unknown, inherited and oversized features before quota or 
     }), [{ label: `feature length ${feature.length}`, authorization: `Bearer ${VALID_TOKEN}`, status: 400, body: { error: "Unsupported feature" }, authCalls: 1 }]);
   }
 });
+
+Deno.test("ai rejects a model outside the catalog before quota or a provider call", async () => {
+  await runBearerCases(handleRequest, (authorization) => new Request("http://127.0.0.1/functions/v1/ai", {
+    method: "POST", headers: { Authorization: authorization! },
+    body: JSON.stringify({ feature: "ask", model: "someone/unlisted-model", input: { message: "hello", mode: "general" } }),
+  }), [{ label: "unlisted model", authorization: `Bearer ${VALID_TOKEN}`, status: 400, body: { error: "Unsupported model or provider combination" }, authCalls: 1 }]);
+});

@@ -17,7 +17,7 @@ export default defineConfig({
   // structure (live mode only); the workspace journey starts its own
   // collaboration process and runs in either mode.
   testMatch: live
-    ? /(\.claude\/skills\/verify-debatelab\/recipes\/.+|e2e\/live\/.+|e2e\/full-stack\/(admin|public|auth|billing|account-data)|e2e\/workspace-collaboration)\.spec\.ts$/
+    ? /(\.claude\/skills\/verify-debatelab\/recipes\/.+|e2e\/live\/.+|e2e\/full-stack\/(admin|public|auth|billing|account-data|account-deletion)|e2e\/workspace-collaboration)\.spec\.ts$/
     : /(\.claude\/skills\/verify-debatelab\/recipes\/.+|e2e\/full-stack\/.+|e2e\/workspace-collaboration)\.spec\.ts$/,
   // In live mode the full-stack tests that assert fake-provider text are
   // skipped; the recipes cover the same journeys with structural assertions.

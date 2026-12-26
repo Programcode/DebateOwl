@@ -49,7 +49,8 @@ async function choose(page: Page, language: keyof typeof LANGUAGES) {
   await page.keyboard.press('Escape');
 }
 
-test('every route has its own tab title in each language, and a switch retitles it', async ({ page }) => {
+test('every route has its own tab title in each language, and a switch retitles it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Titles do not depend on the viewport.');
   // 27 full page loads; the dev server compiles each route's chunk on first use.
   test.setTimeout(240_000);
   await stubSupabaseSession(page);
