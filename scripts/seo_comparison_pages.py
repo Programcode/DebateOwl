@@ -2544,9 +2544,9 @@ def practice_page(slug, title, description, question, answer, body, *, timer=Non
         body += f'<p>Timing reference · <a href="{source[0]}">{source[1]}</a></p><nav aria-label="Other practice guides">{links}</nav>'
     body += f'<footer><p>{PRICE_HTML} See <a href="/best-ai-for-debate">other ways to practise with AI</a>.</p></footer>'
     return {
-        "slug": slug, "lang": "en", "body": "practice", "published": FORMAT_DATE, "modified": FORMAT_DATE,
+        "slug": slug, "lang": "en", "body": "practice", "published": DATE if timer == "pf" else FORMAT_DATE, "modified": FORMAT_DATE,
         "title": f"{title} | DebateOwl", "description": description, "h1": title,
-        "question": question, "answer": answer, "faqs": [], "style": FORMAT_STYLE, "html_body": body,
+        "question": question, "answer": answer, "faqs": [], "style": FORMAT_STYLE, "html_body": body.strip(),
     }
 
 
