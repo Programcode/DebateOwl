@@ -52,7 +52,7 @@ export const BACKGROUND_REASONING_EFFORT: ReasoningEffort = "low";
 // effort plans in about 8 s without hidden reasoning; Haiku needed 14-18 s, and
 // blind judges preferred today's cases to the ones it planned. It adds about
 // $0.04 to a case (scripts/case-speed/README.md).
-export const CASE_PLAN_MODEL: ModelId = "anthropic/claude-sonnet-5.5";
+export const CASE_PLAN_MODEL: ModelId = "anthropic/claude-sonnet-5.6";
 
 // Retired catalog IDs that older clients (an installed PWA, a saved setting)
 // may still send. Both the server and the settings store resolve them here.
