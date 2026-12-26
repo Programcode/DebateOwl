@@ -298,12 +298,12 @@ export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: Gene
             {isLoading ? (
               <span className="inline-flex items-center">
                 <LoadingSpinner size="sm" className="mr-2" />
-                {t('generateForm.generating')}
+                <span>{t('generateForm.generating')}</span>
               </span>
             ) : (
               <span className="inline-flex items-center">
                 <Wand2 className="mr-2 h-4 w-4" />
-                {t('generateForm.submit')}
+                <span>{t('generateForm.submit')}</span>
               </span>
             )}
           </Button>
