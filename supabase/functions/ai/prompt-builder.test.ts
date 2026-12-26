@@ -1,4 +1,5 @@
 import {
+  buildAskBasePrompt,
   buildCrossfireDebriefPrompt,
   buildCrossfireNextTurnPrompt,
   buildUserPrompt,
@@ -17,6 +18,16 @@ function assertNotIncludes(text: string, unexpected: string) {
     throw new Error(`Expected prompt not to include "${unexpected}".\nPrompt:\n${text}`);
   }
 }
+
+const ASK_INPUT = {
+  message: "QUESTION",
+  mode: "general",
+  citationMode: false,
+  webSearchEnabled: false,
+  prosConsMode: false,
+  argumentMapMode: false,
+  researchAvailable: false,
+};
 
 const crossfireConfig = {
   resolution: "Cities should ban private cars downtown.",
@@ -129,7 +140,7 @@ Deno.test("every AI feature carries an explicit Hungarian output instruction", (
     buildUserPrompt("attack", { caseText: "CASE", language: "hu" }, ""),
     buildUserPrompt("brainstorm", { motion: "MOTION", language: "hu" }, ""),
     buildUserPrompt("factoids", { claim: "CLAIM", language: "hu" }, ""),
-    buildUserPrompt("ask", { message: "QUESTION", language: "hu" }, ""),
+    buildAskBasePrompt({ ...ASK_INPUT, language: "hu" }),
     buildUserPrompt("sparring", { motion: "MOTION", language: "hu" }, ""),
     buildUserPrompt("crossfire", {
       operation: "next-turn",
@@ -253,10 +264,7 @@ Deno.test("factoids prompt matrix preserves legal, statistics, academic, recent,
 });
 
 Deno.test("ask prompt includes mode guidance", () => {
-  const prompt = buildUserPrompt("ask", {
-    message: "Help me prep cross-ex questions.",
-    mode: "argumentmap",
-  }, "");
+  const prompt = buildAskBasePrompt({ ...ASK_INPUT, message: "Help me prep cross-ex questions.", mode: "argumentmap" });
 
   assertIncludes(prompt, "Mode: argumentmap");
   assertIncludes(prompt, "Mode Guidance: Map the claim, supports, counters, and assumptions explicitly and include argumentMap.");
@@ -268,11 +276,7 @@ Deno.test("ask prompt matrix preserves general and clarify modes", () => {
     ["clarify", "Define unclear terms", "es"],
   ] as const;
   for (const [mode, guidance, language] of fixtures) {
-    const prompt = buildUserPrompt("ask", {
-      message: "MATRIX QUESTION",
-      mode,
-      language,
-    }, "");
+    const prompt = buildAskBasePrompt({ ...ASK_INPUT, message: "MATRIX QUESTION", mode, language });
     assertIncludes(prompt, `Mode: ${mode}`);
     assertIncludes(prompt, `Mode Guidance: ${guidance}`);
     assertNotIncludes(prompt, "RESEARCH CITATION RULES:");

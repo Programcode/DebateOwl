@@ -161,7 +161,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function cleanString(value: unknown, maxLength: number): string | null {
   if (typeof value !== "string") return null;
-  const clean = [...value]
+  // Line breaks and tabs separate words, so they become a space instead of vanishing.
+  const clean = [...value.replace(/[\t\n\v\f\r]+/g, " ")]
     .filter((character) => {
       const code = character.charCodeAt(0);
       return !(code <= 0x1f || code === 0x7f || (code >= 0x200b && code <= 0x200d) || code === 0xfeff);

@@ -3,6 +3,8 @@
 // returned. Tested by _shared/control-enforcement.test.ts and
 // ai/control-matrix.test.ts.
 
+import { serverNote } from "./server-notes.ts";
+
 export interface AskControls {
   mode: string;
   citationMode?: boolean;
@@ -79,9 +81,7 @@ export function validateControlInput(feature: string, input: Record<string, unkn
   return null;
 }
 
-const CLARIFY_NOTE = "Clarify mode was requested, but no clarifying questions were returned.";
-
-export function enforceAskControls(output: unknown, controls: AskControls): void {
+export function enforceAskControls(output: unknown, controls: AskControls, language?: unknown): void {
   if (!output || typeof output !== "object") return;
   const askOutput = output as {
     citations?: unknown[];
@@ -105,13 +105,14 @@ export function enforceAskControls(output: unknown, controls: AskControls): void
     const hasFollowUps = Array.isArray(askOutput.followUpQuestions) && askOutput.followUpQuestions.length > 0;
     if (!hasFollowUps) {
       const uncertainties = Array.isArray(askOutput.uncertainties) ? askOutput.uncertainties : [];
-      if (!uncertainties.includes(CLARIFY_NOTE)) uncertainties.push(CLARIFY_NOTE);
+      const note = serverNote("clarifyEmpty", language);
+      if (!uncertainties.includes(note)) uncertainties.push(note);
       askOutput.uncertainties = uncertainties;
     }
   }
 }
 
-export function enforceAttackControls(output: unknown, detectFallacies: boolean, analyzeWeighing: boolean) {
+export function enforceAttackControls(output: unknown, detectFallacies: boolean, analyzeWeighing: boolean, language?: unknown) {
   if (!output || typeof output !== "object") return;
   const attackOutput = output as {
     fallaciesDetected?: unknown[];
@@ -123,7 +124,7 @@ export function enforceAttackControls(output: unknown, detectFallacies: boolean,
   }
   if (!analyzeWeighing) {
     attackOutput.weighingAnalysis = {
-      currentWeighing: "Weighing analysis was not requested.",
+      currentWeighing: serverNote("weighingOff", language),
       missingComparisons: [],
       improvementSuggestions: [],
     };

@@ -380,3 +380,13 @@ Deno.test("claim conflicts fail closed across users but return the same owner's 
   const attacker = await claimSparringScoreSession(makeDatabase(attackerId), request, attackerId);
   if (attacker.status !== "conflict") throw new Error("cross-user UUID collision did not fail closed");
 });
+
+Deno.test("line breaks in a speech become spaces, so sentences are not glued together", () => {
+  const output = parseSparringProviderOutput({
+    action: "respond",
+    speech: { content: "First point ends here.\nSecond point starts.\r\n\r\nThird.", strategy: "Press.", targetedPoints: [] },
+  }, "respond");
+  if (output?.action !== "respond" || output.speech.content !== "First point ends here. Second point starts. Third.") {
+    throw new Error(`line breaks were lost: ${JSON.stringify(output)}`);
+  }
+});
