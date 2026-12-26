@@ -57,7 +57,7 @@ Deno.test("Auto Fast resolves to Claude Haiku for a Basic user without a Jev cal
     feature: "generate",
     input: { motion: "This house would subsidize public transit", language: "en" },
     canAccessProModels: false,
-    callJevImpl: jevReturning(choiceResult("meta/muse-spark-1.3-contributor"), observed),
+    callJevImpl: jevReturning(choiceResult("google/gemini-3.8-flash"), observed),
   });
   if (resolved.requestedModel !== AUTO_FAST || resolved.resolvedModel !== HAIKU || resolved.usedFallback || resolved.jev) {
     throw new Error(`unexpected Auto Fast resolution: ${JSON.stringify(resolved)}`);
@@ -116,7 +116,7 @@ Deno.test("a multi-model pool falls back when Jev is uncertain or unavailable", 
 });
 
 Deno.test("a multi-model pool ignores a Jev label outside the pool", async () => {
-  for (const label of ["anthropic/claude-opus-5.5", "meta/muse-spark-1.3-contributor", "openai/gpt-6.1-sol"]) {
+  for (const label of ["anthropic/claude-opus-5.5", "google/gemini-3.8-flash", "openai/gpt-6.1-sol"]) {
     const resolved = await routeAmongCandidates(poolArgs({ callJevImpl: jevReturning(choiceResult(label)) }), TEST_POOL, HAIKU);
     if (resolved.resolvedModel !== HAIKU || !resolved.usedFallback) throw new Error(`label outside the pool escaped: ${label}`);
   }
