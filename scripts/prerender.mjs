@@ -152,9 +152,14 @@ const server = await createServer({
   mode: 'production',
   appType: 'custom',
   logLevel: 'warn',
+  // Its own dependency cache: in the shared node_modules/.vite this server
+  // re-optimizes the deps a running dev server is serving, and that server's
+  // pages then fail to load their lazy routes (npm run verify builds while the
+  // smoke tests run).
+  cacheDir: 'node_modules/.vite-prerender',
   // The pages run in Node, so nothing needs prebundling for a browser. Doing it
-  // anyway left another 50 MB in node_modules after every build.
-  optimizeDeps: { noDiscovery: true, include: [] },
+  // anyway left another 50 MB in that cache after most builds.
+  optimizeDeps: { noDiscovery: true },
   plugins: [builtAssetUrls()],
   server: { middlewareMode: true, hmr: false, ws: false },
 });
