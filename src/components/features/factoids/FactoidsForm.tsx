@@ -173,12 +173,12 @@ export function FactoidsForm({ onSubmit, isLoading, debateContext = true }: Fact
             {isLoading ? (
               <>
                 <LoadingSpinner size="sm" className="mr-2" />
-                {t('factoidsForm.finding')}
+                <span>{t('factoidsForm.finding')}</span>
               </>
             ) : (
               <>
                 <Search className="mr-2 h-4 w-4" />
-                {t('factoidsForm.submit')}
+                <span>{t('factoidsForm.submit')}</span>
               </>
             )}
           </Button>
