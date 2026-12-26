@@ -56,6 +56,8 @@ It prints nothing about the values. Ask Adam before the first live run: it spend
 
 It is ready when it prints `READY <app-origin>`. Use that URL for interactive driving. The chosen slot is saved in `.verify/state/stack.env` and restored by later commands. The generated `function.env` lists that app origin in `LOCAL_GATE_APP_ORIGINS`; CORS accepts this override only for dev origins. Production does not set it.
 
+On the VPS, `heavy $H up` works too: the stack keeps running after `heavy` returns, and stops when the agent session that started it ends. The Supabase containers and `.verify/state/` don't stop with it, so still run `down`.
+
 Vite serves the working tree live, so uncommitted edits to `src/` apply on reload. Changes to `supabase/functions/` are picked up by `functions serve`. A new migration needs `down` then `up`.
 
 If `up` fails, it tears itself down and prints the log directory (`.verify/logs/<run-id>/`: `supabase.log`, `functions.log`, `vite.log`, `collaboration.log`).
