@@ -7,8 +7,8 @@ import type { FactoidsOutput } from './ai/schemas/factoids';
 import type { SparringSession } from './stores/sparring-store';
 import { formatEuropeanDate, formatEuropeanDateTime } from './date-format';
 import { captureProductEvent } from '@/lib/observability';
+import { formatDuration } from '@/lib/free-tools/formats';
 import {
-  formatSparringDuration,
   getSparringCategoryLabel,
   getSparringFormatLabel,
   getSparringSideLabel,
@@ -555,7 +555,7 @@ export async function exportSparringToDocx(session: SparringSession): Promise<bo
       [i18n.t('export.side'), getSparringSideLabel(session.userSide)],
       [i18n.t('export.sparringDifficulty'), i18n.t(`sparring.difficulty.${session.difficulty}`, session.difficulty)],
       [i18n.t('export.sparringCompleted'), formatEuropeanDateTime(session.updatedAt)],
-      [i18n.t('export.sparringTimeUsed'), `${formatSparringDuration(totalTimeUsedSeconds)} / ${formatSparringDuration(totalTimeLimitSeconds)}`],
+      [i18n.t('export.sparringTimeUsed'), `${formatDuration(totalTimeUsedSeconds)} / ${formatDuration(totalTimeLimitSeconds)}`],
     ].map(([label, value]) => new Paragraph({
       children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value)],
       spacing: { after: 100 },
@@ -616,7 +616,7 @@ export async function exportSparringToDocx(session: SparringSession): Promise<bo
             new TextRun({ text: `${i18n.t('export.side')}: `, bold: true }),
             new TextRun(getSparringSideLabel(speech.side)),
             new TextRun({ text: `   ${i18n.t('export.sparringTimeUsed')}: `, bold: true }),
-            new TextRun(`${formatSparringDuration(speech.timeUsedSeconds)} / ${formatSparringDuration(speech.timeLimitSeconds)}`),
+            new TextRun(`${formatDuration(speech.timeUsedSeconds)} / ${formatDuration(speech.timeLimitSeconds)}`),
           ],
           spacing: { after: 75 },
         }),

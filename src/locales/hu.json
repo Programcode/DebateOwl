@@ -2600,11 +2600,7 @@
   },
   "aiErrors": {
     "genericProvider": "Az MI-szolgáltató",
-    "quota": "{{provider}}: elfogyott a keret. Szólj az oldal adminisztrátorának.",
-    "config": "{{provider}}: hibás beállítás. Szólj az oldal adminisztrátorának.",
-    "rateLimit": "{{provider}}: túl sok kérés. Próbáld újra egy perc múlva.",
     "unavailable": "{{provider}}: átmenetileg nem érhető el. Próbáld újra egy perc múlva.",
-    "safety": "{{provider}}: biztonsági okokból elutasította a kérést. Próbáld másképp megfogalmazni.",
     "unexpectedProvider": "Az MI-szolgáltató váratlan hibát adott. Próbáld újra egy perc múlva.",
     "invalidOutput": "Az MI válasza hibás formátumban érkezett. Próbáld újra.",
     "unexpected": "Váratlan hiba történt",

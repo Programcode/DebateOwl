@@ -2600,11 +2600,7 @@
   },
   "aiErrors": {
     "genericProvider": "El proveedor de IA",
-    "quota": "{{provider}} superó su cuota. Avisa al administrador del sitio.",
-    "config": "{{provider}} no está bien configurado. Avisa al administrador del sitio.",
-    "rateLimit": "{{provider}} superó el límite de solicitudes. Inténtalo de nuevo en un minuto.",
     "unavailable": "{{provider}} no está disponible por ahora. Inténtalo de nuevo en un minuto.",
-    "safety": "{{provider}} bloqueó esta solicitud por seguridad. Prueba a reformularla.",
     "unexpectedProvider": "El proveedor de IA devolvió un error inesperado. Inténtalo de nuevo en un minuto.",
     "invalidOutput": "La respuesta de la IA llegó con un formato incorrecto. Inténtalo de nuevo.",
     "unexpected": "Se produjo un error inesperado",

@@ -366,29 +366,9 @@ function signInRequired(action: string): Error {
   return new Error(`Sign in to ${action}`);
 }
 
-type EqQuery = {
-  eq: (column: string, value: unknown) => unknown;
-};
+type EqQuery<T> = { eq: (column: string, value: string) => T };
 
-async function applyUserScopedIdFilter(query: EqQuery, userId: string | null, id: string): Promise<unknown> {
-  if (userId) {
-    const scoped = query.eq('user_id', userId);
-    if (scoped && typeof (scoped as EqQuery).eq === 'function') {
-      return (scoped as EqQuery).eq('id', id);
-    }
-  }
-  return query.eq('id', id);
-}
-
-async function applyUserScopedColumnFilter(query: EqQuery, userId: string | null, column: string, value: string): Promise<unknown> {
-  if (userId) {
-    const scoped = query.eq('user_id', userId);
-    if (scoped && typeof (scoped as EqQuery).eq === 'function') {
-      return (scoped as EqQuery).eq(column, value);
-    }
-  }
-  return query.eq(column, value);
-}
+const ownRow = <T extends EqQuery<T>>(query: T, userId: string, id: string): T => query.eq('user_id', userId).eq('id', id);
 
 function throwOnWriteError(result: unknown, action: string): void {
   if (!result || typeof result !== 'object' || !('error' in result)) return;
@@ -460,7 +440,7 @@ export class DebateRequiredError extends Error {
 
 /** Thrown when the debate already has a source for the same web page. */
 export class DuplicateSourceError extends Error {
-  constructor(readonly existingId: string) {
+  constructor() {
     super('This page is already in the debate\'s Library');
     this.name = 'DuplicateSourceError';
   }
@@ -674,10 +654,7 @@ export const useSessionStore = create<SessionState>()(
         if (!debateId) throw new DebateRequiredError();
         // One row per web page per debate. Undo puts back a row that was just deleted.
         const url = source.metadata?.url ?? source.origin;
-        if (!restoredId) {
-          const known = findSavedPage(get().sourceLibrary, debateId, url);
-          if (known) throw new DuplicateSourceError(known.id);
-        }
+        if (!restoredId && findSavedPage(get().sourceLibrary, debateId, url)) throw new DuplicateSourceError();
         // Other actions copy rows as they change them, so the shown row is found
         // again by its id. A restored row is pending too until its insert lands.
         const localId = `${PENDING_SOURCE_PREFIX}${restoredId ?? generateId()}`;
@@ -707,7 +684,7 @@ export const useSessionStore = create<SessionState>()(
               origin: row.origin ?? undefined,
               metadata: parseSourceProvenance(row.metadata),
             }) === key);
-            if (match) throw new DuplicateSourceError(match.id);
+            if (match) throw new DuplicateSourceError();
           }
 
           const folderResult = await supabase
@@ -818,7 +795,7 @@ export const useSessionStore = create<SessionState>()(
               .upsert({ user_id: userId, name: normalizedPatch.folder }, { onConflict: 'user_id,name' });
             throwOnWriteError(folderResult, 'save source folder');
           }
-          throwOnWriteError(await applyUserScopedIdFilter(supabase.from('sources').update(row), userId, id), 'update source');
+          throwOnWriteError(await ownRow(supabase.from('sources').update(row), userId, id), 'update source');
         };
         const activeWrite = changesActive ? beginSourceActiveWrite([id], patch.isActive!, write) : null;
         const previousFolders = get().sourceFolders;
@@ -883,7 +860,7 @@ export const useSessionStore = create<SessionState>()(
           const userId = await getUserId();
           if (!userId) throw signInRequired('save this source');
           await Promise.all(Array.from(updates.values()).map(async (source) => {
-            const result = await applyUserScopedIdFilter(
+            const result = await ownRow(
               supabase.from('sources').update({ metadata: source.metadata ?? null }),
               userId,
               source.id,
@@ -928,7 +905,7 @@ export const useSessionStore = create<SessionState>()(
         );
         if (!usedElsewhere) {
           throwOnWriteError(
-            await applyUserScopedColumnFilter(supabase.from('source_folders').delete(), userId, 'name', from),
+            await supabase.from('source_folders').delete().eq('user_id', userId).eq('name', from),
             'delete renamed source folder',
           );
         }
@@ -967,7 +944,7 @@ export const useSessionStore = create<SessionState>()(
         }
         if (!usedElsewhere) {
           throwOnWriteError(
-            await applyUserScopedColumnFilter(supabase.from('source_folders').delete(), userId, 'name', folder),
+            await supabase.from('source_folders').delete().eq('user_id', userId).eq('name', folder),
             'delete source folder',
           );
         }
@@ -999,7 +976,7 @@ export const useSessionStore = create<SessionState>()(
         if (isPendingSource({ id })) throw new Error('[SessionStore] This source is still saving');
         const userId = await getUserId();
         if (!userId) throw signInRequired('delete this source');
-        const result = await applyUserScopedIdFilter(supabase.from('sources').delete(), userId, id);
+        const result = await ownRow(supabase.from('sources').delete(), userId, id);
         throwOnWriteError(result, 'delete source');
         set((state) => ({ sourceLibrary: state.sourceLibrary.filter((source) => source.id !== id) }));
       },
@@ -1015,7 +992,7 @@ export const useSessionStore = create<SessionState>()(
           const userId = await getUserId();
           if (!userId) throw signInRequired('update this source');
           throwOnWriteError(
-            await applyUserScopedIdFilter(supabase.from('sources').update({ is_active: nextValue }), userId, id),
+            await ownRow(supabase.from('sources').update({ is_active: nextValue }), userId, id),
             'toggle source activity',
           );
         });
@@ -1074,7 +1051,7 @@ export const useSessionStore = create<SessionState>()(
           // A missing session must not report success for a row the server still has.
           if (!userId) throw new Error('[SessionStore] Could not confirm the signed-in user to delete a case');
           throwOnWriteError(
-            await applyUserScopedIdFilter(supabase.from('cases').delete(), userId, id),
+            await ownRow(supabase.from('cases').delete(), userId, id),
             'delete case',
           );
         } catch (error) {
@@ -1280,7 +1257,7 @@ export const useSessionStore = create<SessionState>()(
         const userId = await getUserId();
         if (!userId) throw signInRequired('update this result');
         throwOnWriteError(
-          await applyUserScopedIdFilter(supabase.from(RESULT_TABLES[kind]).update({ output }), userId, id),
+          await ownRow(supabase.from(RESULT_TABLES[kind]).update({ output }), userId, id),
           `update ${kind}`,
         );
         const list = RESULT_LISTS[kind];
@@ -1293,7 +1270,7 @@ export const useSessionStore = create<SessionState>()(
         const userId = await getUserId();
         if (!userId) throw signInRequired('delete this result');
         throwOnWriteError(
-          await applyUserScopedIdFilter(supabase.from(RESULT_TABLES[kind]).delete(), userId, id),
+          await ownRow(supabase.from(RESULT_TABLES[kind]).delete(), userId, id),
           `delete ${kind}`,
         );
         const list = RESULT_LISTS[kind];
@@ -1333,7 +1310,7 @@ export const useSessionStore = create<SessionState>()(
         if (session) {
           const userId = await getUserId();
           if (!userId) throw new Error('[SessionStore] Could not confirm the signed-in user to delete a flowchart');
-          const result = await applyUserScopedIdFilter(supabase.from('flowcharts').delete(), userId, id);
+          const result = await ownRow(supabase.from('flowcharts').delete(), userId, id);
           throwOnWriteError(result, 'delete flowchart');
         }
         set((state) => ({ savedFlowcharts: state.savedFlowcharts.filter((c) => c.id !== id) }));

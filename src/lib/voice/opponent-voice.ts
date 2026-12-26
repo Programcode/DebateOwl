@@ -170,14 +170,6 @@ class OpponentVoice {
     if (this.state.notice) this.setState({ notice: null });
   };
 
-  /** Forget the round's fallbacks and the audio context, for tests. */
-  reset(): void {
-    this.stop();
-    this.providerOff = false;
-    this.context = null;
-    this.setState({ status: 'idle', engine: null, notice: null });
-  }
-
   /** Speak one reply. `onEnd` runs once, when it finishes or is stopped. */
   speak(utterance: OpponentUtterance, onEnd?: () => void): void {
     this.stop();
