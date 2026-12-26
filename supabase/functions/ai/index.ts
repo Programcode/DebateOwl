@@ -85,7 +85,6 @@ import {
 import {
   badRequest,
   generateRequestId,
-  getGlobalPrompt,
   log,
   narrowSparringDatabase,
   sparringSupabase,
@@ -747,10 +746,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     completedMainUsage = result.usage;
     return result;
   };
-  // Read now, while the handler researches, instead of after it.
-  const globalPrompt = getGlobalPrompt(feature);
-  globalPrompt.catch(() => undefined);
-  // Layered system prompt: identity + task + JSON rules (+ admin/custom/knowledge).
+  // Layered system prompt: identity + task + JSON rules (+ knowledge).
   // Citation-honesty rules are added only when a feature actually obtained web
   // research, never on the promise of it.
   const buildSystemPromptFor = async (promptFeature: Feature, research?: ResearchContext | null, promptSources = sources, task?: string) =>
@@ -758,7 +754,6 @@ export async function handleRequest(req: Request): Promise<Response> {
       feature: promptFeature,
       task,
       dateContext: getCurrentDateContext(),
-      globalPrompt: await (promptFeature === feature ? globalPrompt : getGlobalPrompt(promptFeature)),
       debateContext: debatePromptContextFor(loadedDebate, promptFeature, validatedSparringRequest?.action),
       sparringVoice: validatedSparringRequest
         ? {
