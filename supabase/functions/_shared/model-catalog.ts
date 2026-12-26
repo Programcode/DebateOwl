@@ -16,8 +16,8 @@ export interface ModelCatalogEntry {
 export const MODEL_CATALOG = [
   { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5", maxTokens: 128_000, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
   { id: "openai/gpt-6-luna", name: "GPT-6 Luna", maxTokens: 128_000, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
-  { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
-  { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
+  { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
+  { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
   { id: "openai/gpt-6.1-sol", name: "GPT-6.1 Sol", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
   { id: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash", maxTokens: 65_536, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
   { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", maxTokens: 943_718, isProOnly: true, supportedEfforts: ["low", "high"] },
@@ -36,9 +36,7 @@ export type AutoModelSelection = (typeof AUTO_MODEL_SELECTIONS)[number]["id"];
 export type ModelSelection = ModelId | AutoModelSelection;
 
 export const DEFAULT_MODEL = "anthropic/claude-haiku-5.5" as const;
-// Opus costs several times Sonnet, so Pro starts on Sonnet and Opus is only
-// used when someone picks it.
-export const DEFAULT_PRO_MODEL = "anthropic/claude-sonnet-5.5" as const;
+export const DEFAULT_PRO_MODEL = "anthropic/claude-opus-5.6" as const;
 
 // Small background steps inside research (the Ask search decision and the
 // follow-up search queries) run on this fixed cheap model at low effort,
@@ -48,7 +46,8 @@ export const BACKGROUND_REASONING_EFFORT: ReasoningEffort = "low";
 
 // Retired catalog IDs that older clients (an installed PWA, a saved setting)
 // may still send. Both the server and the settings store resolve them here.
-// The old defaults (GPT-5.6 Luna, Claude Sonnet 5) move to the new defaults;
+// The old defaults (GPT-5.6 Luna, Claude Sonnet 5 and 5.5) move to the new
+// defaults, because a saved setting cannot tell a default from a pick;
 // the rest move to their family's successor, so a saved Opus pick stays Opus. A Basic ID never maps to Pro,
 // so DeepSeek V4 Flash and Muse Spark 1.3 Contributor, which were Basic, move
 // to the Basic default.
@@ -56,7 +55,9 @@ const RETIRED_MODEL_SUCCESSORS = new Map<string, ModelId>([
   ["openai/gpt-5.6-luna", DEFAULT_MODEL],
   ["deepseek/deepseek-v4-flash-0731", DEFAULT_MODEL],
   ["anthropic/claude-sonnet-5", DEFAULT_PRO_MODEL],
-  ["anthropic/claude-opus-5", "anthropic/claude-opus-5.5"],
+  ["anthropic/claude-sonnet-5.5", DEFAULT_PRO_MODEL],
+  ["anthropic/claude-opus-5", "anthropic/claude-opus-5.6"],
+  ["anthropic/claude-opus-5.5", "anthropic/claude-opus-5.6"],
   ["openai/gpt-5.6-sol", "openai/gpt-6.1-sol"],
   ["openai/gpt-5.6-terra", "openai/gpt-6.1-sol"],
   // OpenRouter dropped Muse Spark 1.3 Contributor in December 2026.
