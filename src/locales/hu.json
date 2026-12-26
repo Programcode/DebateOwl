@@ -1794,6 +1794,7 @@
     "sourceSaved": "A(z) {{title}} bekerült a könyvtárba",
     "duplicateUrlDesc": "Ez az oldal már szerepel ennek a vitának a könyvtárában.",
     "loadingSources": "Források betöltése…",
+    "folderCreateFailed": "Nem sikerült létrehozni ezt a mappát",
     "folderUpdateFailed": "Nem sikerült módosítani ezt a mappát",
     "sourceCount_one": "{{count}} forrás",
     "sourceCount_other": "{{count}} forrás",

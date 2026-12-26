@@ -1794,6 +1794,7 @@
     "sourceSaved": "Saved {{title}} to the Library",
     "duplicateUrlDesc": "This page is already in this debate's Library.",
     "loadingSources": "Loading sources…",
+    "folderCreateFailed": "Could not create this folder",
     "folderUpdateFailed": "Could not change this folder",
     "sourceCount_one": "{{count}} source",
     "sourceCount_other": "{{count}} sources",

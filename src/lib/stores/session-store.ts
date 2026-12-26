@@ -209,7 +209,8 @@ export interface SessionState {
   setAskStreamingAssistant: (message: StreamingAskMessage | null) => void;
   appendAskStreamingDelta: (text: string) => void;
   clearAskMessages: () => void;
-  saveCurrentChat: (title: string) => Promise<void>;
+  /** Saves a chat nothing records yet, one-off included. Later messages join the saved chat. */
+  saveCurrentChat: (title: string, debateId: string | null) => Promise<void>;
   loadSavedChat: (id: string) => void;
 
   saveFlowchart: (title: string, data: FlowchartData, debateId?: string | null) => Promise<void>;
@@ -1198,31 +1199,7 @@ export const useSessionStore = create<SessionState>()(
           : state.askStreamingAssistant,
       })),
       clearAskMessages: () => set({ askMessages: [], askStreamingAssistant: null, askLoading: false, askChatId: null, askChatDebateId: null, askPersistedCount: 0 }),
-      saveCurrentChat: async (title) => {
-        const current = get().askMessages;
-        if (current.length === 0) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this chat');
-        const { data: chat, error } = await supabase
-          .from('chats')
-          .insert({ user_id: userId, title })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save chat');
-        if (!chat) throw new Error('[SessionStore] Failed to save chat: No record returned');
-
-        const rows = current.map((message) => ({
-          chat_id: chat.id,
-          role: message.role,
-          content: message.content,
-          output: message.output || null,
-          created_at: new Date(message.timestamp).toISOString(),
-        }));
-        const messagesResult = await supabase.from('messages').insert(rows);
-        throwOnWriteError(messagesResult, 'save chat messages');
-        const savedItem = { id: chat.id, data: current, createdAt: toTimestamp(chat.created_at), title: chat.title };
-        set((state) => ({ savedChats: [savedItem, ...state.savedChats] }));
-      },
+      saveCurrentChat: (title, debateId) => queueAskSync(debateId, title),
       loadSavedChat: (id) => {
         const item = get().savedChats.find((c) => c.id === id);
         // Continuing a chat appends to it where it already lives; an unsorted
@@ -1318,11 +1295,7 @@ export const useSessionStore = create<SessionState>()(
         markDebateActivity(debateId);
       },
 
-      syncAskChat: (debateId): Promise<void> => {
-        // Serialized so two quick replies cannot create two chats.
-        askSyncQueue = askSyncQueue.catch((): void => undefined).then((): Promise<void> => syncAskChatNow(debateId));
-        return askSyncQueue;
-      },
+      syncAskChat: (debateId) => queueAskSync(debateId),
 
       deleteSavedFlowchart: async (id) => {
         // Write first: the page offers Undo (a fresh save) only once the row is really gone.
@@ -1558,12 +1531,19 @@ export const useSessionStore = create<SessionState>()(
 
 let askSyncQueue: Promise<void> = Promise.resolve();
 
-async function syncAskChatNow(debateId: string | null): Promise<void> {
+// Serialized so two quick replies, or a save during one, cannot create two chats.
+function queueAskSync(debateId: string | null, saveAs?: string): Promise<void> {
+  askSyncQueue = askSyncQueue.catch((): void => undefined).then((): Promise<void> => syncAskChatNow(debateId, saveAs));
+  return askSyncQueue;
+}
+
+async function syncAskChatNow(debateId: string | null, saveAs?: string): Promise<void> {
   const get = useSessionStore.getState;
   const set = useSessionStore.setState;
   const { askMessages, askChatId, askChatDebateId, askPersistedCount } = get();
   if (askMessages.length === 0 || askPersistedCount >= askMessages.length) return;
-  if (!askChatId && !debateId) return;
+  // One-off chats are stored only when the student saves them.
+  if (!askChatId && !debateId && !saveAs) return;
   const userId = await getUserId();
   if (!userId) throw signInRequired('save this chat');
   // Clearing or replacing the conversation while a write is in flight must not
@@ -1575,7 +1555,7 @@ async function syncAskChatNow(debateId: string | null): Promise<void> {
   let chatId = askChatId;
   let chatDebateId = askChatId ? askChatDebateId : debateId;
   if (!chatId) {
-    const title = askMessages.find((message) => message.role === 'user')?.content.slice(0, 60) || 'Chat';
+    const title = saveAs || askMessages.find((message) => message.role === 'user')?.content.slice(0, 60) || 'Chat';
     const { data: chat, error } = await supabase
       .from('chats')
       .insert({ user_id: userId, debate_id: debateId, side: 'neutral', title })

@@ -1794,6 +1794,7 @@
     "sourceSaved": "{{title}} se guardó en la biblioteca",
     "duplicateUrlDesc": "Esta página ya está en la biblioteca de este debate.",
     "loadingSources": "Cargando fuentes…",
+    "folderCreateFailed": "No se pudo crear esta carpeta",
     "folderUpdateFailed": "No se pudo cambiar esta carpeta",
     "sourceCount_one": "{{count}} fuente",
     "sourceCount_other": "{{count}} fuentes",
