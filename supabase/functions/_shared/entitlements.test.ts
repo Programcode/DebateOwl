@@ -288,6 +288,10 @@ async function sentWeeklyCap(settings: Routes["user_settings"]): Promise<unknown
   return sent.p_weekly_cap_usd;
 }
 
+Deno.test("an account without a weekly override gets the global cap", async () => {
+  assertEquals(await sentWeeklyCap({ ...proUser, weekly_budget_override_usd: null, weekly_budget_unlimited: false }), WEEKLY_AI_BUDGET_USD, "p_weekly_cap_usd");
+});
+
 Deno.test("a weekly override replaces the global cap", async () => {
   // PostgREST sends numeric as a number or a string.
   assertEquals(await sentWeeklyCap({ ...proUser, weekly_budget_override_usd: 25, weekly_budget_unlimited: false }), 25, "number");
@@ -310,6 +314,30 @@ Deno.test("a failed override read keeps the global cap instead of lifting it", a
   } finally {
     console.warn = originalWarn;
   }
+});
+
+Deno.test("configured daily limits prefer the account row, then the global row", async () => {
+  const requests: string[] = [];
+  const limits = (url: URL) => {
+    if (url.searchParams.get("user_id") === "eq.user-1") return json({ limit_value: 12 });
+    if (url.searchParams.get("user_id") === "is.null") return json({ limit_value: 7 });
+    return json(null);
+  };
+  await withSupabase({ requests, rate_limits: limits }, async () => {
+    assertEquals(await getConfiguredDailyLimit("user-1", 5), 12, "per-user row");
+  });
+  assertEquals(requests.some((query) => query.includes("updated_at")), false, "never orders by updated_at");
+  assertEquals(requests.some((query) => query.includes("order=created_at.desc")), true, "orders by created_at");
+
+  await withSupabase({
+    rate_limits: (url: URL) => url.searchParams.get("user_id") === "is.null" ? json({ limit_value: 7 }) : json(null),
+  }, async () => {
+    assertEquals(await getConfiguredDailyLimit("user-1", 5), 7, "global row");
+  });
+
+  await withSupabase({ rate_limits: null }, async () => {
+    assertEquals(await getConfiguredDailyLimit("user-1", 5), 5, "fallback");
+  });
 });
 
 Deno.test("ai_requests.error_code keeps codes and never stores raw provider text", () => {
