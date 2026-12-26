@@ -2369,11 +2369,6 @@
     "reload": "Recargar",
     "home": "Ir al inicio"
   },
-  "sourcesPage": {
-    "title": "Fuentes",
-    "intro": "Las siguientes fuentes se consultaron durante la investigación y el desarrollo de DebateOwl. Se presentan en orden alfabético por apellido del autor o nombre de la institución, siguiendo las normas de citación APA.",
-    "references": "Referencias"
-  },
   "sourceQuality": {
     "researchedSources": "Fuentes investigadas",
     "fallbackOnly": "solo contexto de respaldo",
@@ -2681,10 +2676,6 @@
     "privacy": {
       "title": "Política de privacidad | {{brand}}",
       "description": "Cómo {{brand}} recopila, usa, guarda y comparte tu información, cómo se procesan las solicitudes de IA y qué derechos tienes sobre tus datos."
-    },
-    "sources": {
-      "title": "Fuentes | {{brand}}",
-      "description": "Las fuentes consultadas para investigar y desarrollar {{brand}}, por orden alfabético del apellido del autor o del nombre de la institución."
     },
     "notFound": {
       "title": "Página no encontrada | {{brand}}",

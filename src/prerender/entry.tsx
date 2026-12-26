@@ -21,7 +21,6 @@ import ContactPage from '@/pages/ContactPage';
 import PressPage from '@/pages/PressPage';
 import AiDebatePage from '@/pages/AiDebatePage';
 import NotFound from '@/pages/NotFound';
-import SourcesPage from '@/pages/SourcesPage';
 import DailyMotionArchivePage from '@/pages/DailyMotionArchivePage';
 import { DailyMotionRoutes } from '@/pages/DailyMotionPage';
 import { dailyMotionHead } from '@/lib/daily-motion/pages';
@@ -185,7 +184,7 @@ function localizedLandingStructuredData(head: PageHead, language: PageLanguage, 
 }
 
 /** Home, then the page: the trail the guides and tool pages already carry. */
-function breadcrumbList(route: '/terms' | '/privacy' | '/about' | '/contact' | '/press' | '/expocit/sources', name: string) {
+function breadcrumbList(route: '/terms' | '/privacy' | '/about' | '/contact' | '/press', name: string) {
   return {
     '@type': 'BreadcrumbList',
     itemListElement: [
@@ -354,17 +353,6 @@ export async function prerenderPages({ landingModified }: { landingModified?: st
       head: PAGE_HEADS[route],
       body: render(route, Page),
     })),
-    {
-      route: '/expocit/sources',
-      file: 'expocit/sources/index.html',
-      module: 'src/pages/SourcesPage.tsx',
-      head: PAGE_HEADS['/expocit/sources'],
-      body: render('/expocit/sources', SourcesPage),
-      structuredData: {
-        '@context': 'https://schema.org',
-        '@graph': [webPage('/expocit/sources', undefined), breadcrumbList('/expocit/sources', i18n.t('sourcesPage.title'))],
-      },
-    },
     {
       route: '*',
       file: '404.html',

@@ -9,13 +9,6 @@ const toolsHeadings = {
   hu: 'Felkészülés és gyakorlás',
 } as const;
 
-test('Sources does not show the stale consultation date', async ({ page }) => {
-  await page.goto('/expocit/sources');
-
-  await expect(page.getByRole('heading', { name: 'Sources' })).toBeVisible();
-  await expect(page.getByText(/Consulta: 8 de marzo de 2026/i)).toHaveCount(0);
-});
-
 for (const locale of locales) {
   test(`navigation and page titles agree in ${locale}`, async ({ page }) => {
     await setLocale(page, locale);

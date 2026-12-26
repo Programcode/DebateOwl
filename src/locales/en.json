@@ -2369,11 +2369,6 @@
     "reload": "Reload",
     "home": "Go to home"
   },
-  "sourcesPage": {
-    "title": "Sources",
-    "intro": "The following sources were consulted during the research and development of DebateOwl. They are listed alphabetically by author surname or institutional name, following APA citation conventions.",
-    "references": "References"
-  },
   "sourceQuality": {
     "researchedSources": "Researched sources",
     "fallbackOnly": "fallback context only",
@@ -2681,10 +2676,6 @@
     "privacy": {
       "title": "Privacy Policy | {{brand}}",
       "description": "How {{brand}} collects, uses, stores and shares your information, how it processes AI requests, and which rights you have over your data."
-    },
-    "sources": {
-      "title": "Sources | {{brand}}",
-      "description": "The books, articles and institutions consulted while researching and building {{brand}}, listed alphabetically by author or institution name."
     },
     "notFound": {
       "title": "Page not found | {{brand}}",
