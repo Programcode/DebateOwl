@@ -6,12 +6,6 @@ type PostHogClient = typeof import("posthog-js")["default"];
 let sentryModulePromise: Promise<SentryModule | null> | null = null;
 let posthogClientPromise: Promise<PostHogClient | null> | null = null;
 
-export function resetObservabilityForTests(): void {
-  if (import.meta.env.MODE !== "test") return;
-  sentryModulePromise = null;
-  posthogClientPromise = null;
-}
-
 interface ConsoleBreadcrumb {
   category?: string;
   level?: string;

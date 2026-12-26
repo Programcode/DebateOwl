@@ -13,8 +13,8 @@ on:
       - "supabase/seed.sql"
       - "supabase/config.toml"
       - "scripts/test-*.sh"
-      - ".superset/db-gate.sh"
-      - ".superset/lib/**"
+      - "scripts/dev/db-gate.sh"
+      - "scripts/dev/lib/**"
       - ".github/workflows/database.yml"
   schedule:
     - cron: "23 5 * * 4"
@@ -46,7 +46,7 @@ jobs:
       - uses: ./.github/actions/node-deps
 
       - name: pgTAP and database scripts
-        run: ./.superset/db-gate.sh --db-only
+        run: scripts/dev/db-gate.sh --db-only
 
   full-gate:
     if: github.event_name != 'pull_request'
@@ -72,7 +72,7 @@ jobs:
       - name: Database and real workspace journey
         env:
           WORKSPACE_GATE_ARTIFACT_ROOT: ${{ runner.temp }}/workspace-gate
-        run: ./.superset/db-gate.sh
+        run: scripts/dev/db-gate.sh
 
       - name: Upload workspace failure artifacts
         if: failure()

@@ -4,7 +4,7 @@
 # Uses the Supabase CLI's experimental stack engine (the repo-pinned CLI, 2.121 or newer) with
 # the native runtime, so several agents can each run migrations, pgTAP, and
 # real RLS queries at once without sharing ports, containers, or the
-# ~/.superset/debatelab-db.lock that ./.superset/db-gate.sh holds.
+# stack slots that scripts/dev/db-gate.sh takes.
 #
 # The stack cannot serve auth email templates from `content_path`, so the
 # project it starts is an overlay directory: symlinks to this checkout's
@@ -39,7 +39,7 @@ cmd="${1:-}"
 shift || true
 
 root="$(git rev-parse --show-toplevel)"
-source "$root/.superset/lib/supabase-cli.sh"
+source "$root/scripts/dev/lib/supabase-cli.sh"
 use_pinned_supabase_cli "$root"
 name="${name:-$(basename "$root")}"
 case "$name" in

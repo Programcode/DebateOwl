@@ -1,6 +1,6 @@
 # Native iOS app
 
-**Status:** Plan, not started. Written 2026-10-08 against `main` at `40738ea`. Every decision below is Adam's, from 2026-10-08.
+**Status:** Plan, in progress on `feat/native-ios` (23 merged PRs as of 2026-12-26, #277 open as a draft). Written 2026-10-08 against `main` at `40738ea`. Every decision below is Adam's, from 2026-10-08.
 
 Goal: replace the Capacitor shell with a real native DebateLab app for iPhone and iPad. Today the iOS app is the web build inside a WebView, with about 150 lines of native glue, and it feels like a worse copy of the website. The new app should feel native: native navigation, sheets, gestures, haptics, instant response. It should still look and read like DebateLab.
 
@@ -104,7 +104,7 @@ Backend changes follow the normal path: migration and pgTAP gate, staging, then 
 
 - Use the app, not just its tests: drive every flow in the VPS preview against **staging**, with screenshots in each PR, and have Adam try it on his phone at milestones.
 - Compare each screen with its mock, in light and dark, at iPhone and iPad sizes, in English and Hungarian.
-- Test entitlements, IAP and Stripe merging, auth providers and push token handling, following AGENTS.md's testing rules.
+- Test entitlements, IAP and Stripe merging, auth providers and push token handling, following the [testing guide](../docs/testing.md).
 - The web app's gates (`npm run verify`, docs check, typecheck, build) stay green on every PR, including the workspace split.
 
 ## Release

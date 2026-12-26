@@ -5,7 +5,6 @@ import {
   CrossfireStateSchema,
   CrossfireTurnSchema,
   CrossfireTurnSignalSchema,
-  type CrossfireConfig,
   type CrossfireDebrief,
   type CrossfirePrefill,
   type CrossfireState,

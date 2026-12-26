@@ -14,9 +14,9 @@ export const DEFAULT_QUOTA_UNITS = 1;
  * cost DEFAULT_QUOTA_UNITS.
  */
 const MODEL_UNITS: Readonly<Record<string, number>> = {
-  "anthropic/claude-opus-5.5": 5,
+  "anthropic/claude-opus-5.6": 5,
   "openai/gpt-6.1-sol": 3,
-  "anthropic/claude-sonnet-5.5": 2,
+  "anthropic/claude-sonnet-5.6": 2,
   "deepseek/deepseek-v4-pro-0813": 2,
 };
 

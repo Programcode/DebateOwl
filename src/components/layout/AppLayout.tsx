@@ -9,10 +9,8 @@ import {
   Settings,
   Clock,
   Database,
-  Target,
 } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
-import { Button } from '@/components/ui/button';
 import { HeaderTooltip } from '@/components/layout/HeaderTooltip';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/ThemeToggle';

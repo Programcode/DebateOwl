@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verification harness for DebateLab: a long-lived copy of .superset/db-gate.sh
+# Verification harness for DebateLab: a long-lived copy of scripts/dev/db-gate.sh
 # without the test runs. It starts local Supabase, every Edge Function, the fake
 # OpenRouter provider, and a Vite client pinned to the local stack, then holds
 # the shared stack lock until `down`.
@@ -8,6 +8,9 @@
 #                             start everything; prints READY <url>. --live sends
 #                             every model call to real OpenRouter pinned to
 #                             $LIVE_MODEL, and research to real Exa.
+#   verify.sh live-run [--max-calls N] -- <command>
+#                             run your own script or benchmark on the live keys,
+#                             without a stack, through the same capped proxy
 #   verify.sh doctor          read-only health and isolation check
 #   verify.sh user [label]    mint a disposable local demo-code user
 #   verify.sh drive <filter> [playwright args...]
@@ -24,9 +27,9 @@ set -euo pipefail
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
 cd "$REPO"
-source "$REPO/.superset/lib/lock.sh"
-source "$REPO/.superset/lib/slot.sh"
-source "$REPO/.superset/lib/supabase-cli.sh"
+source "$REPO/scripts/dev/lib/lock.sh"
+source "$REPO/scripts/dev/lib/slot.sh"
+source "$REPO/scripts/dev/lib/supabase-cli.sh"
 use_pinned_supabase_cli "$REPO"
 
 VERIFY_ROOT="$REPO/.verify"
@@ -58,6 +61,65 @@ wait_url() {
   curl --fail --silent --output /dev/null "$@" "$url"
 }
 
+# How `up` starts what must outlive it. On the VPS, `heavy` stops everything left
+# in its systemd scope when its command returns, so under `heavy` each process
+# gets a scope of its own. That scope still stops with the agent that ran `up`.
+# systemd-run --scope execs the command, so $! stays its pid and process group.
+KEEP=(setsid)
+keep_running_after_heavy() {
+  [ -n "${HEAVY_UNIT:-}" ] && grep -q "/$HEAVY_UNIT\$" /proc/self/cgroup || return 0
+  local owner slice
+  owner="$(systemctl --user show -p BindsTo --value "$HEAVY_UNIT")"
+  KEEP=(setsid systemd-run --user --scope --quiet --collect -p MemoryMax=3G)
+  [ -n "$owner" ] || return 0
+  slice="$(systemctl --user show -p Slice --value "$owner")"
+  KEEP+=(-p "BindsTo=$owner" "--slice=$slice")
+}
+
+# Live keys come from the environment or a 0600 key file. They are read, never printed.
+key_from_file() {
+  [ -f "$LIVE_KEYS_FILE" ] || return 0
+  [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
+  sed -n "s/^$1=//p" "$LIVE_KEYS_FILE" | tail -1
+}
+
+# Production uses the same Anthropic account and its limit on simultaneous
+# requests. So the command never gets the OpenRouter key: only the proxy holds
+# it, and one live-run at a time holds the machine-wide lock.
+cmd_live_run() {
+  local usage="usage: verify.sh live-run [--max-calls N] -- <command>" max_calls=400
+  if [ "${1:-}" = --max-calls ]; then max_calls="${2:?$usage}"; shift 2; fi
+  [ "${1:-}" = -- ] && [ "$#" -gt 1 ] || fail "$usage"
+  shift
+  local or_key="${LIVE_OPENROUTER_API_KEY:-}" exa_key="${LIVE_EXA_API_KEY:-}"
+  [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
+  [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
+  [ -n "$or_key" ] || fail "live-run needs LIVE_OPENROUTER_API_KEY (environment or $LIVE_KEYS_FILE)"
+
+  exec 9>"${TMPDIR:-/tmp}/debatelab-live-run-$(id -u).lock"
+  flock -n 9 || { say "info waiting for another live-run to finish" >&2; flock 9; }
+
+  local log; log="$(mktemp)"
+  HOST=127.0.0.1 PORT=0 UPSTREAM=https://openrouter.ai/api UPSTREAM_KEY="$or_key" \
+    LIVE_MODEL=as-requested MAX_UPSTREAM_CALLS="$max_calls" \
+    node "$REPO/e2e/full-stack/fake-openrouter.mjs" >"$log" 2>&1 9>&- &
+  local proxy_pid=$! port=""
+  trap "kill $proxy_pid 2>/dev/null || true; rm -f '$log'" EXIT
+  for _ in $(seq 1 50); do
+    port="$(sed -n 's/^live proxy listening on //p' "$log")"
+    [ -z "$port" ] || break
+    sleep 0.1
+  done
+  [ -n "$port" ] || { cat "$log" >&2; fail "the live proxy did not start"; }
+
+  local status=0
+  env -u LIVE_OPENROUTER_API_KEY -u LIVE_EXA_API_KEY EXA_API_KEY="$exa_key" \
+    OPENROUTER_API_URL="http://127.0.0.1:$port/api" OPENROUTER_API_KEY=held-by-the-live-proxy \
+    "$@" 9>&- || status=$?
+  say "info live calls: $(curl -s "http://127.0.0.1:$port/__stats")" >&2
+  return "$status"
+}
+
 cmd_up() {
   local collab=false live=false max_calls=400
   while [ "$#" -gt 0 ]; do
@@ -71,19 +133,14 @@ cmd_up() {
   done
   [ ! -f "$STATE" ] || fail "a verification stack is already recorded in $STATE; run doctor, or down first"
 
-  # Live keys come from the environment or a 0600 key file. They are read, never printed.
   local or_key="" exa_key="" stripe_key="" stripe_price=""
   if [ "$live" = true ]; then
     or_key="${LIVE_OPENROUTER_API_KEY:-}"; exa_key="${LIVE_EXA_API_KEY:-}"
     stripe_key="${STRIPE_TEST_SECRET_KEY:-}"; stripe_price="${STRIPE_TEST_PRICE_ID:-}"
-    if [ -f "$LIVE_KEYS_FILE" ]; then
-      [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
-      key_from_file() { sed -n "s/^$1=//p" "$LIVE_KEYS_FILE" | tail -1; }
-      [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
-      [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
-      [ -n "$stripe_key" ] || stripe_key="$(key_from_file STRIPE_TEST_SECRET_KEY)"
-      [ -n "$stripe_price" ] || stripe_price="$(key_from_file STRIPE_TEST_PRICE_ID)"
-    fi
+    [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
+    [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
+    [ -n "$stripe_key" ] || stripe_key="$(key_from_file STRIPE_TEST_SECRET_KEY)"
+    [ -n "$stripe_price" ] || stripe_price="$(key_from_file STRIPE_TEST_PRICE_ID)"
     [ -n "$or_key" ] && [ -n "$exa_key" ] || fail "--live needs LIVE_OPENROUTER_API_KEY and LIVE_EXA_API_KEY (environment or $LIVE_KEYS_FILE)"
     if [ -n "$stripe_key" ]; then
       case "$stripe_key" in sk_test_*|rk_test_*) ;; *) fail "refusing a Stripe key that is not test mode";; esac
@@ -116,7 +173,8 @@ cmd_up() {
 
   # lock_acquire wrote this shell's pid, which dies when `up` returns and would
   # let another worktree reclaim the lock. Hand ownership to a holder we kill in down.
-  setsid sleep infinity >/dev/null 2>&1 &
+  keep_running_after_heavy
+  "${KEEP[@]}" sleep infinity >/dev/null 2>&1 &
   local holder=$!
   echo "$holder" >"$DB_LOCK/pid"
   record HOLDER_PID "$holder"
@@ -143,7 +201,7 @@ cmd_up() {
   [ -n "$mailer_host" ] || { say "Local Mailpit container is unavailable"; false; }
 
   LOCAL_SERVICE_ROLE_KEY="$service_key" LOCAL_MAILER_HOST="$mailer_host" \
-    node scripts/workspace-test-env.mjs .superset/workspace-test.env "$STATE_DIR/function.env"
+    node scripts/workspace-test-env.mjs scripts/dev/workspace-test.env "$STATE_DIR/function.env"
   if [ "$live" = true ]; then
     # printf is a builtin, so keys never reach a process list or log.
     grep -vE '^(OPENROUTER_API_KEY|EXA_API_KEY)=' "$STATE_DIR/function.env" >"$STATE_DIR/function.env.next"
@@ -165,7 +223,7 @@ cmd_up() {
       printf 'LOCAL_SUPABASE_SERVICE_ROLE_KEY=%s\n' "$service_key"
       printf 'FAKE_OPENROUTER_URL=%s\n' "http://127.0.0.1:$FAKE_PORT"
       printf 'WORKSPACE_TEST_MAILER_URL=%s\n' "$mailer_url"
-      printf 'DEMO_CODE_PEPPER=%s\n' "$(sed -n 's/^DEMO_CODE_PEPPER=//p' .superset/workspace-test.env)"
+      printf 'DEMO_CODE_PEPPER=%s\n' "$(sed -n 's/^DEMO_CODE_PEPPER=//p' scripts/dev/workspace-test.env)"
       printf 'COLLABORATION_PORT=%s\n' "$COLLAB_PORT"
       printf 'SUPABASE_DB_URL=%s\n' "$db_url"
       printf 'PLAYWRIGHT_BASE_URL=%s\n' "$APP_ORIGIN"
@@ -194,7 +252,7 @@ cmd_up() {
     node:22-alpine node /fake.mjs >/dev/null
   record FAKE_STARTED true
 
-  setsid supabase functions serve --no-verify-jwt --env-file "$STATE_DIR/function.env" \
+  "${KEEP[@]}" supabase functions serve --no-verify-jwt --env-file "$STATE_DIR/function.env" \
     >"$log_dir/functions.log" 2>&1 &
   record FUNCTIONS_PID "$!"
 
@@ -202,7 +260,7 @@ cmd_up() {
   VITE_LOCAL_SUPABASE_URL="$api_url" \
   VITE_LOCAL_SUPABASE_ANON_KEY="$anon_key" \
   VITE_COLLABORATION_URL="ws://127.0.0.1:$COLLAB_PORT" \
-    setsid npm run dev -- --host 127.0.0.1 --port "$APP_PORT" --strictPort >"$log_dir/vite.log" 2>&1 &
+    "${KEEP[@]}" npm run dev -- --host 127.0.0.1 --port "$APP_PORT" --strictPort >"$log_dir/vite.log" 2>&1 &
   record VITE_PID "$!"
 
   if [ "$collab" = true ]; then
@@ -211,7 +269,7 @@ cmd_up() {
     COLLABORATION_ALLOWED_ORIGINS="$APP_ORIGIN" \
     SUPABASE_URL="$api_url" \
     SUPABASE_ANON_KEY="$anon_key" \
-      setsid npm run start:collaboration >"$log_dir/collaboration.log" 2>&1 &
+      "${KEEP[@]}" npm run start:collaboration >"$log_dir/collaboration.log" 2>&1 &
     record COLLAB_PID "$!"
   fi
 
@@ -251,7 +309,7 @@ cmd_doctor() {
     local proxy_env; proxy_env="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_PROVIDER" 2>/dev/null || true)"
     check "provider proxy forwards to real OpenRouter" "grep -qx 'UPSTREAM=https://openrouter.ai/api' <<<\"\$proxy_env\""
     check "every chat call is pinned to $LIVE_MODEL" "grep -qx 'LIVE_MODEL=$LIVE_MODEL' <<<\"\$proxy_env\""
-    check "Edge Functions hold a real OpenRouter key (not the placeholder)" "! grep -qxF \"\$(grep '^OPENROUTER_API_KEY=' .superset/workspace-test.env)\" '$STATE_DIR/function.env'"
+    check "Edge Functions hold a real OpenRouter key (not the placeholder)" "! grep -qxF \"\$(grep '^OPENROUTER_API_KEY=' scripts/dev/workspace-test.env)\" '$STATE_DIR/function.env'"
     check "Edge Functions hold an Exa key" "grep -q '^EXA_API_KEY=.' '$STATE_DIR/function.env'"
     say "info live calls used: $(node -e 'const s=JSON.parse(process.argv[1]); process.stdout.write(`${s.upstreamCalls}/${s.maxUpstreamCalls}`)' "$stats" 2>/dev/null || echo '?')"
   else
@@ -299,10 +357,7 @@ cmd_e2e() {
   # a fake-mode stack still needs a real model to act and judge.
   if [ -z "${OPENROUTER_API_KEY:-}" ]; then
     local key="${LIVE_OPENROUTER_API_KEY:-}"
-    if [ -z "$key" ] && [ -f "$LIVE_KEYS_FILE" ]; then
-      [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
-      key="$(sed -n 's/^LIVE_OPENROUTER_API_KEY=//p' "$LIVE_KEYS_FILE" | tail -1)"
-    fi
+    [ -n "$key" ] || key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
     [ -n "$key" ] && export OPENROUTER_API_KEY="$key"
   fi
   if [ -n "${OPENROUTER_API_KEY:-}" ]; then
@@ -361,6 +416,7 @@ cmd_down() {
 
 case "${1:-}" in
   up) shift; cmd_up "$@" ;;
+  live-run) shift; cmd_live_run "$@" ;;
   doctor) cmd_doctor ;;
   user) shift; cmd_user "$@" ;;
   drive) shift; cmd_drive "$@" ;;

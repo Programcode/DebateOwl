@@ -36,7 +36,7 @@
     "test:collaboration": "vitest run --config services/collaboration/vitest.config.ts",
     "start:collaboration": "tsx services/collaboration/src/index.ts",
     "test:watch": "vitest",
-    "test:edge": "deno test --config supabase/functions/deno.json --node-modules-dir=auto --allow-read --allow-env=LOCAL_GATE_APP_ORIGINS,DEMO_CODE_PEPPER,STRIPE_SECRET_KEY,STRIPE_PRICE_ID,STRIPE_PRICE_LOOKUP_KEY,EXA_API_KEY,SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,SPARRING_INTEGRITY_SECRET,DEMO_ENABLED,DEMO_DAILY_LIMIT,TURNSTILE_SECRET_KEY,ELEVENLABS_API_KEY,ELEVENLABS_VOICE_ID,OPENROUTER_API_KEY,OPENROUTER_API_URL,WORKSPACE_INVITE_SECRET,WORKSPACE_INVITE_MAILER_URL,WORKSPACE_INVITE_MAILER_TOKEN,WORKSPACE_INVITE_MAILER_FORMAT,WORKSPACE_INVITE_BASE_URL,WORKSPACE_INVITE_ALLOWED_ORIGINS,WORKSPACE_INVITE_SERVICE_ROLE_KEY --allow-net=127.0.0.1 supabase/functions/",
+    "test:edge": "deno test --no-lock --config supabase/functions/deno.json --node-modules-dir=auto --allow-read --allow-env=LOCAL_GATE_APP_ORIGINS,DEMO_CODE_PEPPER,STRIPE_SECRET_KEY,STRIPE_PRICE_ID,STRIPE_PRICE_LOOKUP_KEY,EXA_API_KEY,SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,SPARRING_INTEGRITY_SECRET,DEMO_ENABLED,DEMO_DAILY_LIMIT,TURNSTILE_SECRET_KEY,ELEVENLABS_API_KEY,ELEVENLABS_VOICE_ID,OPENROUTER_API_KEY,OPENROUTER_API_URL,WORKSPACE_INVITE_SECRET,WORKSPACE_INVITE_MAILER_URL,WORKSPACE_INVITE_MAILER_TOKEN,WORKSPACE_INVITE_MAILER_FORMAT,WORKSPACE_INVITE_BASE_URL,WORKSPACE_INVITE_ALLOWED_ORIGINS,WORKSPACE_INVITE_SERVICE_ROLE_KEY --allow-net=127.0.0.1 supabase/functions/",
     "test:db": "supabase test db && bash scripts/test-daily-quota.sh && bash scripts/test-opus-default-migration.sh && bash scripts/test-admin-table-drift-migration.sh &&bash scripts/test-workspace-invite-concurrency.sh && bash scripts/test-workspace-mutation-concurrency.sh",
     "test:e2e": "playwright test --project=desktop-chromium --project=mobile-chromium",
     "test:e2e:smoke": "playwright test --project=desktop-chromium --grep @smoke",
@@ -45,7 +45,7 @@
     "test:e2e:staging": "playwright test --project=staging",
     "test:agentic": "bash .claude/skills/verify-debatelab/bin/verify.sh e2e run",
     "verify": "node scripts/verify.mjs",
-    "verify:full": "npm run verify && P=$(bash .superset/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e"
+    "verify:full": "npm run verify && P=$(bash scripts/dev/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "5.3.0",
@@ -86,7 +86,6 @@
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
     "docx": "^9.5.1",
-    "framer-motion": "^12.31.0",
     "html-to-image": "^1.11.13",
     "i18next": "^23.16.8",
     "jspdf": "^4.1.0",
@@ -111,7 +110,7 @@
     "vaul": "1.1.2",
     "y-protocols": "1.0.7",
     "yjs": "13.6.32",
-    "zod": "^4.3.6",
+    "zod": "^4.6.6",
     "zustand": "^5.0.10"
   },
   "devDependencies": {
@@ -153,7 +152,9 @@
   },
   "overrides": {
     "@modelcontextprotocol/server": "2.3.1",
-    "postcss-selector-parser": "7.1.7",
-    "uuid": "11.1.1"
+    "postcss-selector-parser": "^7.1.8",
+    "e2e": {
+      "zod": "$zod"
+    }
   }
 }

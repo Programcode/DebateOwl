@@ -1,6 +1,6 @@
 import { admin, chooseForMotion, expect, expectResult, MARK, stackReady, test } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 test("a demo code signs in, survives reload, and signs out", async ({ signedIn: page, user }) => {
   const userId = await user.userId();

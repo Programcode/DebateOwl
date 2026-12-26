@@ -4,7 +4,6 @@ import { Shield, Swords, AlertTriangle, MessageSquare, GitBranch, Sparkles, Undo
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/ui/section-card';
-import { Separator } from '@/components/ui/separator';
 import { Markdown } from '@/components/ui/markdown';
 import type { GenerateOutput } from '@/lib/ai/schemas/generate';
 import { readCase, sourceLabel, type CaseArgument } from '@debatelab/core/ai/case-view';
@@ -16,7 +15,6 @@ import { CopyResultButton, SaveResultAction } from '@/components/features/tools/
 import { caseText } from '@/components/features/tools/result-text';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
 import { GoogleDriveAuthModal } from '@/components/features/export/GoogleDriveAuthModal';
-import { SourceQualityList } from '@/components/features/shared/SourceQualityList';
 import type { DiscoveredSource } from '@/lib/ai/client';
 import { openExternalUrl } from '@/lib/native';
 

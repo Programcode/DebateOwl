@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { admin, expect, expectResult, MARK, providerCall, stackReady, test, type DemoUser } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 // A brand-new account, signed up through a demo code, meets the app the way a
 // student does: language chosen before sign-in, tour not yet seen, no debates.

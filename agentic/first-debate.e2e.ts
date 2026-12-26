@@ -12,5 +12,5 @@ test("a new student starts their first debate from the onboarding tour", { ...ag
   await expect(debateControl(browser)).toHaveAttribute("aria-label", `Current debate: ${MOTION}`);
   await expect(browser.locator(".react-joyride__tooltip")).toHaveCount(0);
   expect((await debatesOf(student)).map((debate) => debate.motion)).toEqual([MOTION]);
-  await agent.assert("The onboarding tour is closed and the app shows the new motion as the current debate.");
+  await agent.assert(`No onboarding tour is open, and the app shows "${MOTION}" as the current debate.`, { vision: true });
 });

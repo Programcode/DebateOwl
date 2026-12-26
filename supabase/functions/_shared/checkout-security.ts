@@ -1,4 +1,4 @@
-import { OPEN_SUBSCRIPTION_STATUSES } from "../_shared/billing-state.ts";
+import { OPEN_SUBSCRIPTION_STATUSES } from "./billing-state.ts";
 
 type StripeCustomerLike = {
   id: string;

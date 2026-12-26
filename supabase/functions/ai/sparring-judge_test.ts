@@ -19,7 +19,7 @@ const { narrowSparringDatabase } = await import("./runtime.ts");
 type FeatureContext = import("./features/types.ts").FeatureContext;
 type SparringRequest = import("./sparring-persistence.ts").SparringRequest;
 
-const MODEL = "anthropic/claude-sonnet-5.5";
+const MODEL = "anthropic/claude-sonnet-5.6";
 const SCORECARD = JSON.stringify({
   action: "score",
   scorecard: {

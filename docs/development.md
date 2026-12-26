@@ -12,7 +12,7 @@ git branch --show-current
 git status --short --branch
 ```
 
-The first command is the active repository root. Stay there. Superset sessions are linked worktrees and may live under `~/.superset/worktrees/`, not `/home/codex/Projects/DebateLab`.
+The first command is the active repository root. Stay there. T3 Code works in linked worktrees, not in `/home/codex/Projects/DebateLab`.
 
 Never overwrite unrelated changes. Do not switch to the primary checkout because an old note names it.
 
@@ -33,15 +33,15 @@ npm ci
 
 The repository is an npm workspace: `npm ci` at the root installs the web app and every package under `packages/`, and links `@debatelab/core` into `node_modules`. Run every script from the root.
 
-## Start the client
+New T3 Code worktrees run [`scripts/dev/install.sh`](../scripts/dev/install.sh) instead. On Linux it hard-links `node_modules` from a snapshot of an earlier `npm ci` for the same lockfile, which takes about 2 seconds instead of 40. The linked files are read-only because every worktree shares them; to edit a dependency in place while debugging, run `npm ci` first.
 
-Outside Superset, start Vite directly:
+## Start the client
 
 ```bash
 npm run dev
 ```
 
-[`vite.config.ts`](../vite.config.ts) defaults to port `8080` and maps `@` to `src/`. Superset's Run action calls `./.superset/dev.sh`, which allocates an available port from `8080-8179` for the current worktree and releases it through `./.superset/teardown.sh`. Do not assume a Superset workspace uses `8080`.
+[`vite.config.ts`](../vite.config.ts) defaults to port `8080` and maps `@` to `src/`.
 
 For another explicit local port:
 
@@ -49,7 +49,7 @@ For another explicit local port:
 npm run dev -- --host 127.0.0.1 --port 8081
 ```
 
-Automated browser tests always start a fresh server. `npm run verify` puts it on this worktree's port from `18100-18179` (`bash .superset/e2e-port.sh`); a bare Playwright run falls back to `127.0.0.1:18080`.
+Automated browser tests always start a fresh server. `npm run verify` puts it on this worktree's port from `18100-18179` (`bash scripts/dev/e2e-port.sh`); a bare Playwright run falls back to `127.0.0.1:18080`.
 
 ## Preview on the tailnet
 
@@ -125,23 +125,15 @@ Handler authentication remains necessary where [`supabase/config.toml`](../supab
 
 Migrations live in [`supabase/migrations/`](../supabase/migrations/) and run in filename order. Database and policy tests live under [`supabase/tests/`](../supabase/tests/).
 
-In a Superset workspace, use the repository's locking wrapper:
+Use the locking wrapper:
 
 ```bash
-./.superset/db-gate.sh
+scripts/dev/db-gate.sh
 ```
 
-Outside Superset, run the underlying commands directly:
+The wrapper and `verify.sh` share two local Supabase slots across worktrees. Slot 1 uses fixed ports (API `24321`, database `24322`, app `18081`, provider `18090`, collaboration `12345`). Slot 2 adds 100 to ports and uses the provider container `debatelab-fake-openrouter-s2`. The authoritative port table is [`scripts/dev/lib/slot.sh`](../scripts/dev/lib/slot.sh). Allocation takes the first free slot or waits up to 600 seconds for either; `DEBATELAB_STACK_SLOTS=1` restricts it to slot 1. Supabase containers and networks are named per worktree. The helper reserves subnets `10.254.231.0/24` and `10.254.232.0/24` for slots 1 and 2, avoiding the Pi's Tailscale route that overlaps Docker's next default `192.168.0.0/20` network. It labels each project network so Supabase cleanup removes it. An existing network on a different subnet is refused; stop its owning stack before retrying. An empty network another worktree left on the slot's subnet is removed automatically; one that still has containers is refused. A plain lock file, a dead owner, or a directory without a PID older than 120 seconds is reclaimed automatically. Lock operations require Python 3 and use only its standard library. A persistent `.guard` file serializes recovery and PID publication with a kernel file lock; the file itself never holds a slot, and process death releases the kernel lock. Leave guard files in place so every caller locks the same inode. Use separate worktrees, and use the wrapper rather than starting Supabase directly when another task may be active. The task that starts a stack stops it before finishing, including after failures.
 
-```bash
-npx supabase db start
-npm run test:db
-npx supabase stop --no-backup
-```
-
-The wrapper and `verify.sh` share two local Supabase slots across worktrees. Slot 1 keeps today's ports (API `54321`, database `54322`, app `18081`, provider `18090`, collaboration `12345`) and `~/.superset/debatelab-db.lock`. Slot 2 adds 100 to ports and uses `~/.superset/debatelab-db.slot2.lock` plus the provider container `debatelab-fake-openrouter-s2`. The authoritative port table is [`.superset/lib/slot.sh`](../.superset/lib/slot.sh). Allocation takes the first free slot or waits up to 600 seconds for either; `DEBATELAB_STACK_SLOTS=1` restricts it to slot 1. Supabase containers and networks are named per worktree. The helper reserves subnets `10.254.231.0/24` and `10.254.232.0/24` for slots 1 and 2, avoiding the Pi's Tailscale route that overlaps Docker's next default `192.168.0.0/20` network. It labels each project network so Supabase cleanup removes it. An existing network on a different subnet is refused; stop its owning stack before retrying. A plain lock file, a dead owner, or a directory without a PID older than 120 seconds is reclaimed automatically. Lock operations require Python 3 and use only its standard library. A persistent `.guard` file serializes recovery and PID publication with a kernel file lock; the file itself never holds a slot, and process death releases the kernel lock. Leave guard files in place so every caller locks the same inode. Use separate worktrees, and use the wrapper rather than starting Supabase directly when another task may be active. The task that starts a stack stops it before finishing, including after failures.
-
-Memory-heavy jobs share `~/.superset/debatelab-heavy.lock`. `npm run verify` wraps its build in [`.superset/heavy.sh`](../.superset/heavy.sh), and the full database gate wraps its browser phase. Use `bash .superset/heavy.sh npx expo export` for a local Expo export too. The helper skips locking when `CI` is set or `flock` is unavailable. It serializes these jobs without preventing two database stacks from running.
+Memory-heavy jobs share one machine-wide lock. `npm run verify` wraps its build in [`scripts/dev/heavy.sh`](../scripts/dev/heavy.sh), and the full database gate wraps its browser phase. Use `bash scripts/dev/heavy.sh npx expo export` for a local Expo export too. The helper skips locking when `CI` is set or `flock` is unavailable. It serializes these jobs without preventing two database stacks from running.
 
 ### A private database per agent
 
@@ -157,7 +149,7 @@ scripts/agent-stack.sh --name my-task serve fn.env  # Edge Functions with fn.env
 scripts/agent-stack.sh --name my-task destroy  # always, including after failures
 ```
 
-Ports are assigned by the CLI; read them from the env file `start` prints. The stack cannot serve the magic-link email template, so the script runs the project from an overlay directory under `~/.cache/debatelab-stacks/` that drops that block and symlinks everything else. Use it for migrations, pgTAP, the concurrency scripts and RLS queries. The full-stack browser journeys still need `./.superset/db-gate.sh`, which is also what CI runs.
+Ports are assigned by the CLI; read them from the env file `start` prints. The stack cannot serve the magic-link email template, so the script runs the project from an overlay directory under `~/.cache/debatelab-stacks/` that drops that block and symlinks everything else. Use it for migrations, pgTAP, the concurrency scripts and RLS queries. The full-stack browser journeys still need `scripts/dev/db-gate.sh`, which is also what CI runs.
 
 Never point local tests at staging or production. Never apply a migration to an unverified project.
 
@@ -166,7 +158,7 @@ Never point local tests at staging or production. Never apply a migration to an 
 [`playwright.config.ts`](../playwright.config.ts) starts Vite on an isolated port and refuses to reuse an existing server.
 
 ```bash
-P=$(bash .superset/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e
+P=$(bash scripts/dev/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e
 ```
 
 Failure artifacts go to ignored `test-results/` and `playwright-report/`. Protected staging disables traces, screenshots, and video.

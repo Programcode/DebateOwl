@@ -339,10 +339,11 @@ Deno.test("research reports every billed Exa call, none for error statuses, and 
       ? json({ requestId: "filtered", results: [], costDollars: { total: 0.005 } })
       : json({
         requestId: "fallback",
+        // Without text, so each page is read in a call of its own.
         results: [
-          { title: "Official guidance", url: "https://gsa.gov/policy", text: "Official government procurement policy with detailed methodology." },
-          { title: "Agency data", url: "https://data.gov/procurement", text: "Official government procurement data and supporting methodology." },
-          { title: "Energy procurement", url: "https://energy.gov/procurement", text: "Official government procurement rules and supporting methodology." },
+          { title: "Official guidance", url: "https://gsa.gov/policy" },
+          { title: "Agency data", url: "https://data.gov/procurement" },
+          { title: "Energy procurement", url: "https://energy.gov/procurement" },
         ],
         costDollars: { total: 0.007 },
       });
@@ -638,14 +639,10 @@ Deno.test("research in Hungarian searches Hungarian sources first, asks for them
   const content = "Official statistics report on homework time in primary schools, with survey data from 2025 and detailed methodology for each school year.";
   const run = async (options: Partial<ResearchOptions>) => {
     const searches: Array<Record<string, unknown>> = [];
-    const reads: string[] = [];
     const prompts: string[] = [];
     globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      if (String(input).endsWith("/contents")) {
-        reads.push((body.urls as string[])[0]);
-        return Response.json({ results: [{ text: "page" }] });
-      }
+      if (String(input).endsWith("/contents")) throw new Error("a page the search returned with its text must not be read again");
       searches.push(body);
       return Response.json({
         results: [
@@ -654,14 +651,14 @@ Deno.test("research in Hungarian searches Hungarian sources first, asks for them
         ],
       });
     }) as typeof fetch;
-    await deepResearch("homework primary schools", "", {
+    const research = await deepResearch("homework primary schools", "", {
       provider: "openrouter", model: "test-model", reasoningEffort: "low",
       callModel: ({ messages }) => {
         prompts.push(messages[0].content);
         return Promise.resolve({ output: { queries: [] } });
       },
     }, { maxSeedQueries: 4, maxFollowUpQueries: 1, maxUrlsToRead: 1, overallTimeoutMs: 1000, ...options });
-    return { searches, reads, prompts };
+    return { searches, reads: research.readContent.map((page) => page.url), prompts };
   };
   try {
     const hungarian = await run({ language: "hu", country: "HU" });
