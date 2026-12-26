@@ -8,6 +8,7 @@ import {
   deriveSparringIntegritySecret,
   type SparringDatabase,
 } from "./sparring-persistence.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import { loadAuthorizedWorkspaceContext } from "../_shared/workspace-context.ts";
 
 // Generate unique request ID for tracing
@@ -36,8 +37,5 @@ export const sparringIntegritySecret = Deno.env.get("SPARRING_INTEGRITY_SECRET")
   || await deriveSparringIntegritySecret(supabaseServiceKey);
 
 export function badRequest(message: string, corsHeaders: Record<string, string>, status = 400) {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  return jsonResponse({ error: message }, status, corsHeaders);
 }

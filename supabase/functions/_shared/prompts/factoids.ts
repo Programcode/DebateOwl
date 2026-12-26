@@ -47,7 +47,6 @@ Output JSON:
   }],
   "searchSuggestions": ["Follow-up research queries"], 
   "warnings": ["Red flags or limitations to note"], 
-  "researchSummary": "What the research found overall",
   "verificationStatus": "complete"
 }`;
 

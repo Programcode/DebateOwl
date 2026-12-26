@@ -131,7 +131,7 @@ export function enforceAttackControls(output: unknown, detectFallacies: boolean,
   }
 }
 
-export function enforceBrainstormControls(output: unknown, _side: string, outputMode: string) {
+export function enforceBrainstormControls(output: unknown, outputMode: string) {
   if (!output || typeof output !== "object") return;
   const brainstormOutput = output as {
     topFive?: unknown;

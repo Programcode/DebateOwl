@@ -22,6 +22,7 @@ import {
 } from "../_shared/cost.ts";
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import { checkRateLimit, logUsage, refundQuotaReservation, startAccessReads } from "../_shared/entitlements.ts";
 import { REFUND_MAX_DELIVERED_CHARS } from "../_shared/usage-limits.ts";
 import { keepWorkerAlive, trackDrain, waitAtMost, workerTimeLeft } from "../_shared/background.ts";
@@ -73,10 +74,6 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
 const MAX_INPUT_LENGTH = 50000;
 const OPENROUTER_PROVIDER = "openrouter" as const;
-
-function jsonResponse(body: Record<string, unknown>, status: number, corsHeaders: Record<string, string>) {
-  return Response.json(body, { status, headers: corsHeaders });
-}
 
 function sse(event: string, payload: Record<string, unknown>) {
   return `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;

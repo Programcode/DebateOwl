@@ -1,15 +1,13 @@
 import { createClient, type User } from "https://esm.sh/@supabase/supabase-js@2.114.0";
-import { isPrivateIpv4, isPrivateIpv6, validatePublicHttpUrl, validateResolvedPublicHost } from "./url-validation.ts";
+import { validatePublicHttpUrl, validateResolvedPublicHost } from "./url-validation.ts";
 import { readBoundedText } from "./resource-limits.ts";
 import { pinnedGet } from "./pinned-fetch.ts";
-import { getMeta, getTitle, stripHtml } from "./html-text.ts";
+import { getTitle, stripHtml } from "./html-text.ts";
 import { BodyTooLargeError, discardRequestBody, readBoundedBody, untilAborted } from "../_shared/bounded-body.ts";
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
-
-// Re-export helpers so existing callers (if any) keep working.
-export { isPrivateIpv4, isPrivateIpv6, validatePublicHttpUrl };
-
+import { checkUserBanned, consumeDailyQuota } from "../_shared/entitlements.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 
 const MAX_CONTENT_CHARS = 50_000;
 // Total time for the request body, DNS, redirects and the whole source body.
@@ -22,30 +20,6 @@ const DAILY_IMPORT_LIMIT = 50;
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-function jsonResponse(body: unknown, status: number, headers: Record<string, string>) {
-  return Response.json(body, { status, headers });
-}
-
-async function isUserBanned(userId: string): Promise<boolean> {
-  const { data } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .single();
-  return data?.role === "banned";
-}
-
-async function consumeDailyImportQuota(userId: string): Promise<{ allowed: boolean; currentCount: number }> {
-  const { data, error } = await supabase.rpc("consume_daily_quota", {
-    p_user_id: userId,
-    p_limit: DAILY_IMPORT_LIMIT,
-    p_quota_key: "import_source",
-  });
-  if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  return { allowed: Boolean(row?.allowed), currentCount: row?.current_count ?? 0 };
-}
 
 async function refundDailyImportQuota(userId: string): Promise<void> {
   const { error } = await supabase.rpc("refund_daily_quota", {
@@ -194,7 +168,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     return jsonError(error, corsHeaders);
   }
 
-  if (await isUserBanned(user.id)) {
+  if (await checkUserBanned(user.id)) {
     return jsonResponse({ error: "Your account has been suspended. Please contact support.", code: "banned" }, 403, corsHeaders);
   }
 
@@ -237,7 +211,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     let quota: { allowed: boolean; currentCount: number };
     try {
-      quota = await consumeDailyImportQuota(user.id);
+      quota = await consumeDailyQuota(user.id, "import_source", DAILY_IMPORT_LIMIT);
     } catch (err) {
       console.error("[IMPORT_SOURCE] quota reservation failed", err instanceof Error ? err.message : String(err));
       return jsonResponse({ error: "Unable to verify your quota. Please try again." }, 500, corsHeaders);
@@ -279,8 +253,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     const title = isHtml ? getTitle(raw, finalUrl.hostname) : finalUrl.pathname.split("/").pop() || finalUrl.hostname;
-    const author = isHtml ? getMeta(raw, ["author", "article:author"]) : undefined;
-    const publishedDate = isHtml ? getMeta(raw, ["article:published_time", "date", "dc.date", "pubdate"]) : undefined;
     const excerpt = content.slice(0, 220).replace(/\s+\S*$/, "").trim();
 
     await logImport(user.id, "success", undefined, Date.now() - startedAt);
@@ -289,8 +261,6 @@ export async function handleRequest(req: Request): Promise<Response> {
       content,
       truncated,
       wordCount: content.split(/\s+/).filter(Boolean).length,
-      author,
-      publishedDate,
       domain: finalUrl.hostname,
       excerpt,
       url: finalUrl.toString(),
