@@ -1,14 +1,13 @@
 // src/components/features/factoids/FactoidsResults.tsx
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, AlertTriangle, CheckCircle, Clock, Search, Lightbulb, Bookmark } from 'lucide-react';
+import { ExternalLink, AlertTriangle, CheckCircle, Search, Lightbulb, Bookmark } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/ui/section-card';
 import { Progress } from '@/components/ui/progress';
 import { CountUp } from '@/components/ui/count-up';
 import type { FactoidsOutput, Factoid } from '@/lib/ai/schemas/factoids';
-import { cn } from '@/lib/utils';
 import { validateUrl } from '@/lib/validation/url';
 import { toast } from 'sonner';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
@@ -33,18 +32,8 @@ interface FactoidsResultsProps {
   onUseSuggestion?: (query: string) => void;
 }
 
-const verificationConfig = {
-  verified: { icon: CheckCircle, color: 'text-primary', bg: 'bg-primary/10', labelKey: 'factoidsResults.verified' },
-  unverified: { icon: AlertTriangle, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/10', labelKey: 'factoidsResults.unverified' },
-  pending: { icon: Clock, color: 'text-muted-foreground', bg: 'bg-muted', labelKey: 'factoidsResults.pending' },
-};
-
 function FactoidCard({ factoid, onSave }: { factoid: Factoid, onSave?: FactoidsResultsProps['onSaveSource'] }) {
   const { t } = useTranslation();
-  // Defensive check for old data format in localStorage
-  const verified = factoid.citation?.verified ?? 'pending';
-  const config = verificationConfig[verified] ?? verificationConfig.pending;
-  const VerifyIcon = config.icon;
   // Use secure URL validation instead of simple string checks
   const safeUrl = validateUrl(factoid.citation?.url);
 
@@ -69,9 +58,9 @@ function FactoidCard({ factoid, onSave }: { factoid: Factoid, onSave?: FactoidsR
             <h3 className="font-semibold text-foreground">{factoid.shortClaim}</h3>
           )}
           <div className="flex items-center gap-2 mt-1">
-            <Badge className={cn('text-xs', config.bg, config.color)}>
-              <VerifyIcon className="mr-1 h-3 w-3" />
-              {t(config.labelKey)}
+            <Badge className="bg-primary/10 text-xs text-primary">
+              <CheckCircle className="mr-1 h-3 w-3" />
+              {t('factoidsResults.verified')}
             </Badge>
             <span className="text-xs text-muted-foreground">
               {t('factoidsResults.relevance')} {factoid.relevanceScore}%

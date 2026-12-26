@@ -1252,6 +1252,11 @@
     "submit": "Comenzar lluvia de ideas"
   },
   "brainstormResults": {
+    "strength": {
+      "strong": "Fuerte",
+      "moderate": "Moderada",
+      "weak": "Débil"
+    },
     "clarification": "Aclaración necesaria",
     "clarificationDesc": "Responde estas preguntas para mejores resultados",
     "top5": "Top 5 ángulos de argumentación",
@@ -1298,8 +1303,6 @@
   "factoidsResults": {
     "verificationStatus": "Estado de verificación",
     "verified": "Verificado",
-    "unverified": "No verificado",
-    "pending": "Pendiente",
     "importantNotes": "Notas importantes",
     "factoids": "Datos",
     "factoidsDesc": "Puntos de evidencia con citas",
@@ -1484,7 +1487,6 @@
     "debateCurrentDesc": "Todo en DebateOwl pertenece a tu debate actual: su moción, sus fuentes y tus resultados. Ábrelo o cámbialo aquí."
   },
   "debateOwlIntro": {
-    "greeting": "¡Hola, soy DebateOwl!",
     "greetingNamed": "¡Hola, soy {{name}}!",
     "newLook": "DebateLab tiene un aspecto nuevo.",
     "company": "Te haré compañía mientras algo carga.",
@@ -2160,6 +2162,7 @@
       "aiOffline": "Vuelve a conectarte para que responda el oponente. Tu transcripción está a salvo.",
       "judgeOffline": "Vuelve a conectarte para puntuar la ronda. Tu transcripción está a salvo.",
       "backToWorkspace": "Volver al espacio de trabajo",
+      "backToTools": "Volver a Herramientas",
       "draftSavedNotice": "Los borradores se guardan en esta pestaña",
       "connected": "Conectado",
       "offlineDraft": "Sin conexión. Borrador guardado localmente.",

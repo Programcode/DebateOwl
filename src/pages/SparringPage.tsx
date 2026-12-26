@@ -373,11 +373,10 @@ export default function SparringPage() {
     }
     // A round was restored or started elsewhere while the check ran: never replace it.
     if (useSparringStore.getState().currentSession !== roundBefore) return;
-    const target = { debateId };
     artifactRequestIdRef.current = crypto.randomUUID();
     try {
       opponentVoice.beginRound();
-      startSession({ ...values, debateId: target.debateId });
+      startSession({ ...values, debateId });
     } catch (error) {
       console.warn('[Sparring] Could not open the round:', error);
       setStartError(t('sparring.setup.startFailed', 'Could not open the round. Try again.'));
@@ -456,7 +455,7 @@ export default function SparringPage() {
     <div className={cn(stateMotionClass, 'container px-4 py-6 sm:py-8')}>
       <WorkspaceToolScope context={workspace.context} />
       <div className="mb-4 flex items-center justify-between gap-3">
-        <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/app')} className="-ml-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('sparring.round.backToWorkspace', 'Back to workspace')}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/app')} className="-ml-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{workspace.context ? t('sparring.round.backToWorkspace', 'Back to workspace') : t('sparring.round.backToTools')}</Button>
         <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', !isOnline && 'text-amber-600 dark:text-amber-400')}><CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />{t('sparring.round.draftSavedNotice', 'Drafts save in this tab')}</span>
       </div>
       {session.voice && !workspace.context && !voiceAvailability.available && (

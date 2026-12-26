@@ -28,7 +28,7 @@ import { AdminAnnouncements } from '@/components/admin/AdminAnnouncements';
 
 interface UsageStats {
     totals: { requests: number; cost: number; successRate: number; unknownCostRequests?: number };
-    daily: Array<{ date: string; requests: number; cost: number; errors: number }>;
+    daily: Array<{ date: string; requests: number }>;
     byFeature: Record<string, number>;
     byFeatureCost?: Array<{ feature: string; requests: number; cost: number; unknownCostRequests: number }>;
     byModel?: Array<{ provider: string; model: string; requests: number; cost: number; unknownCostRequests: number }>;
@@ -39,7 +39,6 @@ interface User {
     id: string;
     email: string;
     createdAt: string;
-    lastSignIn: string;
     requestCount: number;
     role: string;
     subscriptionTier?: string | null;
@@ -52,12 +51,9 @@ interface PromoCode {
     id: string;
     code: string;
     type: string;
-    config: Record<string, number | string>;
     max_redemptions: number | null;
     redemptions_count: number;
-    expires_at: string | null;
     is_active: boolean;
-    created_at: string;
 }
 
 interface Subscriber {
@@ -79,7 +75,6 @@ interface DemoAccessCode {
     useCount: number;
     lastUsedAt: string | null;
     disabledAt: string | null;
-    createdAt: string | null;
 }
 
 interface DemoAccessForm {
@@ -110,7 +105,6 @@ function normalizeDemoCode(value: unknown): DemoAccessCode | null {
         useCount: typeof row.use_count === 'number' ? row.use_count : 0,
         lastUsedAt: typeof row.last_used_at === 'string' ? row.last_used_at : null,
         disabledAt: typeof row.disabled_at === 'string' ? row.disabled_at : null,
-        createdAt: typeof row.created_at === 'string' ? row.created_at : null,
     };
 }
 
@@ -202,25 +196,11 @@ function DemoAccessPanel({ codes, loading, error, onCreate, onDisable, onReset }
 
     const copyCreatedCode = async () => {
         if (!createdCode) return;
-        let fallbackInput: HTMLTextAreaElement | null = null;
         try {
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(createdCode);
-            } else {
-                fallbackInput = document.createElement('textarea');
-                fallbackInput.value = createdCode;
-                fallbackInput.setAttribute('readonly', '');
-                fallbackInput.style.position = 'fixed';
-                fallbackInput.style.opacity = '0';
-                document.body.appendChild(fallbackInput);
-                fallbackInput.select();
-                if (!document.execCommand('copy')) throw new Error('Copy was rejected');
-            }
+            await navigator.clipboard.writeText(createdCode);
             setCopied(true);
         } catch {
             setFormError(t('admin.copyFailed'));
-        } finally {
-            fallbackInput?.remove();
         }
     };
 
@@ -443,6 +423,9 @@ function getFeatureColor(feature: string, index: number) {
   return COLORS[normalizeFeatureName(feature)] || COLORS_FALLBACK[index % COLORS_FALLBACK.length];
 }
 
+/** The server refused this account, unlike a request that merely failed. */
+class AdminAccessError extends Error {}
+
 export default function AdminPage() {
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState<UsageStats | null>(null);
@@ -451,6 +434,8 @@ export default function AdminPage() {
     const [usersHasMore, setUsersHasMore] = useState(false);
     const [loadingMoreUsers, setLoadingMoreUsers] = useState(false);
     const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [loadAttempt, setLoadAttempt] = useState(0);
     const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
     const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
     const [demoCodes, setDemoCodes] = useState<DemoAccessCode[]>([]);
@@ -475,74 +460,39 @@ export default function AdminPage() {
         return `$${formatDecimal(0, 4)}`;
     };
 
-    const fetchAdminData = useCallback(async (action: string, params?: Record<string, string>) => {
+    // GET when there is no body, POST when there is one.
+    const requestAdmin = useCallback(async (action: string, { params, body }: { params?: Record<string, string>; body?: unknown } = {}) => {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error(t('admin.errors.notAuthenticated'));
+        if (!session) throw new AdminAccessError(t('admin.errors.notAuthenticated'));
 
-        const query = new URLSearchParams({ action, ...params });
-        const response = await fetch(
-            `${SUPABASE_URL}/functions/v1/admin?${query}`,
-            {
-                headers: {
-                    'Authorization': `Bearer ${session.access_token}`,
-                    'Content-Type': 'application/json',
-                },
-            }
-        );
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/admin?${new URLSearchParams({ action, ...params })}`, {
+            method: body === undefined ? 'GET' : 'POST',
+            headers: {
+                'Authorization': `Bearer ${session.access_token}`,
+                'Content-Type': 'application/json',
+            },
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
 
         const text = await response.text();
 
         if (!response.ok) {
+            if (response.status === 401) throw new AdminAccessError(t('admin.errors.notAuthenticated'));
+            if (response.status === 403) throw new AdminAccessError(t('admin.errors.accessRequired'));
             let serverMessage: string | undefined;
             try {
                 const error = JSON.parse(text);
                 serverMessage = typeof error.error === 'string' ? error.error : undefined;
             } catch { /* non-JSON error response */ }
-            if (response.status === 401) throw new Error(t('admin.errors.notAuthenticated'));
-            if (response.status === 403) throw new Error(t('admin.errors.accessRequired'));
             throw new Error(serverMessage || t('admin.errors.requestFailed', { status: response.status }));
         }
 
         try {
             return JSON.parse(text);
         } catch {
+            // The change was saved, so an unreadable answer is not a failure.
+            if (body !== undefined) return { success: true };
             throw new Error(t('admin.errors.invalidResponse'));
-        }
-    }, [t]);
-
-    const postAdminData = useCallback(async (action: string, body: unknown) => {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error(t('admin.errors.notAuthenticated'));
-
-        const response = await fetch(
-            `${SUPABASE_URL}/functions/v1/admin?action=${action}`,
-            {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${session.access_token}`,
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(body),
-            }
-        );
-
-        const text = await response.text();
-
-        if (!response.ok) {
-            let serverMessage: string | undefined;
-            try {
-                const error = JSON.parse(text);
-                serverMessage = typeof error.error === 'string' ? error.error : undefined;
-            } catch { /* non-JSON error response */ }
-            if (response.status === 401) throw new Error(t('admin.errors.notAuthenticated'));
-            if (response.status === 403) throw new Error(t('admin.errors.accessRequired'));
-            throw new Error(serverMessage || t('admin.errors.requestFailed', { status: response.status }));
-        }
-
-        try {
-            return JSON.parse(text);
-        } catch {
-            return { success: true };
         }
     }, [t]);
 
@@ -550,7 +500,8 @@ export default function AdminPage() {
         const loadData = async () => {
             try {
                 setLoading(true);
-                const demoDataRequest: Promise<unknown> = fetchAdminData('demo-codes');
+                setLoadFailed(false);
+                const demoDataRequest: Promise<unknown> = requestAdmin('demo-codes');
                 const demoDataPromise: Promise<{ data: unknown; error: Error | null }> = demoDataRequest
                     .then((data: unknown): { data: unknown; error: Error | null } => ({ data, error: null }))
                     .catch((error: unknown): { data: unknown; error: Error | null } => ({
@@ -558,29 +509,14 @@ export default function AdminPage() {
                         error: error instanceof Error ? error : new Error(t('admin.errors.demoCodesFailed')),
                     }));
                 const [statsData, usersData, promoData, subData, demoData] = await Promise.all([
-                    fetchAdminData('stats'),
-                    fetchAdminData('users'),
-                    fetchAdminData('promo-codes').catch(() => ({ codes: [] as PromoCode[] })),
-                    fetchAdminData('subscribers').catch(() => ({ subscribers: [] as Subscriber[] })),
+                    requestAdmin('stats'),
+                    requestAdmin('users'),
+                    requestAdmin('promo-codes').catch(() => ({ codes: [] as PromoCode[] })),
+                    requestAdmin('subscribers').catch(() => ({ subscribers: [] as Subscriber[] })),
                     demoDataPromise,
                 ]);
-                const loadedUsers = usersData.users || [];
-                const emailByUserId = new Map<string, string>();
-                loadedUsers.forEach((loadedUser: User) => {
-                    if (loadedUser.id && loadedUser.email) emailByUserId.set(loadedUser.id, loadedUser.email);
-                });
-                const enrichedStats = statsData
-                    ? {
-                        ...statsData,
-                        byUser: (statsData.byUser || []).map((usageUser: UsageStats['byUser'][number]) => ({
-                            ...usageUser,
-                            email: usageUser.email || emailByUserId.get(usageUser.user_id) || null,
-                        })),
-                    }
-                    : statsData;
-
-                setStats(enrichedStats);
-                setUsers(loadedUsers);
+                setStats(statsData);
+                setUsers(usersData.users || []);
                 setUsersPage(typeof usersData.page === 'number' ? usersData.page : 1);
                 setUsersHasMore(Boolean(usersData.hasMore));
                 setPromoCodes(promoData.codes || []);
@@ -590,15 +526,11 @@ export default function AdminPage() {
                 setIsAdmin(true);
             } catch (err) {
                 console.error('Admin load error:', err);
-                const message = err instanceof Error ? err.message : '';
-                if (message.includes(t('admin.errors.accessRequired')) ||
-                    message.includes('403') ||
-                    message.includes(t('admin.errors.notAuthenticated')) ||
-                    message.includes('401')) {
+                if (err instanceof AdminAccessError) {
                     setIsAdmin(false);
                 } else {
-                    setIsAdmin(false);
-                    toast({ title: t('admin.error'), description: message || t('admin.errors.loadFailed'), variant: 'destructive' });
+                    setLoadFailed(true);
+                    toast({ title: t('admin.error'), description: err instanceof Error && err.message ? err.message : t('admin.errors.loadFailed'), variant: 'destructive' });
                 }
             } finally {
                 setDemoCodesLoading(false);
@@ -606,7 +538,7 @@ export default function AdminPage() {
             }
         };
         void loadData();
-    }, [fetchAdminData, t, toast]);
+    }, [requestAdmin, t, toast, loadAttempt]);
 
     useEffect(() => {
         if (isAdmin === true) captureProductEvent('tool_opened', { tool: 'admin' });
@@ -617,7 +549,7 @@ export default function AdminPage() {
         setLoadingMoreUsers(true);
         try {
             const nextPage = usersPage + 1;
-            const data = await fetchAdminData('users', { page: String(nextPage), perPage: '50' });
+            const data = await requestAdmin('users', { params: { page: String(nextPage), perPage: '50' } });
             const incoming = (data.users || []) as User[];
             setUsers((current) => {
                 const seen = new Set(current.map((listed) => listed.id));
@@ -639,7 +571,7 @@ export default function AdminPage() {
     /** Resolves true once the role is saved; failures are reported here and leave the caller's dialog open. */
     const handleSetUserRole = async (userId: string, role: string) => {
         try {
-            await postAdminData('set-role', { userId, role });
+            await requestAdmin('set-role', { body: { userId, role } });
             toast({ title: t('admin.success'), description: t('admin.users.roleUpdated', { role: t(`admin.users.roles.${role}`, role) }) });
             setUsers((current) => current.map(u => u.id === userId ? { ...u, role } : u));
             return true;
@@ -673,10 +605,12 @@ export default function AdminPage() {
         const days = Math.max(1, Math.min(365, Math.floor(giftDays || 30)));
         try {
             setGiftSubmitting(true);
-            const result = await postAdminData('grant-trial', {
-                userId: giftTarget.id,
-                days,
-                notes: giftNotes.trim() || undefined,
+            const result = await requestAdmin('grant-trial', {
+                body: {
+                    userId: giftTarget.id,
+                    days,
+                    notes: giftNotes.trim() || undefined,
+                },
             });
             toast({ title: t('admin.giftTrial.gifted'), description: t('admin.giftTrial.giftedDescription', { email: giftTarget.email, count: days }) });
             setUsers(prev => prev.map(u => u.id === giftTarget.id
@@ -698,11 +632,13 @@ export default function AdminPage() {
     };
 
     const handleCreateDemoCode = async (form: DemoAccessForm) => {
-        const result = await postAdminData('create-demo-code', {
-            label: form.label,
-            email: form.email.trim() || null,
-            expiresAt: form.expiresAt || null,
-            maxUses: form.maxUses ? Number(form.maxUses) : null,
+        const result = await requestAdmin('create-demo-code', {
+            body: {
+                label: form.label,
+                email: form.email.trim() || null,
+                expiresAt: form.expiresAt || null,
+                maxUses: form.maxUses ? Number(form.maxUses) : null,
+            },
         });
         const createdCode = getRawDemoCode(result);
         const createdRow = normalizeDemoCode(result && typeof result === 'object'
@@ -714,12 +650,12 @@ export default function AdminPage() {
     };
 
     const handleDisableDemoCode = async (id: string) => {
-        await postAdminData('disable-demo-code', { id });
+        await requestAdmin('disable-demo-code', { body: { id } });
         setDemoCodes((current) => current.map((code) => code.id === id ? { ...code, disabledAt: new Date().toISOString() } : code));
     };
 
     const handleResetDemoCode = async (id: string) => {
-        await postAdminData('reset-demo-code', { id });
+        await requestAdmin('reset-demo-code', { body: { id } });
         setDemoCodes((current) => current.map((code) => code.id === id ? { ...code, useCount: 0, lastUsedAt: null } : code));
     };
 
@@ -744,6 +680,24 @@ export default function AdminPage() {
                             {t('admin.dashboard.accessDeniedDescription')}
                         </CardDescription>
                     </CardHeader>
+                </Card>
+            </div>
+        );
+    }
+
+    if (loadFailed) {
+        return (
+            <div className="container py-8 px-4">
+                <Card className="max-w-md mx-auto">
+                    <CardHeader>
+                        <CardTitle as="h1" className="flex items-center gap-2">
+                            <AlertCircle className="h-5 w-5 text-destructive" aria-hidden="true" />
+                            {t('admin.errors.loadFailed')}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{t('common.retry')}</Button>
+                    </CardContent>
                 </Card>
             </div>
         );
@@ -1185,14 +1139,16 @@ export default function AdminPage() {
                                                 } else if (newPromo.type === 'discount') {
                                                     config.stripe_promotion_code = newPromo.stripePromotionCode;
                                                 }
-                                                await postAdminData('create-promo', {
-                                                    code: newPromo.code,
-                                                    type: newPromo.type,
-                                                    config,
-                                                    maxRedemptions: newPromo.maxRedemptions ? parseInt(newPromo.maxRedemptions) : null,
+                                                await requestAdmin('create-promo', {
+                                                    body: {
+                                                        code: newPromo.code,
+                                                        type: newPromo.type,
+                                                        config,
+                                                        maxRedemptions: newPromo.maxRedemptions ? parseInt(newPromo.maxRedemptions) : null,
+                                                    },
                                                 });
                                                 toast({ title: t('admin.success'), description: t('admin.promos.created', { code: newPromo.code }) });
-                                                const data = await fetchAdminData('promo-codes');
+                                                const data = await requestAdmin('promo-codes');
                                                 setPromoCodes(data.codes || []);
                                                 setNewPromo({ code: '', type: 'extended_trial', configDays: 30, configLimit: 15, maxRedemptions: '', stripePromotionCode: '' });
                                             } catch (err) {
@@ -1237,8 +1193,8 @@ export default function AdminPage() {
                                                         size="sm"
                                                         onClick={async () => {
                                                             try {
-                                                                await postAdminData('toggle-promo', { id: promo.id, isActive: !promo.is_active });
-                                                                const data = await fetchAdminData('promo-codes');
+                                                                await requestAdmin('toggle-promo', { body: { id: promo.id, isActive: !promo.is_active } });
+                                                                const data = await requestAdmin('promo-codes');
                                                                 setPromoCodes(data.codes || []);
                                                             } catch (err) {
                                                                 toast({ title: t('admin.error'), description: err instanceof Error ? err.message : t('admin.promos.toggleFailed'), variant: 'destructive' });

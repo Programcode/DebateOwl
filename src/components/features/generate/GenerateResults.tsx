@@ -208,7 +208,7 @@ export function GenerateResults({ result, discoveredSources, onRegenerateSection
             onDocx={handleDocxExport}
             onGoogleDocs={handleGoogleDocsExport}
             isExportingGDocs={isExportingGDocs}
-            extraExports={<CopyResultButton getText={() => caseText(result)} />}
+            extraExports={<CopyResultButton getText={() => caseText(result, t)} />}
             evenRows
             secondaryActions={(onSave || saved || onDiscuss || onImportFlowchart || onUndo || onPracticeCrossfire) ? (
               // What happens to this case first (keep it, undo a change), then where to take it next.

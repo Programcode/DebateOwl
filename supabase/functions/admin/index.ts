@@ -32,45 +32,14 @@ type UsageByUserRow = {
     unknownCostRequests?: number;
 };
 
-async function getAuthEmailMap(userIds: string[]): Promise<{ resolved: Map<string, string>; failed: string[] }> {
-    const wantedIds = new Set(userIds.filter(Boolean));
+async function getAuthEmailMap(userIds: string[]): Promise<Map<string, string>> {
     const emails = new Map<string, string>();
-    const failed = new Set<string>();
-    if (wantedIds.size === 0) return { resolved: emails, failed: [] };
-
-    await Promise.all([...wantedIds].map(async (listedUserId) => {
-        const { data, error } = await supabase.auth.admin.getUserById(listedUserId);
-        const email = data?.user?.email;
-        if (error) {
-            console.warn("[ADMIN] Failed to fetch top-user email", listedUserId, error.message);
-            failed.add(listedUserId);
-            return;
-        }
-        if (email) emails.set(listedUserId, email);
+    await Promise.all([...new Set(userIds.filter(Boolean))].map(async (userId) => {
+        const { data, error } = await supabase.auth.admin.getUserById(userId);
+        if (error) console.warn("[ADMIN] Failed to fetch top-user email", userId, error.message);
+        else if (data.user?.email) emails.set(userId, data.user.email);
     }));
-
-    if (emails.size === wantedIds.size) return { resolved: emails, failed: [] };
-
-    for (let page = 1; page <= 10 && emails.size < wantedIds.size; page += 1) {
-        const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error) {
-            console.warn("[ADMIN] Failed to list auth users for top-user emails", error.message);
-            break;
-        }
-
-        for (const authUser of data?.users || []) {
-            if (wantedIds.has(authUser.id) && authUser.email) {
-                emails.set(authUser.id, authUser.email);
-                failed.delete(authUser.id);
-            }
-        }
-
-        if (!data?.users || data.users.length < 1000) break;
-    }
-
-    const unresolved = [...wantedIds].filter((id) => !emails.has(id));
-    unresolved.forEach((id) => failed.add(id));
-    return { resolved: emails, failed: [...failed] };
+    return emails;
 }
 
 async function isAdmin(userId: string): Promise<boolean> {
@@ -327,7 +296,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             const byUserWithEmail = byUser.map((row) => ({
                 ...row,
-                email: row.email || userEmails.resolved.get(row.user_id) || null,
+                email: row.email || userEmails.get(row.user_id) || null,
             }));
 
             return jsonResponse({
@@ -337,7 +306,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 byFeatureCost,
                 byModel,
                 byUser: byUserWithEmail,
-                emailLookupFailures: userEmails.failed.length,
             }, 200, corsHeaders);
         }
 
@@ -363,11 +331,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                         .select("*", { count: "exact", head: true })
                         .eq("user_id", u.id);
 
-                    const { data: limits } = await supabase
-                        .from("rate_limits")
-                        .select("limit_type, limit_value")
-                        .eq("user_id", u.id);
-
                     const { data: role } = await supabase
                         .from("user_roles")
                         .select("role")
@@ -376,7 +339,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
                     const { data: settings } = await supabase
                         .from("user_settings")
-                        .select("subscription_tier, trial_ends_at, grace_period_ends_at, daily_limit_override")
+                        .select("subscription_tier, trial_ends_at, grace_period_ends_at")
                         .eq("user_id", u.id)
                         .maybeSingle();
 
@@ -384,14 +347,11 @@ export async function handleRequest(req: Request): Promise<Response> {
                         id: u.id,
                         email: u.email,
                         createdAt: u.created_at,
-                        lastSignIn: u.last_sign_in_at,
                         requestCount: count || 0,
-                        limits: limits || [],
                         role: role?.role || "user",
                         subscriptionTier: settings?.subscription_tier || null,
                         trialEndsAt: settings?.trial_ends_at || null,
                         gracePeriodEndsAt: settings?.grace_period_ends_at || null,
-                        dailyLimitOverride: settings?.daily_limit_override ?? null,
                     };
                 })
             );
@@ -717,7 +677,9 @@ export async function handleRequest(req: Request): Promise<Response> {
                 .from("subscriptions")
                 .select("user_id, stripe_customer_id, status, current_period_end");
 
-            const { data: authUsers } = await supabase.auth.admin.listUsers();
+            // Without perPage this returns 50 accounts and the rest show as "unknown".
+            const { data: authUsers, error: authUsersError } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+            if (authUsersError) throw authUsersError;
             const emailMap = new Map<string, string>();
             authUsers?.users?.forEach(u => emailMap.set(u.id, u.email || "unknown"));
 

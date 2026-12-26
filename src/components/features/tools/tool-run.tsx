@@ -165,11 +165,12 @@ export function isCanceled(error: unknown, signal: AbortSignal) {
 }
 
 /**
- * On phones the results sit below the form, so a finished run scrolls them into view.
- * Wide screens show both side by side and stay put.
+ * On phones the results sit below the form, so they scroll into view once the model starts
+ * writing (`drafting`) and again when the run finishes. Wide screens show both side by side
+ * and stay put.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useRevealResults() {
+export function useRevealResults(drafting: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const reveal = useCallback(() => {
     if (!window.matchMedia('(max-width: 1023px)').matches) return;
@@ -177,5 +178,8 @@ export function useRevealResults() {
     // After the result renders.
     requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
   }, []);
+  useEffect(() => {
+    if (drafting) reveal();
+  }, [drafting, reveal]);
   return { ref, reveal };
 }

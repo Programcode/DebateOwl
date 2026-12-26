@@ -160,3 +160,23 @@ test('admin can deactivate without losing history, then explicitly delete', asyn
   await expect(page.getByRole('heading', { name: 'Targeted note' })).toHaveCount(0);
   await expect.poll(() => deleteBody).toEqual({ announcementId: ANNOUNCEMENT_ID });
 });
+
+test('a server error on the admin page offers a retry, and only a refusal says access denied', async ({ page }) => {
+  let status = 500;
+  await page.route('**/functions/v1/admin*', (route) => status === 200
+    ? route.fulfill({ json: { totals: { requests: 0, cost: 0, successRate: 100 }, daily: [], byFeature: {}, byUser: [], users: [], codes: [], subscribers: [] } })
+    : route.fulfill({ status, json: { error: 'Stats query timed out' } }));
+
+  await page.goto('/app/admin');
+  await expect(page.getByRole('heading', { name: 'Failed to load admin data' })).toBeVisible();
+  await expect(page.getByText('Stats query timed out')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Access Denied' })).toHaveCount(0);
+
+  status = 200;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('heading', { name: 'Admin Dashboard' })).toBeVisible();
+
+  status = 403;
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Access Denied' })).toBeVisible();
+});
