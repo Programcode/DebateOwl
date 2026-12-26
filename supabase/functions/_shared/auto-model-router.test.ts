@@ -34,7 +34,7 @@ function jevReturning(result: JevDecisionResult, observed?: { calls: number; sta
 }
 
 const HAIKU = "anthropic/claude-haiku-5.5";
-const SONNET = "anthropic/claude-sonnet-5.5";
+const SONNET = "anthropic/claude-sonnet-5.6";
 // A two-model pool to exercise the Jev routing path, which the live Auto pools
 // (one Claude model each) skip.
 const TEST_POOL = { [HAIKU]: "default", [SONNET]: "harder work" };
@@ -47,7 +47,7 @@ Deno.test("Auto pools route only to Claude, so Auto never bills OpenRouter credi
   for (const id of [...Object.keys(FAST_CANDIDATES), ...Object.keys(PRO_CANDIDATES)]) {
     if (!id.startsWith("anthropic/")) throw new Error(`non-Anthropic Auto candidate: ${id}`);
   }
-  if (Object.hasOwn(PRO_CANDIDATES, "anthropic/claude-opus-5.5")) throw new Error("Auto Pro must not route to Opus");
+  if (Object.hasOwn(PRO_CANDIDATES, "anthropic/claude-opus-5.6")) throw new Error("Auto Pro must not route to Opus");
 });
 
 Deno.test("Auto Fast resolves to Claude Haiku for a Basic user without a Jev call", async () => {
@@ -67,7 +67,7 @@ Deno.test("Auto Fast resolves to Claude Haiku for a Basic user without a Jev cal
 
 Deno.test("Auto Pro resolves to Claude Sonnet without a Jev call and never to Opus", async () => {
   const observed = { calls: 0 };
-  const resolved = await resolveModelSelection(poolArgs({ callJevImpl: jevReturning(choiceResult("anthropic/claude-opus-5.5"), observed) }));
+  const resolved = await resolveModelSelection(poolArgs({ callJevImpl: jevReturning(choiceResult("anthropic/claude-opus-5.6"), observed) }));
   if (resolved.resolvedModel !== SONNET || resolved.usedFallback) throw new Error(`unexpected Auto Pro resolution: ${JSON.stringify(resolved)}`);
   if (observed.calls !== 0) throw new Error("single-candidate Auto Pro called Jev");
 });
@@ -116,7 +116,7 @@ Deno.test("a multi-model pool falls back when Jev is uncertain or unavailable", 
 });
 
 Deno.test("a multi-model pool ignores a Jev label outside the pool", async () => {
-  for (const label of ["anthropic/claude-opus-5.5", "google/gemini-3.8-flash", "openai/gpt-6.1-sol"]) {
+  for (const label of ["anthropic/claude-opus-5.6", "google/gemini-3.8-flash", "openai/gpt-6.1-sol"]) {
     const resolved = await routeAmongCandidates(poolArgs({ callJevImpl: jevReturning(choiceResult(label)) }), TEST_POOL, HAIKU);
     if (resolved.resolvedModel !== HAIKU || !resolved.usedFallback) throw new Error(`label outside the pool escaped: ${label}`);
   }
@@ -154,7 +154,7 @@ Deno.test("router bounds state and propagates caller cancellation", async () => 
 Deno.test("Auto charges its most expensive candidate, so Auto Pro costs what Sonnet costs", async () => {
   const { quotaUnitsFor } = await import("./usage-limits.ts");
   // Written out by hand, not read from the table under test.
-  const ownUnits: Record<string, number> = { "anthropic/claude-haiku-5.5": 1, "anthropic/claude-sonnet-5.5": 2, "anthropic/claude-opus-5.5": 5 };
+  const ownUnits: Record<string, number> = { "anthropic/claude-haiku-5.5": 1, "anthropic/claude-sonnet-5.6": 2, "anthropic/claude-opus-5.6": 5 };
   for (const [selection, pool] of [[AUTO_FAST, FAST_CANDIDATES], [AUTO_PRO, PRO_CANDIDATES]] as const) {
     const expected = Math.max(...Object.keys(pool).map((id) => ownUnits[id] ?? 1));
     if (quotaUnitsFor(selection) !== expected) throw new Error(`${selection} reserves ${quotaUnitsFor(selection)}, its pool's most expensive candidate costs ${expected}`);
