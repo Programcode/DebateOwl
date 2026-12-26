@@ -20,6 +20,16 @@
   line-gap-override: 0%;
 }
 
+/* Fredoka has no ő or ű, so Hungarian headings drew them in a system font. These four letters are
+   Nunito at 800, whose strokes match Fredoka at the 600 that headings and buttons use. */
+@font-face {
+  font-family: "Fredoka Hungarian";
+  src: url("/fonts/nunito-800-hungarian.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0150-0151, U+0170-0171;
+}
+
 /* Tailwind scans only the app source, as the v3 config's `content` did. */
 @import "tailwindcss" source(none);
 @source "./**/*.{ts,tsx}";
@@ -103,7 +113,7 @@
 
 @theme {
   --font-sans: 'Nunito Variable', 'Nunito Fallback', ui-rounded, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Fredoka Variable', 'Fredoka Fallback', 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --font-display: 'Fredoka Variable', 'Fredoka Hungarian', 'Fredoka Fallback', 'Nunito Variable', ui-rounded, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 
   /* Nunito reads thin on navy below 600, so body text starts there and every step moves up one notch. */
