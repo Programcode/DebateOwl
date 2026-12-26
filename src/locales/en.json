@@ -1052,6 +1052,7 @@
       "how-to-prepare-for-a-debate-with-ai": "How to prepare for a debate with AI",
       "chatgpt-vs-claude-for-debate": "ChatGPT vs Claude for debate",
       "best-ai-for-public-forum": "Best AI for Public Forum",
+      "best-ai-for-debate-formats": "AI practice by debate format",
       "debateowl-vs-claude": "{{product}} vs Claude",
       "debateowl-vs-publicforumai": "{{product}} vs PublicForumAI",
       "debateowl-vs-gemini": "{{product}} vs Gemini",
@@ -1868,8 +1869,9 @@
   "aboutPage": {
     "title": "About {{product}}",
     "question": "What is {{product}}?",
-    "answer": "<home>{{product}}</home> is an AI debate prep and practice app for students and competitive debaters. It helps you write a case, find the weak points in an argument, research evidence with citations and practice timed rounds against an AI opponent.",
-    "notThis": "{{product}} is a debate app for students, not a sports or computer-vision product. The <press>press kit</press> has the short facts and the logo.",
+    "answer": "Students use <home>{{product}}</home> to build a case, check arguments for weak spots and practise timed speeches against an AI opponent.",
+    "debateAiHeading": "Is {{product}} the same as DebateAI?",
+    "debateAiAnswer": "No. If your coach shared a {{product}} timer or flow sheet, you can find both in our <tools>free debate tools</tools>. For DebateAI’s question of the day, visit <other>debateai.org</other>.",
     "makerHeading": "Who runs {{product}}",
     "maker": "{{product}} is run by Ádám Gáborjáni, an independent student developer in Hungary. Pi-Stack (<pistack>pi-stack.org</pistack>) is the name he publishes his projects under, and <github>Programcode</github> is his GitHub username. Contact: <email>{{email}}</email>.",
     "nameHeading": "The name",
@@ -1903,7 +1905,7 @@
     "logoPng": "Download the logo as PNG (512 × 512)",
     "logoSvg": "Download the logo as SVG",
     "notHeading": "Not to be confused with",
-    "not": "{{product}} is not Owl AI (owl.ai), a real-time computer-vision platform for sports, and it is not debatelab.ai, a separate debate practice product. Before its rename, {{product}} was DebateLab at debate.pi-stack.org, not at debatelab.ai."
+    "not": "{{product}} used to be called DebateLab at debate.pi-stack.org. It’s separate from debatelab.ai, the sports platform at owl.ai and <about>DebateAI</about>."
   },
   "contactPage": {
     "title": "Contact {{product}}",
