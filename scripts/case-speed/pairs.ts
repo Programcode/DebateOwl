@@ -12,20 +12,27 @@ if (!out) {
 await Deno.mkdir(out, { recursive: true });
 const key: Record<string, { A: string; B: string }> = {};
 
-// deno-lint-ignore no-explicit-any
-function speech(run: any): string {
+interface Run {
+  case: {
+    opening?: { hook?: string; definition?: string };
+    caseStructure?: { thesis?: string };
+    contentions?: Array<{ title: string; claim: string; reasoning: string; evidence: string; impact: string; needsSource?: boolean }>;
+    counters?: Array<{ targetArgument: string; counterpoint: string; source?: string }>;
+    closingLine?: string;
+    sources?: Array<{ org: string; year: string; claim: string; url?: string }>;
+  };
+}
+
+function speech(run: Run): string {
   const output = run.case;
   return [
     `OPENING: ${output.opening?.hook ?? ""}`,
     ...(output.opening?.definition ? [`WHAT WE MEAN: ${output.opening.definition}`] : []),
     `ROADMAP: ${output.caseStructure?.thesis ?? ""}`,
-    // deno-lint-ignore no-explicit-any
-    ...(output.contentions ?? []).map((item: any, index: number) => `ARGUMENT ${index + 1}: ${item.title}\nPoint: ${item.claim}\nExplanation: ${item.reasoning}\nEvidence: ${item.evidence}${item.needsSource ? " [the page marks this: needs a source]" : ""}\nWhy it matters: ${item.impact}`),
-    // deno-lint-ignore no-explicit-any
-    ...(output.counters ?? []).map((item: any, index: number) => `IF THEY SAY ${index + 1}: ${item.targetArgument}\nWe say: ${item.counterpoint}${item.source ? `\nSource: ${item.source}` : ""}`),
+    ...(output.contentions ?? []).map((item, index) => `ARGUMENT ${index + 1}: ${item.title}\nPoint: ${item.claim}\nExplanation: ${item.reasoning}\nEvidence: ${item.evidence}${item.needsSource ? " [the page marks this: needs a source]" : ""}\nWhy it matters: ${item.impact}`),
+    ...(output.counters ?? []).map((item, index) => `IF THEY SAY ${index + 1}: ${item.targetArgument}\nWe say: ${item.counterpoint}${item.source ? `\nSource: ${item.source}` : ""}`),
     `CLOSING LINE: ${output.closingLine ?? ""}`,
-    // deno-lint-ignore no-explicit-any
-    `SOURCES:\n${(output.sources ?? []).map((item: any) => `- ${item.org} (${item.year}): ${item.claim} ${item.url ?? "[no link]"}`).join("\n")}`,
+    `SOURCES:\n${(output.sources ?? []).map((item) => `- ${item.org} (${item.year}): ${item.claim} ${item.url ?? "[no link]"}`).join("\n")}`,
   ].join("\n\n");
 }
 

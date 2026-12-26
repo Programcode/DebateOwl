@@ -2,7 +2,8 @@
 // through the real `ai` request handler and its live stream, with real model
 // calls. Only the database is faked. See README.md.
 //
-//   deno run -A --config supabase/functions/deno.json scripts/case-speed/bench.ts \
+//   .claude/skills/verify-debatelab/bin/verify.sh live-run -- \
+//     deno run -A --config supabase/functions/deno.json scripts/case-speed/bench.ts \
 //     --functions <dir> --out <dir> [--label name] [--ids a,b] [--repeat 1] [--budget 1]
 //
 // Web research is recorded per motion in <out>/research and replayed with its
@@ -14,15 +15,15 @@ import { parseArgs } from "jsr:@std/cli@1.0.23/parse-args";
 
 const args = parseArgs(Deno.args, {
   string: ["functions", "out", "label", "ids", "model"],
-  default: { functions: "supabase/functions", label: "run", repeat: 1, budget: 1, concurrency: 4, model: "auto-fast" },
+  default: { functions: "supabase/functions", label: "run", repeat: 1, budget: 1, concurrency: 1, model: "auto-fast" },
 });
 if (!args.out) {
-  console.error("usage: bench.ts --functions <dir> --out <dir> [--label name] [--ids a,b] [--repeat 1] [--budget 1] [--concurrency 4]");
+  console.error("usage: bench.ts --functions <dir> --out <dir> [--label name] [--ids a,b] [--repeat 1] [--budget 1] [--concurrency 1]");
   Deno.exit(2);
 }
 for (const name of ["OPENROUTER_API_KEY", "EXA_API_KEY"]) {
   if (!Deno.env.get(name)) {
-    console.error(`${name} is required`);
+    console.error(`${name} is required; run this through verify.sh live-run`);
     Deno.exit(2);
   }
 }
@@ -55,8 +56,8 @@ const realFetch = globalThis.fetch;
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
 const number = (value: unknown) => typeof value === "number" ? value : 0;
 // OpenRouter reports a call on DebateOwl's own Anthropic key as cost 0 plus the upstream charge.
-// deno-lint-ignore no-explicit-any
-const usageCost = (usage: any) => number(usage?.cost) + (usage?.is_byok ? number(usage?.cost_details?.upstream_inference_cost) : 0);
+interface Usage { cost?: number; is_byok?: boolean; cost_details?: { upstream_inference_cost?: number }; prompt_tokens?: number; completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number } }
+const usageCost = (usage?: Usage) => number(usage?.cost) + (usage?.is_byok ? number(usage?.cost_details?.upstream_inference_cost) : 0);
 
 function fakeDatabase(url: URL): Response {
   const path = url.pathname;
@@ -73,7 +74,7 @@ function fakeDatabase(url: URL): Response {
 }
 
 async function replayed(url: string, init: RequestInit): Promise<Response> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${url}\n${init.body}`));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${new URL(url).pathname}\n${init.body}`));
   const path = `${researchDir}/${[...new Uint8Array(digest)].slice(0, 12).map((byte) => byte.toString(16).padStart(2, "0")).join("")}.json`;
   try {
     const saved = JSON.parse(await Deno.readTextFile(path));
@@ -171,8 +172,7 @@ async function generate(item: Motion) {
     let draft = "";
     let writing: number | undefined;
     let firstText: number | undefined;
-    // deno-lint-ignore no-explicit-any
-    let result: any;
+    let result: { status: number; body: { output: unknown } } | undefined;
     for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
       buffer += chunk;
       const events = buffer.split("\n\n");

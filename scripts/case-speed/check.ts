@@ -6,6 +6,17 @@
 
 import { SPEECH_MINUTES, SPOKEN_WORDS_PER_MINUTE } from "../../supabase/functions/_shared/prompts/generate.ts";
 
+interface Case {
+  opening?: { hook?: string };
+  caseStructure?: { thesis?: string };
+  contentions?: Array<Record<"claim" | "reasoning" | "evidence" | "impact", string>>;
+  counters?: Array<{ counterpoint: string }>;
+  reinforce?: Array<{ text: string }>;
+  whyWeWin?: string[];
+  closingLine?: string;
+  sources?: unknown[];
+}
+
 const list = Deno.args.includes("--list");
 const CONTENTIONS: Record<string, number> = { brief: 2, standard: 3, comprehensive: 4 };
 // What the prompt asks for: 3-5 answers for the Introductor, 10-12 for R2, none for the Conclusor, 5-8 otherwise.
@@ -25,23 +36,21 @@ for (const dir of Deno.args.filter((arg) => !arg.startsWith("--"))) {
   const notes: string[] = [];
   for (const entry of [...Deno.readDirSync(dir)].sort((a, b) => a.name.localeCompare(b.name))) {
     const run = JSON.parse(Deno.readTextFileSync(`${dir}/${entry.name}`));
-    const output = run.case;
+    const output: Case = run.case;
     const role: string = run.role;
     totals.cases++;
     const missing: string[] = [];
     const expected = role === "r2" || role === "conc" ? 0 : CONTENTIONS[run.length ?? "standard"];
     if ((output.contentions?.length ?? 0) !== expected) missing.push(`${output.contentions?.length ?? 0} arguments, not ${expected}`);
     const [low, high] = COUNTERS[role] ?? [5, 8];
-    const counters: Array<{ targetArgument: string; counterpoint: string }> = output.counters ?? [];
+    const counters = output.counters ?? [];
     if (counters.length < low || counters.length > high) missing.push(`${counters.length} answers, not ${low}-${high}`);
     for (const [name, value] of Object.entries({ hook: output.opening?.hook, thesis: output.caseStructure?.thesis, closing: output.closingLine })) if (!value) missing.push(`no ${name}`);
-    if (role === "conc" && !(output.whyWeWin?.length >= 2)) missing.push("no reasons why we win");
+    if (role === "conc" && !((output.whyWeWin?.length ?? 0) >= 2)) missing.push("no reasons why we win");
     if (role === "r2" && output.reinforce?.length !== 2) missing.push("no backing up");
 
-    // deno-lint-ignore no-explicit-any
-    const args = (output.contentions ?? []).map((item: any) => [item.claim, item.reasoning, item.evidence, item.impact].join(" "));
-    // deno-lint-ignore no-explicit-any
-    const speech = [output.opening?.hook, output.caseStructure?.thesis, ...args, ...(output.reinforce ?? []).map((item: any) => item.text), ...(output.whyWeWin ?? []), output.closingLine].filter(Boolean).join(" ");
+    const args = (output.contentions ?? []).map((item) => [item.claim, item.reasoning, item.evidence, item.impact].join(" "));
+    const speech = [output.opening?.hook, output.caseStructure?.thesis, ...args, ...(output.reinforce ?? []).map((item) => item.text), ...(output.whyWeWin ?? []), output.closingLine].filter(Boolean).join(" ");
     const answers = counters.map((counter) => counter.counterpoint).join(" ");
     if (LEAKED.test(`${speech} ${answers}`)) missing.push(`leaked drafting: ${LEAKED.exec(`${speech} ${answers}`)![0]}`);
     if (run.language && run.language !== "en" && ENGLISH.test(`${speech} ${answers}`)) missing.push(`English in a ${run.language} case: "${ENGLISH.exec(`${speech} ${answers}`)![0]}"`);

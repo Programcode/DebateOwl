@@ -96,7 +96,7 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
         callAI, provider, model, searchContext,
         planSystemPrompt,
         writerSystemPrompt,
-        input: sanitizedInput,
+        input: { ...sanitizedInput, motion, side, role, length },
         signal: workSignal,
         stream: ctx.stream,
       });

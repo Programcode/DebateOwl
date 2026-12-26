@@ -68,6 +68,7 @@ function handOver<T>() {
 export async function writePlannedCase(request: PlannedCaseRequest): Promise<AIResult> {
   const { callAI, provider, model, input, searchContext } = request;
   const counts = planCounts(input);
+  request.stream?.phase("writing");
   const firstAnswers = counts.answers - LAST_ANSWERS;
   const planned = handOver<PlannedClaim[]>();
   const toAnswer = handOver<{ points: PlannedClaim[]; answers: PlannedClaim[] }>();
