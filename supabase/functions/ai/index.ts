@@ -35,11 +35,11 @@ import {
   effectiveReasoningEffort,
   isModelSelection,
   isReasoningEffort,
+  resolveModel,
   retiredModelSuccessor,
   type ModelCatalogEntry,
   type ModelSelection,
 } from "../_shared/model-catalog.ts";
-import { resolveModelSelection } from "../_shared/auto-model-router.ts";
 import { JEV_MODEL } from "../_shared/jev.ts";
 import {
   rankSourcesForRequest,
@@ -48,7 +48,6 @@ import {
 } from "../_shared/source-decisions.ts";
 import { evaluateCrossfireExchange } from "../_shared/crossfire-signals.ts";
 import {
-  type Provider,
   type ResearchContext,
   type ResearchDeps,
 } from "../_shared/research.ts";
@@ -111,14 +110,12 @@ import { workerTimeLeft } from "../_shared/background.ts";
 import {
   isRecord,
   MAX_REQUEST_BODY_BYTES,
-  parsePersonalSourceIds,
   readBoundedJsonBody,
   RequestBodyTooLargeError,
   sanitizeInput,
 } from "./request.ts";
 import { cleanGeneratedText, getCurrentDateContext } from "./text.ts";
 import {
-  boundCrossfireSources,
   claimCrossfireSignalToken,
   type CrossfireInput,
   validateCrossfireInput,
@@ -133,16 +130,6 @@ import { handleFactoids } from "./features/factoids.ts";
 import { handleGenerate } from "./features/generate.ts";
 import { handleSparring } from "./features/sparring.ts";
 
-export { createRequestBudgetSignal, MAX_REQUEST_BODY_BYTES };
-export {
-  MAX_CROSSFIRE_ARGUMENT_CHARS,
-  MAX_CROSSFIRE_PROMPT_CHARS,
-  MAX_CROSSFIRE_RESOLUTION_CHARS,
-  MAX_CROSSFIRE_SEED_QUESTIONS,
-  MAX_CROSSFIRE_TRANSCRIPT_CHARS,
-  MAX_CROSSFIRE_TRANSCRIPT_TURNS,
-  MAX_CROSSFIRE_TURN_CHARS,
-} from "./features/crossfire-input.ts";
 
 // A streamed run that has not answered this long after its request arrived
 // is answered with a timeout: past the provider budget, before Supabase's
@@ -214,7 +201,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   let model = DEFAULT_MODEL as string;
   let modelEntry: ModelCatalogEntry = modelForRequest(DEFAULT_MODEL);
   let resolvedModelMeta: string | undefined;
-  const provider: Provider = OPENROUTER_PROVIDER;
+  const provider = OPENROUTER_PROVIDER;
   const requestedReasoningEffort = body.reasoningEffort === undefined
     ? undefined
     : isReasoningEffort(body.reasoningEffort) ? body.reasoningEffort : null;
@@ -231,14 +218,8 @@ export async function handleRequest(req: Request): Promise<Response> {
   // The per-user custom system prompt was replaced by each Current Debate's
   // settings and instructions. A customSystemPrompt field from an older
   // client is ignored.
-  let rawSources = body.sources;
-  const sourceIdsResult = parsePersonalSourceIds(body.sourceIds);
-  if ("error" in sourceIdsResult) return badRequest(sourceIdsResult.error, corsHeaders);
-  if (sourceIdsResult.value !== undefined && body.sources !== undefined) {
-    return badRequest("Send sourceIds instead of source content", corsHeaders);
-  }
-  // Current Debate context arrives as IDs only. When present it replaces the
-  // legacy sourceIds field, which clients also send for older servers.
+  // Library sources arrive as IDs inside debateContext. Clients still send an
+  // empty top-level sourceIds, which is ignored.
   let debateContextRequest: DebateContextRequest | undefined;
   if (body.debateContext !== undefined && body.debateContext !== null) {
     const parsedDebateContext = parseDebateContextRequest(body.debateContext);
@@ -246,7 +227,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (body.workspaceContext !== undefined) {
       return badRequest("Debate context cannot be mixed with workspace context", corsHeaders);
     }
-    if (body.sources !== undefined) return badRequest("Send debate source IDs instead of source content", corsHeaders);
     debateContextRequest = parsedDebateContext.value;
   }
 
@@ -255,7 +235,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     feature,
     provider,
     model: requestedModel,
-    sourcesCount: debateContextRequest?.sourceIds.length ?? sourceIdsResult.value?.length ?? (Array.isArray(rawSources) ? rawSources.length : 0),
+    sourcesCount: debateContextRequest?.sourceIds.length ?? 0,
     debateContext: Boolean(debateContextRequest),
   });
 
@@ -263,8 +243,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
   let input: Record<string, unknown> = rawInput;
   let crossfireInput: CrossfireInput | undefined;
-  let crossfireSources: PromptSource[] = [];
-  let crossfireSourcesTruncated = false;
   if (feature === "crossfire") {
     const crossfireResult = validateCrossfireInput(rawInput);
     if ("error" in crossfireResult) {
@@ -281,10 +259,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     log(requestId, "WARN", "AI control validation failed", { reason: controlError });
     return badRequest(controlError, corsHeaders);
   }
-  let responseTruncated = sanitizeResult.truncated || crossfireSourcesTruncated;
-  let sources: PromptSource[] = feature === "crossfire"
-    ? crossfireSources
-    : Array.isArray(rawSources) ? rawSources as PromptSource[] : [];
+  let responseTruncated = sanitizeResult.truncated;
+  let sources: PromptSource[] = [];
+  let rankableSources: Array<PromptSource & { id: string; metadata: Record<string, unknown> }> = [];
   let validatedSparringRequest: SparringRequest | undefined;
   if (feature === "sparring") {
     const sparringResult = parseSparringRequest(sanitizedInput);
@@ -365,54 +342,15 @@ export async function handleRequest(req: Request): Promise<Response> {
       return badRequest("Unable to load debate context", corsHeaders, 500);
     }
     // A live sparring round stays transcript-only: no Library evidence.
-    const debateSources = feature === "sparring" ? [] : loadedDebate.sources;
+    // Crossfire uses it only when the student switched the Library on.
+    const debateSources = feature === "sparring" || (crossfireInput && !crossfireInput.config.useSourceLibrary) ? [] : loadedDebate.sources;
     const bounded = boundPromptSources(debateSources);
     debateSourceCounts = {
       omittedForSize: debateSources.length - bounded.length,
       shortened: bounded.filter((source, index) => source.content.length < debateSources[index].content.length).length,
     };
-    rawSources = bounded.map((source, index) => ({
-      ...source,
-      id: debateSources[index].id,
-      ...(debateSources[index].metadata ? { metadata: debateSources[index].metadata } : {}),
-    }));
     sources = bounded;
-  } else if (sourceIdsResult.value !== undefined) {
-    if (body.workspaceContext !== undefined && sourceIdsResult.value.length > 0) {
-      return badRequest("Personal sources cannot be mixed with workspace context", corsHeaders);
-    }
-    if (sourceIdsResult.value.length === 0) {
-      rawSources = [];
-      sources = [];
-    } else {
-      const { data, error } = await supabase
-        .from("sources")
-        .select("id,title,content,origin,type,metadata")
-        .eq("user_id", userId)
-        .eq("is_active", true)
-        .in("id", sourceIdsResult.value);
-      if (error) {
-        log(requestId, "ERROR", "Unable to load personal sources", { error: error.message });
-        return badRequest("Unable to load source library", corsHeaders, 500);
-      }
-      const rows = Array.isArray(data) ? data.filter(isRecord) : [];
-      const rowById = new Map(rows.map((row) => [String(row.id), row]));
-      const orderedRows = sourceIdsResult.value.flatMap((id) => {
-        const row = rowById.get(id);
-        if (!row || typeof row.title !== "string" || !row.title.trim() || typeof row.content !== "string" || !row.content || typeof row.type !== "string" || !row.type.trim()) return [];
-        return [row];
-      });
-      const bounded = boundPromptSources(orderedRows);
-      rawSources = bounded.flatMap((source, index) => {
-        const row = orderedRows[index];
-        return row ? [{
-          ...source,
-          id: String(row.id),
-          ...(isRecord(row.metadata) ? { metadata: row.metadata } : {}),
-        }] : [];
-      });
-      sources = bounded;
-    }
+    rankableSources = bounded.map((source, index) => ({ ...source, id: debateSources[index].id, metadata: debateSources[index].metadata ?? {} }));
   }
 
   if (crossfireInput?.operation === "signal") {
@@ -437,18 +375,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     return new Response(JSON.stringify(await successBody({ output: evaluated.signal ? { signal: evaluated.signal } : {} })), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  }
-
-  if (feature === "crossfire" && crossfireInput) {
-    const sourcesResult = boundCrossfireSources(rawSources, crossfireInput.config.useSourceLibrary);
-    if ("error" in sourcesResult) {
-      log(requestId, "WARN", "Crossfire source validation failed", { reason: sourcesResult.error });
-      return badRequest(sourcesResult.error, corsHeaders);
-    }
-    crossfireSources = sourcesResult.value;
-    crossfireSourcesTruncated = sourcesResult.truncated;
-    sources = crossfireSources;
-    responseTruncated = responseTruncated || crossfireSourcesTruncated;
   }
 
   if (body.workspaceContext !== undefined) {
@@ -609,24 +535,10 @@ export async function handleRequest(req: Request): Promise<Response> {
   let refund: Promise<boolean> | undefined;
   const refundOnce = () => refund ??= refundQuotaReservation(userId, reservation);
 
-  const routingStartedAt = Date.now();
   try {
-    const resolution = await resolveModelSelection({
-      requestedModel,
-      feature,
-      input: sanitizedInput,
-      canAccessProModels: Boolean(rateLimit.canAccessProModels),
-      reasoningEffort: requestedReasoningEffort,
-      sourceCount: Array.isArray(rawSources) ? rawSources.length : 0,
-      signal: workSignal,
-    });
-    model = resolution.resolvedModel;
-    modelEntry = resolution.modelEntry;
+    modelEntry = resolveModel(requestedModel, Boolean(rateLimit.canAccessProModels));
+    model = modelEntry.id;
     resolvedModelMeta = model;
-    const routingUsage = resolution.jev?.usage ?? resolution.jevUsage;
-    if (routingUsage) {
-      await logUsage(userId, "jev_model_router", provider, JEV_MODEL, routingUsage, Date.now() - routingStartedAt, resolution.jevUsage ? "error" : "success", resolution.jevUsage ? "jev_incomplete" : undefined);
-    }
   } catch (error) {
     await interruptWorkspaceThread();
     if (sparringScoreClaimed && sparringScoreClaimToken && validatedSparringRequest) {
@@ -641,30 +553,16 @@ export async function handleRequest(req: Request): Promise<Response> {
     return badRequest(message.includes("Pro") ? message : "Unable to route this request", corsHeaders, message.includes("Pro") ? 403 : 500);
   }
 
-  const sourceDecisionCandidates = Array.isArray(rawSources)
-    ? rawSources.slice(0, MAX_PROMPT_SOURCE_COUNT).flatMap((value, index): SourceDecisionCandidate[] => {
-      if (!isRecord(value) || typeof value.title !== "string" || typeof value.content !== "string" || typeof value.type !== "string") return [];
-      const metadata = isRecord(value.metadata) ? value.metadata : {};
-      const id = typeof value.id === "string" && value.id.trim() ? value.id.trim().slice(0, 128) : undefined;
-      const origin = typeof value.origin === "string" && value.origin.trim() ? value.origin.trim().slice(0, 500) : undefined;
-      const qualityLabel = metadata.qualityLabel === "strong" || metadata.qualityLabel === "moderate" || metadata.qualityLabel === "weak"
-        ? metadata.qualityLabel
-        : undefined;
-      const qualityScore = typeof metadata.qualityScore === "number" && Number.isFinite(metadata.qualityScore)
-        ? metadata.qualityScore
-        : undefined;
-      return [{
-        key: id ?? origin ?? `source-${index}`,
-        ...(id ? { id } : {}),
-        title: value.title,
-        content: value.content,
-        ...(origin ? { origin } : {}),
-        type: value.type,
-        ...(qualityLabel ? { qualityLabel } : {}),
-        ...(qualityScore !== undefined ? { qualityScore } : {}),
-      }];
-    })
-    : [];
+  const sourceDecisionCandidates = rankableSources.map(({ metadata, id, origin, ...source }): SourceDecisionCandidate => ({
+    key: id,
+    id,
+    ...source,
+    ...(origin ? { origin } : {}),
+    ...(metadata.qualityLabel === "strong" || metadata.qualityLabel === "moderate" || metadata.qualityLabel === "weak"
+      ? { qualityLabel: metadata.qualityLabel }
+      : {}),
+    ...(typeof metadata.qualityScore === "number" && Number.isFinite(metadata.qualityScore) ? { qualityScore: metadata.qualityScore } : {}),
+  }));
   if (feature !== "sparring" && feature !== "crossfire" && sourceDecisionCandidates.length > 0) {
     try {
       const ranked = await rankSourcesForRequest({
@@ -704,7 +602,6 @@ export async function handleRequest(req: Request): Promise<Response> {
   // Research sub-calls are small background steps, so they use the fixed
   // cheap model instead of the user's choice.
   const researchDeps: ResearchDeps = {
-    provider,
     model: BACKGROUND_MODEL,
     reasoningEffort: BACKGROUND_REASONING_EFFORT,
     signal: workSignal,
@@ -716,7 +613,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     },
     callModel: async (args) => {
       try {
-        const result = await callAI(args.provider, args.model, args.systemPrompt, args.messages, args.reasoningEffort, "research", args.signal, undefined, args.outputSchema);
+        const result = await callAI(args.model, args.systemPrompt, args.messages, args.reasoningEffort, "research", args.signal, undefined, args.outputSchema);
         // A provider that ignores cancellation must not append usage after the
         // research timeout has already been finalized by the parent request.
         if (result.usage && !args.signal?.aborted) researchUsage.push(result.usage);
@@ -839,7 +736,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         case "crossfire":
           return await handleCrossfire(ctx, {
             input: crossfireInput,
-            sources: crossfireSources,
+            sources,
             workspaceSources: workspaceAccess ? sources : null,
             debateContext: debatePromptContextFor(loadedDebate, feature),
             onOutputsOmittedForSize: () => {

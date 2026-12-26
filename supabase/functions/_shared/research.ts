@@ -23,7 +23,6 @@ import type { ReasoningEffort } from "./model-catalog.ts";
 import { normalizeExaUsage, type NormalizedUsage } from "./cost.ts";
 import { MAX_FETCHED_PAGE_CHARS, MAX_RESEARCH_SNIPPETS } from "./prompt-budget.ts";
 
-export type Provider = "openrouter";
 
 // Local browser gates point this at a fake provider; production leaves it unset.
 export const OPENROUTER_API_URL = Deno.env.get("OPENROUTER_API_URL") || "https://openrouter.ai/api";
@@ -73,7 +72,6 @@ export const ASK_RESEARCH: ResearchOptions = {
 };
 
 export interface ResearchDeps {
-  provider: Provider;
   model: string;
   reasoningEffort: ReasoningEffort;
   /** Request-scoped cancellation signal, if the caller has one. */
@@ -84,7 +82,6 @@ export interface ResearchDeps {
   onExaUsage?: ExaUsageSink;
   /** Injected model caller; returns the parsed JSON output of a provider call. */
   callModel: (args: {
-    provider: Provider;
     model: string;
     systemPrompt: string;
     messages: Array<{ role: string; content: string }>;
@@ -116,12 +113,12 @@ const QUERIES_SCHEMA: JsonOutputSchema = {
   },
 };
 
-const SEARCH_DECISION_SCHEMA: JsonOutputSchema = {
-  name: "search_decision",
+const ASK_SEARCH_QUERY_SCHEMA: JsonOutputSchema = {
+  name: "search_query",
   schema: {
     type: "object",
-    properties: { shouldSearch: { type: "boolean" }, query: { type: "string" } },
-    required: ["shouldSearch", "query"],
+    properties: { query: { type: "string" } },
+    required: ["query"],
     additionalProperties: false,
   },
 };
@@ -415,15 +412,6 @@ export async function exaGetContents(
   }
 }
 
-export function verifyUrl(url: string): boolean {
-  // Do not fetch model-provided citation URLs from the Edge Function. A URL
-  // that is syntactically public can still resolve to a private service after
-  // validation, and the deployed runtime cannot safely pin DNS resolution.
-  // Citations remain visible but are explicitly marked unverified.
-  void url;
-  return false;
-}
-
 // ============== DEEP RESEARCH ==============
 
 const QUERY_GENERATION_PROMPT = `You are a research assistant. Based on the initial claim and search results so far, generate 2-3 follow-up search queries to find more specific evidence.
@@ -432,62 +420,37 @@ Return JSON: { "queries": ["query1", "query2", "query3"] }
 
 Keep queries specific, factual, and focused on statistics, studies, or official sources.`;
 
-const ASK_SEARCH_DECISION_PROMPT = `You decide whether a debate coaching answer needs live web research.
+const ASK_SEARCH_QUERY_PROMPT = `You write the web search query for a debate coaching question. The student switched web search on, so always write one.
 
-Return strict JSON:
-{
-  "shouldSearch": boolean,
-  "query": "string"
-}
+Return strict JSON: { "query": "string" }
 
-Set shouldSearch=true when the user asks for current events, recent stats, real-world examples, laws/policies, or anything time-sensitive.
-Set shouldSearch=false for timeless coaching (strategy, structure, delivery, framing).
-When shouldSearch=true, provide one concise search query.
-Do not add any fields.`;
+Write one concise query for the latest message. Use the recent conversation to fill in what a follow-up such as "and in Spain?" leaves out.`;
 
-function likelyNeedsFreshWebData(text: string): boolean {
-  return /\b(latest|today|current|recent|new|newest|update|updated|news|202[0-9]|law|policy|gdp|inflation|ceo|president|prime minister|market|stock|price|war|conflict)\b/i.test(text);
-}
-
-export async function decideAskSearch(
+/** The web search query for an Ask message, or the message itself when the model gives none. */
+export async function writeAskSearchQuery(
   message: string,
   history: Array<{ role: string; content: string }>,
   deps: ResearchDeps
-): Promise<{ shouldSearch: boolean; query: string }> {
+): Promise<string> {
   throwIfAborted(deps.signal);
   const context = history.slice(-4).map((m) => `${m.role}: ${m.content}`).join("\n");
   const prompt = `${context ? `Recent conversation:\n${context}\n\n` : ""}User message:\n${message}`;
-
+  let query: unknown;
   try {
-    const decisionResult = await deps.callModel({
-      provider: deps.provider,
+    const result = await deps.callModel({
       model: deps.model,
-      systemPrompt: ASK_SEARCH_DECISION_PROMPT,
+      systemPrompt: ASK_SEARCH_QUERY_PROMPT,
       messages: [{ role: "user", content: prompt }],
       reasoningEffort: deps.reasoningEffort,
       signal: deps.signal,
-      outputSchema: SEARCH_DECISION_SCHEMA,
+      outputSchema: ASK_SEARCH_QUERY_SCHEMA,
     });
-    const decision = decisionResult.output;
-    if (decision && typeof decision === "object") {
-      const parsed = decision as { shouldSearch?: unknown; query?: unknown };
-      const shouldSearch = Boolean(parsed.shouldSearch);
-      const query = typeof parsed.query === "string" ? parsed.query.trim().slice(0, 240) : "";
-      if (shouldSearch) {
-        return { shouldSearch: true, query: query || message.slice(0, 240) };
-      }
-      return { shouldSearch: false, query: "" };
-    }
+    query = (result.output as { query?: unknown } | null)?.query;
   } catch (err) {
     if (deps.signal?.aborted) throw err;
-    console.warn("[ASK] Search decision failed:", err);
+    console.warn("[ASK] Search query failed:", err);
   }
-
-  const fallbackShouldSearch = likelyNeedsFreshWebData(message);
-  return {
-    shouldSearch: fallbackShouldSearch,
-    query: fallbackShouldSearch ? message.slice(0, 240) : "",
-  };
+  return (typeof query === "string" && query.trim() || message).slice(0, 240);
 }
 
 async function generateFollowUpQueries(
@@ -501,7 +464,6 @@ async function generateFollowUpQueries(
   const prompt = `Claim: "${claim}"\n\nCurrent search results:\n${currentResults.slice(0, 3000)}\n\nGenerate 2-3 specific follow-up queries to find more evidence.${hint ? ` ${hint}` : ""}`;
   try {
     const result = await deps.callModel({
-      provider: deps.provider,
       model: deps.model,
       systemPrompt: QUERY_GENERATION_PROMPT,
       messages: [{ role: "user", content: prompt }],

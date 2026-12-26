@@ -35,7 +35,7 @@ export async function handleFactoids(ctx: FeatureContext): Promise<Response> {
   const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
   const messages = [{ role: "user", content: userPrompt }];
 
-  const aiResult = recordMainResult(await callAI(provider, model, systemPrompt, messages, reasoningEffort, "factoids", workSignal, ctx.stream));
+  const aiResult = recordMainResult(await callAI(model, systemPrompt, messages, reasoningEffort, "factoids", workSignal, ctx.stream));
   const output = cleanGeneratedText(aiResult.output);
 
   // Post-process: quality floor. Only citations whose URL matches fetched,
@@ -54,19 +54,6 @@ export async function handleFactoids(ctx: FeatureContext): Promise<Response> {
   const discoveredSources = buildDiscoveredSources(research);
 
   const latencyMs = Date.now() - startTime;
-  if (output && typeof output === "object") {
-    const askOutput = output as {
-      model?: string;
-      provider?: string;
-      durationMs?: number;
-      generatedAt?: string;
-    };
-    askOutput.model = model;
-    askOutput.provider = provider;
-    askOutput.durationMs = latencyMs;
-    askOutput.generatedAt = new Date().toISOString();
-  }
-
   // Log usage and return
   await logUsage(userId, feature, provider, model, mergeNormalizedUsage([aiResult.usage, ...researchUsageForLog()]), latencyMs);
   return await ctx.respond({ output, discoveredSources });

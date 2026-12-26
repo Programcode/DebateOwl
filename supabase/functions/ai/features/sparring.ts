@@ -55,7 +55,6 @@ export async function handleSparring(ctx: FeatureContext, options: SparringHandl
   const messages = [{ role: "user", content: userPrompt }];
   const outputSchema = sparringOutputSchema(action);
   const callModel = (repairPath?: string) => callAI(
-    provider,
     model,
     repairPath === undefined
       ? systemPrompt

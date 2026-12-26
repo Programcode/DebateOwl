@@ -90,9 +90,9 @@ Deno.test("a refused Claude call is not retried elsewhere, shows an outage, and 
       // A completed attempt with invalid JSON, then a refused repair retry.
       const repairRetry = JSON.stringify(body.messages).includes("JSON REPAIR INSTRUCTION");
       if (failure === "repair" && !repairRetry) return Response.json({ choices: [{ message: { content: "not json" } }], usage });
-      // The research search decision (on Haiku) succeeds before the main call is refused.
-      const searchDecision = JSON.stringify(body.messages).includes("User message:");
-      if (failure === "after-research" && searchDecision) return Response.json({ choices: [{ message: { content: JSON.stringify({ shouldSearch: false, query: "" }) } }], usage });
+      // The search query call (on Haiku) succeeds before the main call is refused.
+      const searchQuery = JSON.stringify(body.messages).includes("User message:");
+      if (failure === "after-research" && searchQuery) return Response.json({ choices: [{ message: { content: JSON.stringify({ query: "" }) } }], usage });
       if (failure === "http" || failure === "repair" || failure === "after-research") return new Response("PRIVATE_PROVIDER_BODY", { status: 402 });
       const text = failure === "chunk-after-text" ? 'data: {"choices":[{"delta":{"content":"{\\"resp"}}]}\n\n' : "";
       // Usage arrives before the error: free on the BYOK key, or a charge on OpenRouter credits.
@@ -261,7 +261,7 @@ Deno.test("a reply cut at its cap is retried once with a larger cap, keeping the
   try {
     const schema = { name: "follow_up_queries", schema: { type: "object" } };
     const error = await assertRejects(() =>
-      callAI("openrouter", "openai/gpt-6-luna", "system", [{ role: "user", content: "hi" }], "low", "research", undefined, undefined, schema)
+      callAI("openai/gpt-6-luna", "system", [{ role: "user", content: "hi" }], "low", "research", undefined, undefined, schema)
     ) as { usage?: { inputTokens?: number } };
     // One cut-off retry with a larger cap, never a repair-prompt retry on top.
     assertEquals(bodies.length, 2);

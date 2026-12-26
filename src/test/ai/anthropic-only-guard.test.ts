@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
+  AUTO_MODELS,
   BACKGROUND_MODEL,
   CASE_PLAN_MODEL,
   DEFAULT_MODEL,
@@ -45,16 +46,8 @@ describe('Anthropic BYOK only', () => {
     }
   });
 
-  it('Auto Fast and Auto Pro route only among Claude models', () => {
-    const router = read('supabase/functions/_shared/auto-model-router.ts');
-    for (const pool of ['FAST_CANDIDATES', 'PRO_CANDIDATES']) {
-      const body = new RegExp(`export const ${pool} = \\{([\\s\\S]*?)\\} as const;`).exec(router)?.[1];
-      expect(body, `${pool} not found`).toBeTruthy();
-      const ids = [...body!.matchAll(/^\s*"([^"]+)":/gm)].map((match) => match[1]);
-      expect(ids.length).toBeGreaterThan(0);
-      for (const id of ids) expect(isClaude(id), `${pool} has ${id}`).toBe(true);
-    }
-    expect(router).toMatch(/fallbackFor[\s\S]*?"anthropic\/claude-haiku-5\.5" : "anthropic\/claude-sonnet-5\.6"/);
+  it('Auto Fast and Auto Pro run on Claude', () => {
+    for (const id of Object.values(AUTO_MODELS)) expect(isClaude(id), id).toBe(true);
   });
 
   it('the agentic testing agent runs on Claude pinned to Anthropic: Haiku acts, Sonnet judges', () => {

@@ -93,7 +93,7 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
       const [planSystemPrompt, writerSystemPrompt] = await Promise.all([CASE_PLAN_PROMPT, CASE_WRITER_PROMPT]
         .map((task) => buildSystemPromptFor(feature, research, sources, task)));
       return await writePlannedCase({
-        callAI, provider, model, searchContext,
+        callAI, model, searchContext,
         planSystemPrompt,
         writerSystemPrompt,
         input: { ...sanitizedInput, motion, side, role, length },
@@ -105,8 +105,8 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
     const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
     // R2 is the longest reply by far, so it is planned and written in parts at
     // the same time to finish well inside the request budget (see r2-case.ts).
-    if (role === "r2") return await writeR2Case({ callAI, provider, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
-    return await callAI(provider, model, systemPrompt, [{ role: "user", content: userPrompt }], reasoningEffort, "generate", workSignal, ctx.stream);
+    if (role === "r2") return await writeR2Case({ callAI, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
+    return await callAI(model, systemPrompt, [{ role: "user", content: userPrompt }], reasoningEffort, "generate", workSignal, ctx.stream);
   };
   const aiResult = recordMainResult(await writeCase());
   const output = cleanGeneratedText(aiResult.output);
@@ -125,15 +125,9 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
     }
   }
 
-  // Post-process: fix timestamp
   if (output && typeof output === "object" && "metadata" in output) {
     const metadata = (output as { metadata: { generatedAt?: string; model?: string; provider?: string; durationMs?: number } }).metadata;
-    if (!metadata.generatedAt ||
-      metadata.generatedAt === "CURRENT_ISO_TIMESTAMP" ||
-      metadata.generatedAt.includes("CURRENT") ||
-      isNaN(new Date(metadata.generatedAt).getTime())) {
-      metadata.generatedAt = new Date().toISOString();
-    }
+    metadata.generatedAt = new Date().toISOString();
     metadata.model = model;
     metadata.provider = provider;
   }

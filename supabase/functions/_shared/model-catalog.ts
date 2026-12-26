@@ -39,10 +39,19 @@ export const AUTO_MODEL_SELECTIONS = [
 export type AutoModelSelection = (typeof AUTO_MODEL_SELECTIONS)[number]["id"];
 export type ModelSelection = ModelId | AutoModelSelection;
 
+// The model each Auto choice runs on. Only Claude, which bills DebateOwl's own
+// Anthropic key; every other family bills OpenRouter credits
+// (src/test/ai/anthropic-only-guard.test.ts). Auto Pro is the cheaper Pro
+// choice, so it is not Opus.
+export const AUTO_MODELS: Readonly<Record<AutoModelSelection, ModelId>> = {
+  [AUTO_FAST]: "anthropic/claude-haiku-5.5",
+  [AUTO_PRO]: "anthropic/claude-sonnet-5.6",
+};
+
 export const DEFAULT_MODEL = "anthropic/claude-haiku-5.5" as const;
 export const DEFAULT_PRO_MODEL = "anthropic/claude-opus-5.6" as const;
 
-// Small background steps inside research (the Ask search decision and the
+// Small background steps inside research (the Ask search query and the
 // follow-up search queries) run on this fixed cheap model at low effort,
 // whatever model the user picked. Only the answer itself uses their model.
 export const BACKGROUND_MODEL: ModelId = "anthropic/claude-haiku-5.5";
@@ -88,6 +97,14 @@ export function getModelCatalogEntry(model: string): ModelCatalogEntry | undefin
 
 export function isAutoModelSelection(value: unknown): value is AutoModelSelection {
   return value === AUTO_FAST || value === AUTO_PRO;
+}
+
+/** The model a selection runs on. Throws when it needs Pro and the caller has none. */
+export function resolveModel(selection: ModelSelection, canAccessProModels: boolean): ModelCatalogEntry {
+  const entry = getModelCatalogEntry(isAutoModelSelection(selection) ? AUTO_MODELS[selection] : selection);
+  if (!entry) throw new Error("Unsupported model selection");
+  if (entry.isProOnly && !canAccessProModels) throw new Error("This model requires Pro access");
+  return entry;
 }
 
 export function retiredModelSuccessor(model: string): ModelId | undefined {
