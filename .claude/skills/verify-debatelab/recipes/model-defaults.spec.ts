@@ -50,7 +50,7 @@ test("model-pro-default: a new Pro account starts on Claude Sonnet 5.5, keeps Op
   await evidence.shot("02-generated-with-sonnet");
 });
 
-test("model-basic-default: a Basic account starts on Claude Haiku 5.5 with only Haiku, Luna and Muse Spark unlocked", async ({ signedIn: page, user, evidence }) => {
+test("model-basic-default: a Basic account starts on Claude Haiku 5.5 with only Haiku and Luna unlocked", async ({ signedIn: page, user, evidence }) => {
   const userId = await user.userId();
   // Demo sign-in grants Pro; turn the account into a fresh trial with nothing saved.
   await updateSettings(userId, {
