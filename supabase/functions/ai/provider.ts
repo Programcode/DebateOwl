@@ -7,9 +7,10 @@ import {
   type NormalizedUsage,
 } from "../_shared/cost.ts";
 import {
+  type CallEffort,
+  CASE_PLANNER,
   getModelCatalogEntry,
   type ModelCatalogEntry,
-  type ReasoningEffort,
 } from "../_shared/model-catalog.ts";
 import {
   outputTokenLimit,
@@ -35,7 +36,7 @@ import { openRouterProviderOptions, providerRequestError, warnIfClaudeNotByok } 
 export const OPENROUTER_PROVIDER: Provider = "openrouter";
 
 export function modelForRequest(model: string): ModelCatalogEntry {
-  const entry = getModelCatalogEntry(model);
+  const entry = model === CASE_PLANNER.id ? CASE_PLANNER : getModelCatalogEntry(model);
   if (!entry) throw new Error("Unsupported model or provider combination");
   return entry;
 }
@@ -288,7 +289,7 @@ export async function callAI(
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   cap: ReplyCap,
   signal?: AbortSignal,
   stream?: GenerationStream,
@@ -382,7 +383,7 @@ export async function callAIOnce(
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   replyTokens: number,
   signal?: AbortSignal,
   stream?: GenerationStream,
@@ -418,7 +419,7 @@ export function createRequestBudgetSignal(
 export async function callOpenRouter(
   messages: Array<{ role: string; content: string }>,
   model: string,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   replyTokens: number,
   signal?: AbortSignal,
   stream?: GenerationStream,

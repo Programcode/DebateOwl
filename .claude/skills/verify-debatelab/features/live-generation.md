@@ -5,6 +5,7 @@ Every AI answer appears while the model writes it. Generate, Attack, Brainstorm,
 ## Sub-features
 
 - `live-generate`: Generate's draft shows `Opening` and later sections before the result, then the full result and its toolbar replace it.
+- `live-planned`: a student without Pro gets the case from one Sonnet plan and four Haiku writers, with the draft filling in as usual. The signed-in demo user is on Pro, whose default model takes one call, so the recipe changes the plan first.
 - `live-cancel`: `Cancel` on the draft stops the request; no draft, result, or error stays on the page.
 - `live-tools`: Attack, Brainstorm, Factoids, and cited Ask each ask for live generation and receive an event stream.
 - `live-practice`: Crossfire turns and debriefs and Sparring speeches and scorecards ask for live generation (checked in `recipes/practice.spec.ts` with `expectStreamed`).

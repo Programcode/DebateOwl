@@ -104,6 +104,28 @@ const r2Answer = (index) => ({
   source: "UITP, 2024",
 });
 
+// A case on Claude Haiku at low effort is planned, then written in parts by
+// writers that each return only their own (supabase/functions/ai/planned-case.ts).
+const casePlan = (user) => {
+  const rows = (kind) => Array.from({ length: Number(new RegExp(`- ${kind}: exactly (\\d+)`).exec(user)?.[1] ?? 3) }, (_, index) => [
+    `Free transit ${kind} ${index + 1}`,
+    "Fares keep the riders who need transit most off the bus.",
+    "Comparable cities gained riders after removing fares.",
+    "UITP, 2024",
+  ]);
+  return { points: rows("points"), answers: rows("answers") };
+};
+const casePart = (user) => {
+  const sources = [{ org: "UITP", year: "2024", claim: "Ridership rose after fares were removed", url: "https://www.uitp.org/free-fares-2024" }];
+  const answers = /Write exactly (\d+) counters/.exec(user)?.[1];
+  if (answers) return { counters: Array.from({ length: Number(answers) }, (_, index) => counter(index)), sources };
+  const all = generate(user);
+  // The planned arguments this writer was given, by their number in the plan.
+  const own = [...user.matchAll(/^\d+\. Free transit points (\d+)$/gm)].map((match) => contention(Number(match[1]) - 1));
+  if (!user.includes("the opening, the closing line")) return { contentions: own, sources };
+  return { opening: all.opening, caseStructure: all.caseStructure, closingLine: all.closingLine, contentions: own, sources: all.sources };
+};
+
 // The role decides the shape, as the real prompt asks: the Introductor may
 // define an unclear term, R2 backs up the team's arguments and then answers
 // theirs, and the Conclusor brings reasons why we win. Neither R2 nor the
@@ -281,6 +303,8 @@ const routes = [
   ["research-decision", "You decide whether a debate coaching answer needs live web research", () => ({ shouldSearch: false, query: "" })],
   ["research-queries", "generate 2-3 follow-up search queries", () => ({ queries: [] })],
   ["generate", "Generate a tournament-ready debate case", (user) => generate(user)],
+  ["generate", "You plan debate cases for school debaters", casePlan],
+  ["generate", "You write one part of a school debate case", casePart],
   ["attack", "Analyze the opponent's case clearly", attack],
   ["brainstorm", "Brainstorm arguments like experienced competitive debaters", brainstorm],
   ["factoids", "You are a debate research specialist", factoids],

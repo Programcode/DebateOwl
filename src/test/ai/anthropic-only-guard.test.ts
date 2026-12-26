@@ -13,6 +13,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BACKGROUND_MODEL,
+  CASE_PLAN_MODEL,
   DEFAULT_MODEL,
   DEFAULT_PRO_MODEL,
 } from '../../../supabase/functions/_shared/model-catalog';
@@ -32,12 +33,12 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('Anthropic BYOK only', () => {
-  it('app defaults and the research background model are Claude', () => {
-    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL]) expect(isClaude(id), id).toBe(true);
+  it('app defaults, the research background model and the case planner are Claude', () => {
+    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL, CASE_PLAN_MODEL]) expect(isClaude(id), id).toBe(true);
   });
 
   it('Claude is pinned to the Anthropic provider with fallbacks off', () => {
-    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL]) {
+    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL, CASE_PLAN_MODEL]) {
       const options = openRouterProviderOptions(id);
       expect(options.only).toEqual(['anthropic']);
       expect(options.allow_fallbacks).toBe(false);

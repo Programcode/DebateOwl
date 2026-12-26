@@ -20,6 +20,7 @@
       "project": [
         "src/**/*.{ts,tsx,css}",
         "scripts/**/*.{mjs,ts}",
+        "!scripts/case-speed/**",
         "e2e/**/*.{ts,mjs}",
         "agentic/**/*.ts",
         "services/collaboration/src/**/*.ts",
