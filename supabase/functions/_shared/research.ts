@@ -133,31 +133,6 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-function linkAbortSignals(signals: Array<AbortSignal | null | undefined>) {
-  const controller = new AbortController();
-  const cleanup: Array<() => void> = [];
-  const abort = (reason?: unknown) => {
-    if (!controller.signal.aborted) controller.abort(reason);
-  };
-
-  for (const signal of signals) {
-    if (!signal) continue;
-    if (signal.aborted) {
-      abort(signal.reason);
-      break;
-    }
-    const onAbort = () => abort(signal.reason);
-    signal.addEventListener("abort", onAbort, { once: true });
-    cleanup.push(() => signal.removeEventListener("abort", onAbort));
-  }
-
-  return {
-    signal: controller.signal,
-    abort,
-    cleanup: () => cleanup.forEach((remove) => remove()),
-  };
-}
-
 export async function fetchWithTimeoutAndConsume<T>(
   url: string,
   options: RequestInit,
@@ -165,19 +140,13 @@ export async function fetchWithTimeoutAndConsume<T>(
   signal: AbortSignal | undefined,
   consume: (response: Response, signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
-  const controller = new AbortController();
-  const linked = linkAbortSignals([options.signal, signal]);
-  const onLinkedAbort = () => controller.abort(linked.signal.reason);
-  if (linked.signal.aborted) onLinkedAbort();
-  else linked.signal.addEventListener("abort", onLinkedAbort, { once: true });
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timeout = new AbortController();
+  const linked = AbortSignal.any([timeout.signal, options.signal, signal].filter((item) => item != null));
+  const timeoutId = setTimeout(() => timeout.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    return await consume(response, controller.signal);
+    return await consume(await fetch(url, { ...options, signal: linked }), linked);
   } finally {
     clearTimeout(timeoutId);
-    linked.signal.removeEventListener("abort", onLinkedAbort);
-    linked.cleanup();
   }
 }
 
@@ -232,24 +201,10 @@ export async function readResponseText(
   signal: AbortSignal,
   truncate: boolean,
 ): Promise<{ text: string; truncated: boolean }> {
-  if (response.body) {
-    const result = await readResponseBytes(response, maxBytes, signal, truncate);
-    const text = new TextDecoder().decode(result.bytes);
-    if (text.length > maxChars) return { text: text.slice(0, maxChars), truncated: true };
-    return { text, truncated: result.truncated };
-  }
-
-  // A few injected test doubles expose json/text without a ReadableStream.
-  // Keep those calls signal-aware through the fetch wrapper and apply the same
-  // post-read bound before returning the parsed result.
-  if (typeof response.text === "function") {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes && !truncate) {
-      throw new Error(`Provider response exceeds ${maxBytes} bytes`);
-    }
-    return { text: text.slice(0, maxChars), truncated: text.length > maxChars || new TextEncoder().encode(text).byteLength > maxBytes };
-  }
-  throw new Error("Provider response body cannot be consumed");
+  const result = await readResponseBytes(response, maxBytes, signal, truncate);
+  const text = new TextDecoder().decode(result.bytes);
+  if (text.length > maxChars) return { text: text.slice(0, maxChars), truncated: true };
+  return { text, truncated: result.truncated };
 }
 
 export async function fetchJsonWithTimeout<T = unknown>(
@@ -270,29 +225,14 @@ export async function fetchJsonWithTimeout<T = unknown>(
       return { response, errorBody: body.text };
     }
 
-    if (response.body) {
-      const body = await readResponseText(
-        response,
-        MAX_PROVIDER_RESPONSE_BYTES,
-        MAX_PROVIDER_RESPONSE_BYTES,
-        bodySignal,
-        false,
-      );
-      return { response, data: JSON.parse(body.text) as T };
-    }
-
-    if (typeof response.json !== "function") throw new Error("Provider response body cannot be parsed as JSON");
-    const data = await response.json() as T;
-    let serialized: string;
-    try {
-      serialized = JSON.stringify(data);
-    } catch {
-      throw new Error("Provider response could not be serialized for size validation");
-    }
-    if (new TextEncoder().encode(serialized).byteLength > MAX_PROVIDER_RESPONSE_BYTES) {
-      throw new Error(`Provider response exceeds ${MAX_PROVIDER_RESPONSE_BYTES} bytes`);
-    }
-    return { response, data };
+    const body = await readResponseText(
+      response,
+      MAX_PROVIDER_RESPONSE_BYTES,
+      MAX_PROVIDER_RESPONSE_BYTES,
+      bodySignal,
+      false,
+    );
+    return { response, data: JSON.parse(body.text) as T };
   });
 }
 
@@ -586,15 +526,16 @@ export async function deepResearch(
   options: ResearchOptions = DEEP_RESEARCH
 ): Promise<ResearchContext> {
   const partial = emptyResearchContext();
-  const linked = linkAbortSignals([deps.signal]);
+  const timeout = new AbortController();
+  const signal = deps.signal ? AbortSignal.any([timeout.signal, deps.signal]) : timeout.signal;
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const work = deepResearchInner(
     claim,
     region,
-    { ...deps, signal: linked.signal },
+    { ...deps, signal },
     options,
     partial,
-    linked.signal,
+    signal,
   );
   try {
     const result = await Promise.race([
@@ -606,7 +547,7 @@ export async function deepResearch(
           } catch (callbackError) {
             console.warn("[RESEARCH] Timeout accounting callback failed:", callbackError);
           }
-          linked.abort(new Error("Research timeout"));
+          timeout.abort(new Error("Research timeout"));
           reject(new Error("Research timeout"));
         }, options.overallTimeoutMs);
       }),
@@ -624,7 +565,6 @@ export async function deepResearch(
     };
   } finally {
     if (timeoutId !== undefined) clearTimeout(timeoutId);
-    linked.cleanup();
   }
 }
 
