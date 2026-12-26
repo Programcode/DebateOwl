@@ -2,9 +2,7 @@ import {
   callJev,
   getJevErrorUsage,
   type CallJevArgs,
-  type JevChoiceAnswer,
   type JevDecisionResult,
-  type JevNoulAnswer,
 } from "./jev.ts";
 import type { NormalizedUsage } from "./cost.ts";
 
@@ -31,20 +29,6 @@ export type CrossfireSignalJev = (args: CallJevArgs) => Promise<JevDecisionResul
 
 function isAbort(error: unknown, signal?: AbortSignal): boolean {
   return signal?.aborted === true || error instanceof DOMException && error.name === "AbortError";
-}
-
-function choice(value: unknown, labels: readonly string[]): JevChoiceAnswer | null {
-  if (!value || typeof value !== "object" || (value as { type?: unknown }).type !== "choice") return null;
-  const answer = value as JevChoiceAnswer;
-  return labels.includes(answer.choice) && Number.isFinite(answer.confidence) && answer.confidence >= 0 && answer.confidence <= 1
-    ? answer
-    : null;
-}
-
-function noul(value: unknown): JevNoulAnswer | null {
-  if (!value || typeof value !== "object" || (value as { type?: unknown }).type !== "noul") return null;
-  const answer = value as JevNoulAnswer;
-  return Number.isFinite(answer.noul) && answer.noul >= 0 && answer.noul <= 1 ? answer : null;
 }
 
 function newestCompletedExchange(transcript: CrossfireSignalTurn[], reply: { type: "question" | "answer"; text: string }) {
@@ -106,10 +90,9 @@ export async function evaluateCrossfireExchange({
       timeoutMs: CROSSFIRE_SIGNAL_TIMEOUT_MS,
     });
     if (signal?.aborted) throw signal.reason ?? new DOMException("The operation was aborted", "AbortError");
-    const quality = choice(jev.answers.answer_quality, ["direct", "partial", "evasive"]);
-    const concession = choice(jev.answers.concession, ["none", "implicit", "explicit"]);
-    const followUp = noul(jev.answers.follow_up);
-    if (!quality || !concession || !followUp) return { jev };
+    // callJev has checked each answer's type, label and range.
+    const { answer_quality: quality, concession, follow_up: followUp } = jev.answers;
+    if (quality?.type !== "choice" || concession?.type !== "choice" || followUp?.type !== "noul") return { jev };
     return {
       signal: {
         answerTurnId: exchange.answer.id,

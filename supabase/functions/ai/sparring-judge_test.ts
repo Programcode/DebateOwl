@@ -15,7 +15,6 @@ for (const [key, value] of Object.entries({
 
 const { handleSparring } = await import("./features/sparring.ts");
 const { AIResponseValidationError } = await import("./provider.ts");
-const { narrowSparringDatabase } = await import("./runtime.ts");
 type FeatureContext = import("./features/types.ts").FeatureContext;
 type SparringRequest = import("./sparring-persistence.ts").SparringRequest;
 
@@ -32,11 +31,11 @@ const SCORECARD = JSON.stringify({
       { name: "Strategy", userScore: 20, aiScore: 13, feedback: "Strategy feedback" },
     ],
     overallFeedback: "The user controlled the comparison.",
+    keyMoments: ["The first clash"],
+    improvementAreas: ["Make the warrant explicit"],
+    winner: "user",
+    verdict: "User edge",
   },
-  keyMoments: ["The first clash"],
-  improvementAreas: ["Make the warrant explicit"],
-  winner: "user",
-  verdict: "User edge",
 });
 
 const request = {
@@ -115,7 +114,7 @@ function context(events: string[]): FeatureContext {
 }
 
 const savedScorecards: unknown[] = [];
-const database = narrowSparringDatabase({
+const database = {
   from: () => {
     const query = {
       update: (row: Record<string, unknown>) => {
@@ -128,7 +127,7 @@ const database = narrowSparringDatabase({
     };
     return query;
   },
-});
+} as unknown as import("./sparring-persistence.ts").SparringDatabase;
 
 const options = { request, database, claimToken: "claim-token", onScoreSaved: () => {} };
 
@@ -187,8 +186,8 @@ Deno.test("a provider outage gets the retry; an exhausted key does not", async (
 });
 
 Deno.test("a scorecard still in the wrong shape after its repair fails with the typed error and the field", async () => {
-  // The fixture places verdict beside the scorecard; an empty one cannot be repaired.
-  const malformed = { content: JSON.stringify({ ...JSON.parse(SCORECARD), verdict: "" }) };
+  const { action, scorecard } = JSON.parse(SCORECARD);
+  const malformed = { content: JSON.stringify({ action, scorecard: { ...scorecard, verdict: "" } }) };
   const harness = install([malformed, malformed, { content: SCORECARD }]);
   const originalWarn = console.warn;
   console.warn = () => undefined;

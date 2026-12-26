@@ -85,8 +85,7 @@ import {
   badRequest,
   generateRequestId,
   log,
-  narrowSparringDatabase,
-  sparringSupabase,
+  sparringDatabase,
   supabase,
   supabaseServiceKey,
   sparringIntegritySecret,
@@ -439,14 +438,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       return badRequest("Workspace thread generation is already in progress", corsHeaders, 409);
     }
   }
-  const sparringDatabase = narrowSparringDatabase(sparringSupabase);
   let sparringScoreClaimed = false;
   let sparringScoreClaimToken: string | undefined;
 
   if (validatedSparringRequest && !(await verifySparringTranscriptIntegrity(
     validatedSparringRequest,
     userId,
-    [sparringIntegritySecret, supabaseServiceKey],
+    sparringIntegritySecret,
   ))) {
     log(requestId, "WARN", "Rejected sparring transcript with invalid AI-turn integrity");
     return badRequest("Sparring transcript integrity check failed", corsHeaders);

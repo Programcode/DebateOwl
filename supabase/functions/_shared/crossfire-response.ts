@@ -1,7 +1,6 @@
+import { MAX_CROSSFIRE_DEBRIEF_ITEMS, MAX_CROSSFIRE_REPLY_CHARS } from "./crossfire-limits.ts";
 import type { JsonOutputSchema } from "./research.ts";
 
-export const MAX_CROSSFIRE_REPLY_CHARS = 2_500;
-export const MAX_CROSSFIRE_DEBRIEF_ITEMS = 8;
 export const MAX_CROSSFIRE_REFERENCE_IDS = 6;
 
 export type CrossfireDebriefItem = { turnIds: string[]; claim: string };
