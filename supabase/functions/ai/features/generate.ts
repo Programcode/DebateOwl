@@ -40,7 +40,7 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   const language = String(sanitizedInput.language || "en");
 
   // Perform deep research to find supporting evidence
-  console.log("[GENERATE] Starting deep research for motion:", motion);
+  console.log(`[GENERATE] Starting deep research motionLength=${motion.length}`);
   ctx.stream?.phase("research");
   // A Hungarian or Spanish case looks for that country's sources first.
   const research = await deepResearch(motion, "", researchDeps, withResearchPreferences(DEEP_RESEARCH, {

@@ -1,4 +1,4 @@
-# DebateLab documentation
+# DebateOwl documentation
 
 Start with the smallest document that answers the task instead of loading every file.
 

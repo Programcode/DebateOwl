@@ -121,16 +121,6 @@ export async function endSessionToSignInAgain(auth: Pick<SessionAuth, 'signOut'>
   await auth.signOut({ scope: 'local' });
 }
 
-/** Test hook: forget the last confirmed refresh. */
-export function resetSessionExpiryCheck(): void {
-  checking = false;
-  confirmedAt = Number.NEGATIVE_INFINITY;
-  backoffMs = BACKOFF_START_MS;
-  retryNotBefore = Number.NEGATIVE_INFINITY;
-  dead = false;
-  signingOut = null;
-}
-
 function markSessionExpired(): void {
   try {
     sessionStorage.setItem(EXPIRED_FLAG_KEY, '1');

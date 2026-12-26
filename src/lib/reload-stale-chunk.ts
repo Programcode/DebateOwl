@@ -15,11 +15,6 @@ export function staleChunkReloadPending(): boolean {
   return reloadRequested;
 }
 
-/** Test hook: forget a reload this page asked for. */
-export function resetStaleChunkReloadForTests(): void {
-  reloadRequested = false;
-}
-
 /**
  * Reloads the page once per path for a chunk the deployed build no longer has.
  * Returns whether a reload was started. A second failure on the same path

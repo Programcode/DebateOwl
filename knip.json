@@ -8,6 +8,7 @@
         "e2e/full-stack/fake-openrouter.mjs",
         "e2e.config.ts",
         "src/prerender/entry.tsx",
+        "src/lib/supabase/unused-clients.ts",
         "agentic/**/*.e2e.ts",
         "services/collaboration/src/index.ts",
         "services/collaboration/src/**/*.test.ts",

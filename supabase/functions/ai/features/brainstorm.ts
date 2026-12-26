@@ -21,7 +21,7 @@ export async function handleBrainstorm(ctx: FeatureContext): Promise<Response> {
   const outputMode = String(sanitizedInput.outputMode || "topfive");
 
   // Perform deep research to find relevant context
-  console.log("[BRAINSTORM] Starting deep research for motion:", motion);
+  console.log(`[BRAINSTORM] Starting deep research motionLength=${motion.length}`);
   ctx.stream?.phase("research");
   const research = await deepResearch(motion, "", researchDeps, DEEP_RESEARCH);
   const searchContext = buildResearchContext(research);

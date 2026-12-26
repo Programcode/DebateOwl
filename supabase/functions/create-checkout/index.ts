@@ -10,7 +10,7 @@ import {
   findCustomerOwnedByUser,
   hasOpenSubscription,
   isAllowedCheckoutRedirectUrl,
-} from "./checkout-security.ts";
+} from "../_shared/checkout-security.ts";
 
 // Validate required environment variables
 const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY");

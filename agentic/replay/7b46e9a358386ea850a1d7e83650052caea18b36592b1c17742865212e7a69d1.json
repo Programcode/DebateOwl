@@ -1,0 +1,175 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T12:14:37.544Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap textbox \"Resolution\"",
+        "target": {
+          "role": "textbox",
+          "name": "Resolution",
+          "testId": "crossfire-resolution",
+          "placeholder": "Enter the motion or resolution you are debating..."
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"This House would make public transport …\" into textbox \"Resolution\"",
+        "target": {
+          "role": "textbox",
+          "name": "Resolution",
+          "testId": "crossfire-resolution",
+          "placeholder": "Enter the motion or resolution you are debating..."
+        },
+        "value": "This House would make public transport free"
+      },
+      {
+        "name": "tap",
+        "summary": "tap textbox \"Your argument or case\"",
+        "target": {
+          "role": "textbox",
+          "name": "Your argument or case",
+          "testId": "crossfire-argument",
+          "placeholder": "Paste the argument you want to defend..."
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"Fares keep the poorest riders off the b…\" into textbox \"Your argument or case\"",
+        "target": {
+          "role": "textbox",
+          "name": "Your argument or case",
+          "testId": "crossfire-argument",
+          "placeholder": "Paste the argument you want to defend..."
+        },
+        "value": "Fares keep the poorest riders off the bus."
+      },
+      {
+        "name": "tap",
+        "summary": "tap radio \"Question the AI Lead the cross-examinat…\" in \"Role mode\"",
+        "target": {
+          "role": "radio",
+          "name": "Question the AI Lead the cross-examination while the AI answers from the opposing side.",
+          "testId": "mode-question-ai",
+          "within": "Role mode"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Start crossfire\"",
+        "target": {
+          "role": "button",
+          "name": "Start crossfire",
+          "testId": "start-crossfire"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Start debate\" in \"Start a debate with this motion?\"",
+        "target": {
+          "role": "button",
+          "name": "Start debate",
+          "within": "Start a debate with this motion?"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap textbox \"Your question\"",
+        "target": {
+          "role": "textbox",
+          "name": "Your question",
+          "testId": "crossfire-input",
+          "placeholder": "Ask a focused question..."
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"What evidence links free fares to fewer…\" into textbox \"Your question\"",
+        "target": {
+          "role": "textbox",
+          "name": "Your question",
+          "testId": "crossfire-input",
+          "placeholder": "Ask a focused question..."
+        },
+        "value": "What evidence links free fares to fewer cars?"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Send question\"",
+        "target": {
+          "role": "button",
+          "name": "Send question",
+          "testId": "submit-turn"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"End session\"",
+        "target": {
+          "role": "button",
+          "name": "End session",
+          "testId": "end-crossfire"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "agentic/practice.e2e.ts::a%20student%20cross-examines%20the%20AI%20and%20gets%20a%20debrief",
+      "targetId": "mobile",
+      "instructionDigest": "14be6438f67651b8800cbf10b9bcd6c6b2b25a701f80951824044a68a6cf23e8",
+      "paramsDigest": "a16f3b388b51b313b67c8f80b04a5837d9c6a50eb69afa11823721cec0c11dc5",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Started a Question-the-AI Crossfire on \"This House would make public transport free\" with argument \"Fares keep the poorest riders off the bus.\" Accepted the \"Start debate\" prompt, which set the Current Debate to that motion. Asked \"What evidence links free fares to fewer cars?\", got a FAKE-PROVIDER…",
+    "startPath": "/app/crossfire",
+    "endPath": "/app/crossfire",
+    "endAnchors": [
+      {
+        "role": "link",
+        "name": "Skip to main content"
+      },
+      {
+        "role": "image",
+        "name": "DebateOwl logo"
+      },
+      {
+        "text": "DebateOwl"
+      },
+      {
+        "role": "button",
+        "name": "Language"
+      },
+      {
+        "text": "Current debate"
+      },
+      {
+        "text": "This House would make public transport free"
+      },
+      {
+        "role": "button",
+        "name": "Current debate: This House would make public transport free",
+        "testId": "current-debate-mobile"
+      },
+      {
+        "role": "heading",
+        "name": "Crossfire debrief"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "Opening Crossfire"
+      },
+      {
+        "role": "document",
+        "name": "DebateOwl"
+      }
+    ],
+    "endWaitMs": 15155
+  }
+}
