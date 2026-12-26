@@ -4,6 +4,8 @@
  */
 
 export type ReasoningEffort = "low" | "medium" | "high";
+/** What a provider call asks for: a student's effort, or no hidden reasoning at all. */
+export type CallEffort = ReasoningEffort | "none";
 
 export interface ModelCatalogEntry {
   readonly id: string;
@@ -11,10 +13,12 @@ export interface ModelCatalogEntry {
   readonly maxTokens: number;
   readonly isProOnly: boolean;
   readonly supportedEfforts: readonly ReasoningEffort[];
+  /** The provider accepts a request with reasoning turned off. */
+  readonly canSkipReasoning?: boolean;
 }
 
 export const MODEL_CATALOG = [
-  { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5", maxTokens: 128_000, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
+  { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5", maxTokens: 128_000, isProOnly: false, supportedEfforts: ["low", "medium", "high"], canSkipReasoning: true },
   { id: "openai/gpt-6-luna", name: "GPT-6 Luna", maxTokens: 128_000, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
   { id: "meta/muse-spark-1.3-contributor", name: "Muse Spark 1.3", maxTokens: 943_718, isProOnly: false, supportedEfforts: ["low", "medium", "high"] },
   { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"] },
@@ -82,6 +86,16 @@ export function isModelSelection(value: unknown): value is ModelSelection {
 
 export function isReasoningEffort(value: unknown): value is ReasoningEffort {
   return value === "low" || value === "medium" || value === "high";
+}
+
+/**
+ * Whether a case is written from short plans instead of in one reasoning call
+ * (ai/planned-case.ts). Only at low effort, which every student without Pro
+ * gets, and only for a model that can write with reasoning turned off. A Pro
+ * student who picks medium or high still gets one call that reasons throughout.
+ */
+export function canPlanCase(model: string, effort: ReasoningEffort): boolean {
+  return effort === "low" && getModelCatalogEntry(model)?.canSkipReasoning === true;
 }
 
 export function effectiveReasoningEffort(

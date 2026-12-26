@@ -43,6 +43,8 @@ export const FEATURE_PROMPTS: Record<Feature, string> = {
 
 export interface SystemPromptOptions {
   feature: Feature;
+  /** Replaces the feature's task prompt, for one step of a feature. */
+  task?: string;
   /** Rendered current-date line replacing [DATE_CONTEXT]. */
   dateContext?: string;
   /** Admin-configured instruction from global_prompts. */
@@ -59,9 +61,9 @@ export interface SystemPromptOptions {
 
 export function buildSystemPrompt(options: SystemPromptOptions): string {
   if (!FEATURE_PROMPTS[options.feature]) throw new Error(`Unsupported feature: ${options.feature}`);
-  const taskTemplate = options.feature === "sparring"
+  const taskTemplate = options.task ?? (options.feature === "sparring"
     ? sparringTaskPrompt(options.sparringVoice)
-    : FEATURE_PROMPTS[options.feature];
+    : FEATURE_PROMPTS[options.feature]);
   // Always resolve the placeholder so it never reaches the model verbatim.
   const task = taskTemplate.replace("[DATE_CONTEXT]", options.dateContext ?? "").replace(/\n{3,}/g, "\n\n");
 

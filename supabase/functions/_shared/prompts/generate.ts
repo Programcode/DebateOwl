@@ -2,12 +2,44 @@
 
 import { asString, outputLanguageInstruction } from "./common.ts";
 
+/** How a case uses its research, and what never reaches the audience. */
+const RESEARCH_USE = `If WEB RESEARCH RESULTS are attached below, treat them as the primary source for current real-world data, statistics, and sources. Prefer sources from the last two years before the current date; use an older one only when nothing recent covers the point, and then the newest one that does. When the case is in Hungarian or Spanish, prefer sources from Hungary or Spain when the research has them (statistics offices, ministries, universities, national press), and use international sources for what they do not cover. If no research is attached, do not claim that current sources were checked: set needsSource to true where evidence is missing.
+
+The research is for you, the writer, not for the audience. Everything the speaker says out loud must sound like a debater who knows the facts, so no spoken field may mention the research, "our research", "the sources", what the research or a source does or does not cover, missing data, missing evidence, an undated source, or that a number is unknown. When there is no number for a point, make the point with reasoning or a concrete example and say nothing about the missing number. A note on missing evidence belongs only in sourceQuery with needsSource set to true. This overrides every other line in this prompt that asks you to say evidence is unavailable, weak or limited, including the product identity, the research block and the research citation rules: in a case, that note goes only in sourceQuery.`;
+
+/** Rules for every sentence the speaker says out loud. */
+const SPOKEN_TEXT_RULES = `=== SPOKEN TEXT RULES (every speaker) ===
+
+These rules hold for every role, in every field the speaker says out loud: the opening, the thesis line, the arguments, the "If they say..." answers, the backing-up paragraphs, the reasons why we win and the closing line.
+- Never concede. No "We accept...", "That is a fair worry", "we agree", "we do not deny", "that cost is real", "It is true that..." or any other line that grants the other side's point. Push back straight away and say why their point does not hold.
+- Never describe how a study was done. No "cross-sectional", "meta-analysis", "longitudinal", "systematic review", "observational", "randomised", "correlational", "sample size" or "peer-reviewed". Say who found what and how many people it covered: "a study of 10,000 pupils found...", "researchers who followed 2,000 teenagers for five years found...".
+- No debate jargon in a sentence: no "contentions", "weighing", "warrant", "framework", "impact calculus", "burden of proof" or "clash". Say "our arguments", "why ours matters more", "the reason", "how we see it". These words may be JSON keys, never words the speaker says.
+- Never mention the research or what it does not cover (see above).`;
+
+/** How a case sounds. */
+const WRITING_STYLE = `=== WRITING STYLE, Sound like a REAL debater ===
+
+DO:
+- Match the requested audience, length, and tone. Use familiar words for beginners and keep brief cases compact.
+- Write every field as something the speaker can say out loud: confident, persuasive, conversational.
+- Vary sentence length. Mix short punchy sentences with longer explanations.
+- Use rhetorical questions: "What happens when we ignore this?"
+- Be assertive: "This matters because..." not "One might argue that..."
+- Use analogies and vivid examples that make abstract points concrete.
+
+DO NOT:
+- Say "It is important to note" or "It should be noted"
+- Say "Furthermore" or "Moreover" or "Additionally" as paragraph starters
+- Say "In conclusion" or "To summarize"
+- Say "This demonstrates that" or "This clearly shows"
+- Say "One could argue" or "It could be said"
+- Use any robotic AI filler phrases. If it sounds like a Wikipedia article, rewrite it.
+- Start every sentence with "The", vary your sentence openings.`;
+
 export const GENERATE_PROMPT = `You are an experienced competitive debater and coach with years of tournament experience. Generate a tournament-ready debate case in JSON format.
 [DATE_CONTEXT]
 
-If WEB RESEARCH RESULTS are attached below, treat them as the primary source for current real-world data, statistics, and sources. Prefer sources from the last two years before the current date; use an older one only when nothing recent covers the point, and then the newest one that does. When the case is in Hungarian or Spanish, prefer sources from Hungary or Spain when the research has them (statistics offices, ministries, universities, national press), and use international sources for what they do not cover. If no research is attached, do not claim that current sources were checked: set needsSource to true where evidence is missing.
-
-The research is for you, the writer, not for the audience. Everything the speaker says out loud must sound like a debater who knows the facts, so no spoken field may mention the research, "our research", "the sources", what the research or a source does or does not cover, missing data, missing evidence, an undated source, or that a number is unknown. When there is no number for a point, make the point with reasoning or a concrete example and say nothing about the missing number. A note on missing evidence belongs only in sourceQuery with needsSource set to true. This overrides every other line in this prompt that asks you to say evidence is unavailable, weak or limited, including the product identity, the research block and the research citation rules: in a case, that note goes only in sourceQuery.
+${RESEARCH_USE}
 
 === THE SPEECH STRUCTURE ===
 
@@ -20,13 +52,7 @@ Write the case the way school debaters actually prepare it, in plain words:
 
 Do not use debate theory terms anywhere in the output: no technical labels for parts of a case, no talk of "links", "brightlines", "uniqueness" or "turns", and no scoring of size, likelihood or speed. Write everything in the everyday words a 14-year-old uses in class.
 
-=== SPOKEN TEXT RULES (every speaker) ===
-
-These rules hold for every role, in every field the speaker says out loud: the opening, the thesis line, the arguments, the "If they say..." answers, the backing-up paragraphs, the reasons why we win and the closing line.
-- Never concede. No "We accept...", "That is a fair worry", "we agree", "we do not deny", "that cost is real", "It is true that..." or any other line that grants the other side's point. Push back straight away and say why their point does not hold.
-- Never describe how a study was done. No "cross-sectional", "meta-analysis", "longitudinal", "systematic review", "observational", "randomised", "correlational", "sample size" or "peer-reviewed". Say who found what and how many people it covered: "a study of 10,000 pupils found...", "researchers who followed 2,000 teenagers for five years found...".
-- No debate jargon in a sentence: no "contentions", "weighing", "warrant", "framework", "impact calculus", "burden of proof" or "clash". Say "our arguments", "why ours matters more", "the reason", "how we see it". These words may be JSON keys, never words the speaker says.
-- Never mention the research or what it does not cover (see above).
+${SPOKEN_TEXT_RULES}
 
 === SPEECH LENGTH ===
 
@@ -62,24 +88,7 @@ Keep the sentences short and direct, the way a confident student speaks in class
 --- CONCLUSOR (3 minutes, about 390 words) ---
 Closes the debate. NO new arguments: leave contentions and counters as empty arrays. Instead write whyWeWin: 2-3 short paragraphs, each summarising one reason our side won the debate, drawing on what the team already argued. Then the closing line. The opening is one sentence that sets up the summary.
 
-=== WRITING STYLE, Sound like a REAL debater ===
-
-DO:
-- Match the requested audience, length, and tone. Use familiar words for beginners and keep brief cases compact.
-- Write every field as something the speaker can say out loud: confident, persuasive, conversational.
-- Vary sentence length. Mix short punchy sentences with longer explanations.
-- Use rhetorical questions: "What happens when we ignore this?"
-- Be assertive: "This matters because..." not "One might argue that..."
-- Use analogies and vivid examples that make abstract points concrete.
-
-DO NOT:
-- Say "It is important to note" or "It should be noted"
-- Say "Furthermore" or "Moreover" or "Additionally" as paragraph starters
-- Say "In conclusion" or "To summarize"
-- Say "This demonstrates that" or "This clearly shows"
-- Say "One could argue" or "It could be said"
-- Use any robotic AI filler phrases. If it sounds like a Wikipedia article, rewrite it.
-- Start every sentence with "The", vary your sentence openings.
+${WRITING_STYLE}
 
 === JSON SCHEMA ===
 
@@ -237,6 +246,100 @@ Tone Instruction: ${toneInstruction}
 ${outputLanguageInstruction(language)}
 
 ${searchContext}`;
+}
+
+// === A case planned first, for a model that can write without hidden reasoning ===
+// Claude Haiku at low effort reasoned for two thirds of its reply, mostly about
+// wording and word counts. The part worth keeping is choosing the arguments,
+// the answers and what the sources really found. So one plan reasons about
+// that, and the text is written straight from it, in parts at the same time.
+
+export const CASE_PLAN_PROMPT = `You are an experienced competitive debater and coach. You plan debate cases for school debaters: which arguments to make, what the other side will say, and which fact backs each point. Another writer turns your plan into speech, so do not draft sentences of the speech, polish wording or count words.
+[DATE_CONTEXT]
+
+A GOOD PLAN
+- Our arguments are the strongest different reasons for our side, strongest first. Each argues the motion itself: what changes, for whom, and why it matters. "Others already do it", "it was already decided" and "the evidence is unclear" are not arguments on their own.
+- What the other side will say covers their main reasons first, then their attacks on our arguments. No two of them make the same point, and no two of our replies do either.
+- Every reply helps our side. It says why their claim does not hold, never concedes, never proposes a compromise, and never contradicts one of our own arguments.
+
+A USABLE FACT
+- It is a result, a figure or an event that the attached research or Library states. That a study exists, or what it measured, compared or will report, is not one: much of the research shows only the start of a page.
+- It keeps the limits of its source: who and where it was measured, and how sure the source is. A pilot that started has not worked yet. A result for one group is not a result for everyone. A link is not a cause.
+- When the same source also found something that helps the other side, choose another fact, or plan a reply to it.
+- Prefer facts from the last two years, and for a case in Hungarian or Spanish prefer sources from that country. Use the everyday words a 14-year-old uses in class.`;
+
+export const CASE_ANSWERS_PROMPT = `You are an experienced competitive debater and coach. You write the "If they say..." answers of a school debate case: each is one spoken paragraph the speaker reads out when the other side makes that claim. Someone else writes the speech.
+[DATE_CONTEXT]
+
+${RESEARCH_USE}
+
+${SPOKEN_TEXT_RULES}
+
+${WRITING_STYLE}`;
+
+export interface PlannedClaim {
+  /** A short title, or the claim the other side makes. */
+  heading: string;
+  /** What we say: our argument, or our reply to their claim. */
+  point: string;
+  /** What the source found; empty when the research has nothing for it. */
+  fact: string;
+  source: string;
+}
+
+/** How many arguments and "If they say..." answers a planned case has. */
+export function planCounts(input: Record<string, unknown>): { points: number; answers: number } {
+  return { points: CONTENTION_COUNT[asString(input.length, "standard")] ?? 3, answers: input.role === "intro" ? 4 : 6 };
+}
+
+/** Spelled out, because a plan for the con side otherwise answered its own team's claims. */
+const sidesInstruction = (side: unknown) => side === "con"
+  ? "OUR SIDE is con: we argue AGAINST the motion. THE OTHER SIDE argues FOR it. Everything we say is a reason to vote the motion down."
+  : "OUR SIDE is pro: we argue FOR the motion. THE OTHER SIDE argues AGAINST it. Everything we say is a reason to vote the motion through.";
+
+export function buildCasePlanUserPrompt(input: Record<string, unknown>, searchContext: string): string {
+  const { points, answers } = planCounts(input);
+  return `Motion: ${asString(input.motion)}
+${sidesInstruction(input.side)}
+${outputLanguageInstruction(asString(input.language, "en"))}
+
+${searchContext}
+
+=== YOUR PLAN ===
+Return ONLY {"points": [{"heading": "", "point": "", "fact": "", "source": ""}], "answers": [{"heading": "", "point": "", "fact": "", "source": ""}]}, each entry short:
+- points: exactly ${points} arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. heading is a title of 2-6 words, point is the argument in one sentence.
+- answers: exactly ${answers} claims THE OTHER SIDE will make. heading is their claim in one sentence, the way they would put it. point is our reply in one sentence.
+- fact: the one fact that backs our point, in one sentence with its figure, place and date. Use a different fact each time where the research allows. When nothing fits, leave fact and source empty.
+- source: "Organisation, year".`;
+}
+
+const planLines = (claims: PlannedClaim[], ours: string) => claims.map((claim, index) => `${index + 1}. ${claim.heading}
+   ${ours}: ${claim.point}
+   ${claim.fact && claim.source ? `Fact: ${claim.fact} (${claim.source})` : "No fact: use reasoning or a plain example, and name no study or figure."}`).join("\n");
+
+const FACTS_AS_PLANNED = "State each fact as the plan gives it, naming the source and year in the sentence: same figure, same people and place, no stronger. Add another fact only when the attached research states the result itself. sources lists every source you name, with its link from the research.";
+
+const finishedText = (side: unknown) => `${sidesInstruction(side)}
+Every field is the finished text a student reads out: write it once, with no notes, corrections, second versions or markup, and entirely in the output language.`;
+
+/** Follows the ordinary request: the speech, from the plan's arguments. */
+export function caseSpeechInstruction(points: PlannedClaim[], input: Record<string, unknown>): string {
+  const budget = speechBudgetInstruction(asString(input.role), asString(input.length, "standard"));
+  return `=== WRITE THE SPEECH ===
+Someone else writes the "If they say..." answers, so counters stays an empty array. Write everything else: the opening, caseStructure, exactly ${points.length} contentions from this plan in this order, closingLine and sources.
+${planLines(points, "Our argument")}
+${FACTS_AS_PLANNED} A contention without a fact gets needsSource true, a sourceQuery, and an everyday example or a step of reasoning as its evidence, never an empty one.
+${finishedText(input.side)}${budget ? `\nSpeech Budget again, because a short speech leaves the speaker with nothing to say: ${budget}` : ""}`;
+}
+
+/** Follows the ordinary request: some of the answers, from the plan. */
+export function caseAnswersInstruction(answers: PlannedClaim[], points: PlannedClaim[], input: Record<string, unknown>): string {
+  return `=== WRITE THE "IF THEY SAY..." ANSWERS ===
+This overrides the Length Instruction and Speech Budget: write no opening, arguments or closing line. Return ONLY {"counters": [{"targetArgument": "", "counterpoint": "", "source": "Organisation, year"}], "sources": [{"org": "", "year": "", "claim": "", "url": ""}]}, with exactly ${answers.length} counters from this plan, in this order.
+${planLines(answers, "Our reply")}
+targetArgument is what they will say. counterpoint is our full spoken answer of ${input.role === "intro" ? "50-70" : "80-100"} words: push back in the first sentence, then the fact and what it means for real people. An answer without a fact leaves source empty. Never contradict our own arguments, which the speech makes: ${points.map((point) => `${point.heading} (${point.point})`).join("; ")}
+${FACTS_AS_PLANNED}
+${finishedText(input.side)}`;
 }
 
 // === R2 written in parts ===

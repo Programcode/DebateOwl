@@ -86,6 +86,24 @@ const r2Answer = (index) => ({
   source: "UITP, 2024",
 });
 
+// A case on Claude Haiku at low effort is written in three tracks, each a plan
+// and then its text (supabase/functions/ai/planned-case.ts).
+const casePlan = (user) => {
+  const count = Number(/Plan exactly (\d+) claims/.exec(user)?.[1] ?? 3);
+  return {
+    claims: Array.from({ length: count }, (_, index) => ({
+      heading: `Free transit point ${index + 1}`,
+      point: "Fares keep the riders who need transit most off the bus.",
+      fact: "Comparable cities gained riders after removing fares.",
+      source: "UITP, 2024",
+    })),
+  };
+};
+const caseAnswers = (user) => ({
+  counters: Array.from({ length: Number(/exactly (\d+) counters from this plan/.exec(user)?.[1] ?? 3) }, (_, index) => counter(index)),
+  sources: [{ org: "UITP", year: "2024", claim: "Ridership rose after fares were removed", url: "https://www.uitp.org/free-fares-2024" }],
+});
+
 // The role decides the shape, as the real prompt asks: the Introductor may
 // define an unclear term, R2 backs up the team's arguments and then answers
 // theirs, and the Conclusor brings reasons why we win. Neither R2 nor the
@@ -131,7 +149,7 @@ const generate = (user) => {
           : `${MARK} case thesis: today we will show ${count} arguments that prove free transit is a net public good`,
     },
     contentions: conc || r2 ? [] : Array.from({ length: count }, (_, index) => contention(index)),
-    counters: conc ? [] : Array.from({ length: r2 ? answers : 3 }, (_, index) => (r2 ? r2Answer(index) : counter(index))),
+    counters: conc || user.includes("=== WRITE THE SPEECH ===") ? [] : Array.from({ length: r2 ? answers : 3 }, (_, index) => (r2 ? r2Answer(index) : counter(index))),
     ...(r2 ? {
       reinforce: [
         { argument: "Our first argument: fares shut people out", text: `${MARK} backing up: our first argument was that fares shut out the riders who need transit most. Eurostat found in 2023 that low-income households spend more of their budget on transport. If fares were fair, those numbers would not look like this.` },
@@ -260,6 +278,8 @@ const routes = [
   ["research-decision", "You decide whether a debate coaching answer needs live web research", () => ({ shouldSearch: false, query: "" })],
   ["research-queries", "generate 2-3 follow-up search queries", () => ({ queries: [] })],
   ["generate", "Generate a tournament-ready debate case", (user) => generate(user)],
+  ["generate", "You plan debate cases for school debaters", casePlan],
+  ["generate", 'You write the "If they say..." answers of a school debate case', caseAnswers],
   ["attack", "Analyze the opponent's case clearly", attack],
   ["brainstorm", "Brainstorm arguments like experienced competitive debaters", brainstorm],
   ["factoids", "You are a debate research specialist", factoids],

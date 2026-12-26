@@ -1,4 +1,4 @@
-import type { ReasoningEffort } from "./model-catalog.ts";
+import type { CallEffort } from "./model-catalog.ts";
 
 /**
  * How long each AI reply may be. Change the numbers here; every provider call
@@ -27,13 +27,14 @@ export const REPLY_TOKEN_CAPS = {
    */
   generate: 12_000,
   /**
-   * The R2 plan: our two arguments and the claims the other side will make,
-   * one line each. Written at low effort before the parts below.
+   * The plan a case is written from in parts: our arguments and the claims the
+   * other side will make, one line each. Written at low effort before the
+   * parts below.
    */
-  casePlan: 1_500,
+  casePlan: 3_000,
   /**
-   * One of the parts an R2 case is written in at the same time: the speech
-   * and three answers, or three answers. A part is a quarter of the case, so
+   * One of the parts a planned case is written in at the same time, such as
+   * the speech or a few answers. A part is a fraction of the case, so
    * its smaller cap also keeps its reasoning budget (a share of max_tokens)
    * small enough that the slowest part finishes well inside the 130 s budget.
    */
@@ -59,7 +60,7 @@ export const TRUNCATION_RETRY_FACTOR = 2;
  * max(max_tokens * share, 1024).
  * https://openrouter.ai/docs/use-cases/reasoning-tokens
  */
-const REASONING_SHARE_PERCENT: Record<ReasoningEffort, number> = { low: 20, medium: 50, high: 80 };
+const REASONING_SHARE_PERCENT: Record<CallEffort, number> = { none: 0, low: 20, medium: 50, high: 80 };
 
 /**
  * Reasoning room kept on top of the reply at each effort. Effort-based models
@@ -67,7 +68,7 @@ const REASONING_SHARE_PERCENT: Record<ReasoningEffort, number> = { low: 20, medi
  * so this is a floor sized for them; a reply that still runs out is retried.
  * The low floor also stays above Claude's 1024-token minimum budget.
  */
-const REASONING_HEADROOM: Record<ReasoningEffort, number> = { low: 2_048, medium: 4_096, high: 8_192 };
+const REASONING_HEADROOM: Record<CallEffort, number> = { none: 0, low: 2_048, medium: 4_096, high: 8_192 };
 
 /**
  * More reasoning room than the effort's floor, for a reply that measured it.
@@ -78,6 +79,7 @@ const REASONING_HEADROOM: Record<ReasoningEffort, number> = { low: 2_048, medium
  */
 export const REASONING_FLOOR_TOKENS: Partial<Record<ReplyCap, number>> = {
   generate: 10_000,
+  casePlan: 10_000,
   caseWriterPart: 10_000,
 };
 
@@ -88,11 +90,11 @@ export const REASONING_FLOOR_TOKENS: Partial<Record<ReplyCap, number>> = {
  */
 export function outputTokenLimit(
   replyTokens: number,
-  effort: ReasoningEffort,
+  effort: CallEffort,
   modelMaxTokens: number,
   reasoningFloor = 0,
 ): number {
   const afterBudget = Math.ceil((replyTokens * 100) / (100 - REASONING_SHARE_PERCENT[effort]));
-  const headroom = Math.max(REASONING_HEADROOM[effort], reasoningFloor);
+  const headroom = effort === "none" ? 0 : Math.max(REASONING_HEADROOM[effort], reasoningFloor);
   return Math.min(modelMaxTokens, Math.max(afterBudget, replyTokens + headroom));
 }

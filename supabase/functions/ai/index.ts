@@ -749,9 +749,10 @@ export async function handleRequest(req: Request): Promise<Response> {
   // Layered system prompt: identity + task + JSON rules (+ admin/custom/knowledge).
   // Citation-honesty rules are added only when a feature actually obtained web
   // research, never on the promise of it.
-  const buildSystemPromptFor = async (feature: Feature, research?: ResearchContext | null, promptSources = sources) =>
+  const buildSystemPromptFor = async (feature: Feature, research?: ResearchContext | null, promptSources = sources, task?: string) =>
     buildSystemPrompt({
       feature,
+      task,
       dateContext: getCurrentDateContext(),
       globalPrompt: await getGlobalPrompt(feature),
       debateContext: debatePromptContextFor(loadedDebate, feature, validatedSparringRequest?.action),

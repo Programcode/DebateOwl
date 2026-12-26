@@ -33,7 +33,7 @@ export interface FeatureContext {
   researchUsageForLog: () => NormalizedUsage[];
   /** Keeps the main provider result so a later failure still bills it. */
   recordMainResult: (result: AIResult) => AIResult;
-  buildSystemPromptFor: (feature: Feature, research?: ResearchContext | null, promptSources?: PromptSource[]) => Promise<string>;
+  buildSystemPromptFor: (feature: Feature, research?: ResearchContext | null, promptSources?: PromptSource[], task?: string) => Promise<string>;
   /** Marks the response as built from shortened input. */
   markTruncated: () => void;
   /** Wraps a success payload with shared metadata and headers. */

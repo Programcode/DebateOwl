@@ -7,9 +7,9 @@ import {
   type NormalizedUsage,
 } from "../_shared/cost.ts";
 import {
+  type CallEffort,
   getModelCatalogEntry,
   type ModelCatalogEntry,
-  type ReasoningEffort,
 } from "../_shared/model-catalog.ts";
 import {
   outputTokenLimit,
@@ -288,7 +288,7 @@ export async function callAI(
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   cap: ReplyCap,
   signal?: AbortSignal,
   stream?: GenerationStream,
@@ -382,7 +382,7 @@ export async function callAIOnce(
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   replyTokens: number,
   signal?: AbortSignal,
   stream?: GenerationStream,
@@ -418,7 +418,7 @@ export function createRequestBudgetSignal(
 export async function callOpenRouter(
   messages: Array<{ role: string; content: string }>,
   model: string,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   replyTokens: number,
   signal?: AbortSignal,
   stream?: GenerationStream,

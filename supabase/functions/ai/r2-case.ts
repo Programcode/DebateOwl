@@ -9,30 +9,31 @@
 // quarter of the old reply.
 
 import { mergeNormalizedUsage, type NormalizedUsage } from "../_shared/cost.ts";
-import type { ReasoningEffort } from "../_shared/model-catalog.ts";
+import type { CallEffort } from "../_shared/model-catalog.ts";
 import type { ReplyCap } from "../_shared/output-caps.ts";
 import { type R2Plan, r2CounterCount, r2PartInstruction, r2PlanInstruction } from "../_shared/prompts/generate.ts";
-import type { Provider } from "../_shared/research.ts";
+import type { JsonOutputSchema, Provider } from "../_shared/research.ts";
 import { type AIResult, AIResponseValidationError, type GenerationStream } from "./provider.ts";
 
 export const R2_PARTS = 4;
 
-type CallAI = (
+export type CallAI = (
   provider: Provider,
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   cap: ReplyCap,
   signal?: AbortSignal,
   stream?: GenerationStream,
+  outputSchema?: JsonOutputSchema,
 ) => Promise<AIResult>;
 
 export interface R2CaseRequest {
   callAI: CallAI;
   provider: Provider;
   model: string;
-  reasoningEffort: ReasoningEffort;
+  reasoningEffort: CallEffort;
   systemPrompt: string;
   /** The ordinary generate user prompt; each step appends its own instruction. */
   userPrompt: string;
@@ -41,9 +42,9 @@ export interface R2CaseRequest {
   stream?: GenerationStream;
 }
 
-const record = (value: unknown): Record<string, unknown> | undefined =>
+export const record = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-const line = (value: unknown, max: number): string => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+export const line = (value: unknown, max: number): string => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
 
 /**
  * Reads the plan the model returned. A plan short of claims still makes a
@@ -81,7 +82,7 @@ export function splitR2Claims(claims: string[], parts = R2_PARTS): string[][] {
 }
 
 /** Part 1's case with every part's answers in plan order and each source once. */
-export function mergeR2Parts(outputs: unknown[]): Record<string, unknown> {
+export function mergeCaseParts(outputs: unknown[]): Record<string, unknown> {
   const parts = outputs.map((output) => record(output) ?? {});
   const seen = new Set<string>();
   const sources = parts.flatMap((part) => Array.isArray(part.sources) ? part.sources : []).filter((source) => {
@@ -94,7 +95,6 @@ export function mergeR2Parts(outputs: unknown[]): Record<string, unknown> {
   });
   return {
     ...parts[0],
-    contentions: [],
     counters: parts.flatMap((part) => Array.isArray(part.counters) ? part.counters : []),
     sources,
   };
@@ -119,36 +119,48 @@ export async function writeR2Case(request: R2CaseRequest): Promise<AIResult> {
   const plan = parseR2Plan(planResult.output, counterCount);
   if (typeof plan === "string") throw new AIResponseValidationError(plan, planResult.usage);
 
-  // One failed part fails the case, so stop the others at once.
+  const chunks = splitR2Claims(plan.theirClaims);
+  let firstNumber = 1;
+  const parts = chunks.map((claims, index): CasePart => {
+    const instruction = r2PartInstruction(plan, claims, firstNumber, index + 1, chunks.length, length);
+    firstNumber += claims.length;
+    return (partSignal, partStream) => callAI(provider, model, systemPrompt, ask(instruction), reasoningEffort, "caseWriterPart", partSignal, partStream);
+  });
+  return await writeCaseParts(parts, signal, stream, planResult.usage);
+}
+
+/** Writes one part of a case; the first part gets the browser's stream. */
+export type CasePart = (signal: AbortSignal, stream?: GenerationStream) => Promise<AIResult>;
+
+/**
+ * Runs a case's parts at the same time and merges them. One failed part fails
+ * the case, so it stops the others at once; every call is billed either way.
+ */
+export async function writeCaseParts(parts: CasePart[], signal: AbortSignal, stream?: GenerationStream, planUsage?: NormalizedUsage): Promise<AIResult> {
   const stopParts = new AbortController();
   const partSignal = AbortSignal.any([signal, stopParts.signal]);
   let firstFailure = undefined as { error: unknown } | undefined;
   // Part 1 streams the draft; the answer is finished only once every part is.
   const partStream = stream && { ...stream, finished: undefined };
-  const chunks = splitR2Claims(plan.theirClaims);
-  let firstNumber = 1;
-  const settled = await Promise.allSettled(chunks.map((claims, index) => {
-    const instruction = r2PartInstruction(plan, claims, firstNumber, index + 1, chunks.length, length);
-    firstNumber += claims.length;
-    return callAI(provider, model, systemPrompt, ask(instruction), reasoningEffort, "caseWriterPart", partSignal, index === 0 ? partStream : undefined)
-      .catch((error) => {
-        firstFailure ??= { error };
-        stopParts.abort();
-        throw error;
-      });
-  }));
+  const settled = await Promise.allSettled(parts.map((write, index) =>
+    write(partSignal, index === 0 ? partStream : undefined).catch((error) => {
+      firstFailure ??= { error };
+      stopParts.abort();
+      throw error;
+    })
+  ));
 
   const partUsage = settled.map((result) => result.status === "fulfilled"
     ? result.value.usage
     : record(result.reason)?.usage as NormalizedUsage | undefined);
-  const usage = mergeNormalizedUsage([planResult.usage, ...partUsage]);
+  const usage = mergeNormalizedUsage([planUsage, ...partUsage]);
   if (firstFailure) {
-    const completed = mergeNormalizedUsage([planResult.usage, ...settled.map((result) => result.status === "fulfilled" ? result.value.usage : undefined)]);
+    const completed = mergeNormalizedUsage([planUsage, ...settled.map((result) => result.status === "fulfilled" ? result.value.usage : undefined)]);
     throw withUsage(firstFailure.error, usage, completed);
   }
   stream?.finished?.();
   return {
-    output: mergeR2Parts(settled.map((result) => (result as PromiseFulfilledResult<AIResult>).value.output)),
+    output: mergeCaseParts(settled.map((result) => (result as PromiseFulfilledResult<AIResult>).value.output)),
     usage,
   };
 }
