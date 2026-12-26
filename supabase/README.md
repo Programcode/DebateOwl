@@ -38,9 +38,9 @@ supabase/tests/            pgTAP database and policy tests
 
 Both endpoints accept an optional `debateContext` of IDs (`debateId`, `side`, `sourceIds`, `outputs`). `_shared/debate-context-loader.ts` loads the matching material with the service role, filtering every query by the caller's user ID and the one debate, and returns 404 for a debate the caller does not own before any quota is reserved. Requests without it still accept the legacy `sourceIds` field.
 
-Both endpoints route every model inference through OpenRouter and enforce the shared ten-model Basic/Pro catalog. Basic accounts get Claude Haiku 5.5 (the default), GPT-6 Luna, and Muse Spark 1.3 Contributor; Claude Sonnet 5.5 is the Pro default and Claude Opus 5.5 runs only when picked; Pro-only models require active Pro access. Retired catalog IDs from older clients resolve to their successor before validation.
+Both endpoints route every model inference through OpenRouter and enforce the shared nine-model Basic/Pro catalog. Basic accounts get Claude Haiku 5.5 (the default) and GPT-6 Luna; Claude Opus 5.6 is the Pro default; Pro-only models require active Pro access. Retired catalog IDs from older clients resolve to their successor before validation.
 
-Claude runs only on DebateLab's own Anthropic key, added to OpenRouter as BYOK. [`_shared/provider-routing.ts`](functions/_shared/provider-routing.ts) sends `anthropic/*` requests with `provider: { only: ["anthropic"], allow_fallbacks: false }`, so Bedrock, Vertex, Azure and every other provider are never tried; other models keep OpenRouter's balanced routing. The request body cannot stop OpenRouter from serving Anthropic on its own credits when the key fails, so the key's **Shared capacity fallback** in OpenRouter must be set to "Never use shared capacity for any model on this provider". When a Claude call is refused, the endpoints answer 503 `provider_unavailable` and log `claude_unavailable`. Like any failed run that delivered nothing usable, the request gets back exactly the units it reserved (`refundQuotaReservation`; see the quota section of [docs/architecture.md](../docs/architecture.md)). Its row is logged with `cap_cost_usd` 0 only when nothing was paid for: no text written, no finished model call (a research step Claude refused in the same outage does not count), and no OpenRouter charge against the weekly cap. Jev routing and source-ranking rows are logged separately and keep their own cap cost. The Ask page does not resend a `provider_unavailable` stream failure through the plain endpoint. A Claude response whose usage shows `is_byok: false` or a `cost` above zero logs a `claude_not_byok` warning; past the monthly BYOK allowance, OpenRouter's BYOK fee also shows as cost.
+Claude runs only on DebateOwl's own Anthropic key, added to OpenRouter as BYOK. [`_shared/provider-routing.ts`](functions/_shared/provider-routing.ts) sends `anthropic/*` requests with `provider: { only: ["anthropic"], allow_fallbacks: false }`, so Bedrock, Vertex, Azure and every other provider are never tried; other models keep OpenRouter's balanced routing. The request body cannot stop OpenRouter from serving Anthropic on its own credits when the key fails, so the key's **Shared capacity fallback** in OpenRouter must be set to "Never use shared capacity for any model on this provider". When a Claude call is refused, the endpoints answer 503 `provider_unavailable` and log `claude_unavailable`. Like any failed run that delivered nothing usable, the request gets back exactly the units it reserved (`refundQuotaReservation`; see the quota section of [docs/architecture.md](../docs/architecture.md)). Its row is logged with `cap_cost_usd` 0 only when nothing was paid for: no text written, no finished model call (a research step Claude refused in the same outage does not count), and no OpenRouter charge against the weekly cap. Jev routing and source-ranking rows are logged separately and keep their own cap cost. The Ask page does not resend a `provider_unavailable` stream failure through the plain endpoint. A Claude response whose usage shows `is_byok: false` or a `cost` above zero logs a `claude_not_byok` warning; past the monthly BYOK allowance, OpenRouter's BYOK fee also shows as cost.
 
 The browser boundary is [`../src/lib/ai/client.ts`](../src/lib/ai/client.ts). Shared prompt, research, source-quality, cost, entitlement, CORS, and control logic lives in `_shared`.
 
@@ -116,18 +116,16 @@ Anything destructive (dropping a policy, function, index or column, deleting row
 Local gate:
 
 ```bash
-npx supabase db start
-npm run test:db
-npx supabase stop --no-backup
+scripts/dev/db-gate.sh --db-only
 ```
 
 Requirements:
 
 - Docker
 - Supabase CLI 2.121.0, pinned in `package.json` (`npm ci` installs it)
-- exclusive ownership of the default local ports and containers
+- a free local stack slot
 
-The stack begins at port `54321` and is not parallel-safe across worktrees. Coordinate before starting it. Stop the stack before finishing, including after failures when safe.
+The gate takes one of two local stack slots, so two worktrees can run at once ([how slots work](../docs/testing.md)). It stops the stack when it finishes.
 
 The database gate proves migration replay and pgTAP assertions locally. It does not prove staging or production state.
 
@@ -135,7 +133,7 @@ The database gate proves migration replay and pgTAP assertions locally. It does 
 
 `20260926090100_legacy_debate_cleanup.sql` defines `private.purge_legacy_debate_material`, which deletes legacy results, chats, flowcharts, sparring rounds, and sources that belong to no debate and had no activity in the 30 days before `20260926090000_current_debates.sql` recorded its rollout time in `private.current_debate_rollout`. The migration does not call it, so applying it deletes nothing; legacy rows stay in the Unsorted view. Running the purge on a remote project is a separate, destructive step that needs explicit authorization for that environment. Work created after the rollout is never touched, however late it runs.
 
-`20261022120000_opus_default_to_sonnet.sql` moves every saved Claude Opus 5.5 tool setting in `user_settings.feature_configs` to Claude Sonnet 5.5, because Opus was the Pro default and a saved row cannot tell a default from a pick. It first copies each changed row into `private.opus_default_backup` and skips users already there, so a second run changes nothing. Apply it only after the frontend that makes Sonnet the Pro default is live; otherwise an account that never saved settings still gets Opus on its first load. `supabase/rollbacks/20261022120000_opus_default_to_sonnet.down.sql` restores Opus wherever a tool still holds the Sonnet the migration wrote, and empties the backup. To roll back, copy it into `supabase/migrations` under a new timestamp. `scripts/test-opus-default-migration.sh`, part of `npm run test:db`, runs both twice against seeded rows.
+`20261022120000_opus_default_to_sonnet.sql` moves every saved Claude Opus 5.5 tool setting in `user_settings.feature_configs` to Claude Sonnet 5.5, because Opus was the Pro default and a saved row cannot tell a default from a pick. It first copies each changed row into `private.opus_default_backup` and skips users already there, so a second run changes nothing. Apply it only after the frontend that makes Sonnet the Pro default is live; otherwise an account that never saved settings still gets Opus on its first load. `supabase/rollbacks/20261022120000_opus_default_to_sonnet.down.sql` restores Opus wherever a tool still holds the Sonnet the migration wrote, and empties the backup. To roll back, copy it into `supabase/migrations` under a new timestamp. `scripts/test-opus-default-migration.sh`, part of `npm run test:db`, runs both twice against seeded rows. Since December 2026 the Pro default is Claude Opus 5.6, and both 5.5 IDs resolve to it through the retired-ID map, with no data migration.
 
 `20261023120000_reconcile_admin_table_drift.sql` adds what the `admin` function writes to production's legacy `rate_limits` and `global_prompts` tables, which predate `20260204000000_admin_improvements.sql`: `updated_at` (backfilled from `created_at` only when the column is missing), `is_active` and `created_by` on `global_prompts`, and the unique keys the Set limit and Set prompt upserts infer. A key is skipped with a warning when duplicate rows would block it; the migration deletes nothing and a rerun changes nothing. `scripts/test-admin-table-drift-migration.sh`, part of `npm run test:db`, rebuilds the legacy shape in a rolled-back transaction and runs both admin writes against it.
 
@@ -144,7 +142,7 @@ The database gate proves migration replay and pgTAP assertions locally. It does 
 A new function needs more than its own folder. In the same PR:
 
 1. Add a `[functions.<name>]` block to [`config.toml`](config.toml) with the intended `verify_jwt`.
-2. Add it to the readiness loop in [`../.superset/db-gate.sh`](../.superset/db-gate.sh) (`for function_name in ...`) when the full-stack gate calls it, and to the matching loop in [`../.claude/skills/verify-debatelab/bin/verify.sh`](../.claude/skills/verify-debatelab/bin/verify.sh).
+2. Add it to the readiness loop in [`.scripts/dev/db-gate.sh`](../scripts/dev/db-gate.sh) (`for function_name in ...`) when the full-stack gate calls it, and to the matching loop in [`../.claude/skills/verify-debatelab/bin/verify.sh`](../.claude/skills/verify-debatelab/bin/verify.sh).
 3. If it calls OpenRouter, Stripe or another paid provider, teach [`../e2e/full-stack/fake-openrouter.mjs`](../e2e/full-stack/fake-openrouter.mjs) to answer it. The fake rejects requests it doesn't recognize.
 4. If it reads a new environment variable, add the name to `--allow-env` in the `test:edge` script in `package.json`, to [Environment and secrets](#environment-and-secrets), and to `EXPECTED_SECRETS` in [`../scripts/backend-status.mjs`](../scripts/backend-status.mjs) when every deployed project must hold it.
 5. Describe it under [Function groups](#function-groups).

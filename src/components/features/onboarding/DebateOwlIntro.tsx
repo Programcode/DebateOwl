@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Paintbrush } from 'lucide-react';
 import { Owl, type OwlPose } from '@/components/brand/Owl';
 import { Button, ThinkingDots } from '@/components/ui/button';
@@ -21,15 +20,13 @@ const BEATS: { at: number; pose: OwlPose }[] = [
 const LAST_BEAT = BEATS.length - 1;
 const SETTLED_AT = 6600;
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-
 /**
  * The one-time DebateOwl welcome: the owl introduces itself line by line beside the rename
  * notice, in one dialog with one way out. Got it, Esc and the backdrop all call onClose.
  */
 export function DebateOwlIntro({ onClose, owlName = OWL_NAME }: { onClose: () => void; owlName?: string }) {
   const { t } = useTranslation();
-  const reduceMotion = useReducedMotion() === true;
+  const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [beat, setBeat] = useState(() => (reduceMotion ? LAST_BEAT : 0));
   const [settled, setSettled] = useState(reduceMotion);
   const doneButton = useRef<HTMLButtonElement>(null);
@@ -70,22 +67,16 @@ export function DebateOwlIntro({ onClose, owlName = OWL_NAME }: { onClose: () =>
         }}
       >
         <div className="flex flex-col items-center gap-5 px-6 pt-7 sm:flex-row sm:items-center sm:gap-6 sm:px-8 sm:pt-8">
-          <motion.div
+          <div
             // 112 px on phones, the empty-state size, so the whole dialog fits a 390 x 844 screen.
-            className="grid size-28 shrink-0 place-items-center rounded-full bg-plume-100 sm:size-36 dark:bg-plume-900"
-            initial={reduceMotion ? false : { scale: 0.6, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+            className="owl-intro-disc grid size-28 shrink-0 place-items-center rounded-full bg-plume-100 sm:size-36 dark:bg-plume-900"
           >
-            <motion.span
-              className={cn('-mb-2', pose === 'thinking' && 'owl-bob')}
-              initial={reduceMotion ? false : { y: 36, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 16, delay: 0.15 }}
-            >
-              <Owl pose={pose} size={136} priority className="max-sm:size-[106px]!" />
-            </motion.span>
-          </motion.div>
+            <span className="owl-intro-rise -mb-2">
+              <span className={cn(pose === 'thinking' && 'owl-bob')}>
+                <Owl pose={pose} size={136} priority className="max-sm:size-[106px]!" />
+              </span>
+            </span>
+          </div>
 
           <div
             className={cn(
@@ -142,15 +133,16 @@ function Line({ shown, icon, className, children }: {
   children: string;
 }) {
   return (
-    <motion.li
-      className={cn('flex items-start gap-2.5 text-base leading-6 text-foreground', className)}
-      initial={false}
-      animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
-      transition={{ duration: 0.32, ease: EASE_OUT }}
+    <li
+      className={cn(
+        'flex items-start gap-2.5 text-base leading-6 text-foreground transition-[opacity,translate] duration-[320ms] ease-out-strong',
+        !shown && 'translate-y-1.5 opacity-0',
+        className,
+      )}
     >
       {/* The icon pops in as its line lands; the check draws itself. */}
       {icon && <span className={cn('mt-1 flex h-4 w-5 shrink-0 items-center justify-center', shown && 'success-pop [--success-delay:120ms]')} aria-hidden="true">{icon}</span>}
       <span>{children}</span>
-    </motion.li>
+    </li>
   );
 }

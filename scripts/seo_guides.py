@@ -1419,7 +1419,7 @@ GUIDES = {
         "lead": "A 3-day free trial with no credit card, then one paid plan. Prices on this page were checked in October 2026.",
         "features": [
             ("Trial: $0 for 3 days", "All {mode_count} prep modes plus {utility_names}, with starter AI prep access and starter models. No credit card required to start."),
-            ("Pro: {pro_price}", "Expanded AI prep access, all 10 models, Active Grounding research and priority support."),
+            ("Pro: {pro_price}", "Expanded AI prep access, all 9 models, Active Grounding research and priority support."),
             ("No permanent free plan", "When the trial ends, a Pro subscription is required to keep using {product}. You can cancel any time."),
         ],
         "sections": [
@@ -1435,7 +1435,7 @@ GUIDES = {
                     "Price: {pro_price}.",
                     "All {mode_count} prep modes plus {utility_names}.",
                     "Expanded AI prep access, with higher daily limits for heavy prep weeks.",
-                    "All 10 models, including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini.",
+                    "All 9 models, including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini.",
                     "Active Grounding research and priority support.",
                 ]},
                 "There is no permanent free plan. After the trial, a subscription is required to continue using {product}.",
@@ -1452,7 +1452,7 @@ GUIDES = {
             ("How much does {product} cost?", "As of October 2026, {product} has a 3-day free trial with no credit card required. After that, Pro costs {pro_price}."),
             ("Is there a free plan?", "No. There is a 3-day free trial, but no permanent free plan. A subscription is required after the trial."),
             ("Do I need a credit card for the trial?", "No. You can start the 3-day trial without a credit card."),
-            ("What does Pro add over the trial?", "Expanded AI prep access with higher daily limits, all 10 models including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini, Active Grounding research and priority support."),
+            ("What does Pro add over the trial?", "Expanded AI prep access with higher daily limits, all 9 models including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini, Active Grounding research and priority support."),
             ("Can I cancel my subscription?", "Yes, any time from the Settings page. You keep access until the end of your billing period."),
         ],
     },

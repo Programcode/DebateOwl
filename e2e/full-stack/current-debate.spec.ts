@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { admin, chooseForMotion, debateControl, expect, expectResult, fake, MARK, stackReady, startDebate, test } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 // EVIDENCE_DIR=<dir> records video and key screenshots for review.
 const evidenceDir = process.env.EVIDENCE_DIR;

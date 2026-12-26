@@ -63,8 +63,12 @@ test('completes an LD sparring round through mocked opponent turns and judging',
     await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify({ output }) });
   });
 
+  const chartFile = page.waitForResponse(/ScoreRadarChart/);
   await page.goto('/app/sparring', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Sparring' })).toBeVisible();
+  // A deploy can remove the chart's file mid-round. The verdict must not wait for it.
+  await chartFile;
+  await page.route(/ScoreRadarChart/, (route) => route.abort());
 
   await page.getByLabel('Motion').fill('This House would make public transport free at the point of use.');
   await page.getByRole('combobox', { name: 'Round format' }).click();
@@ -95,6 +99,7 @@ test('completes an LD sparring round through mocked opponent turns and judging',
   await expect(page.getByRole('heading', { name: 'Here is what happened in the room.' })).toBeVisible();
   await expect(page.getByText('You won the ballot')).toBeVisible();
   await expect(page.getByText('The user had the edge.')).toBeVisible();
+  await expect(page.locator('.recharts-radar-polygon')).toHaveCount(2);
   expect(actions).toEqual(['respond', 'respond', 'score']);
 
   const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);

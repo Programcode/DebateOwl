@@ -7,7 +7,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { BrowserRouter, Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { MotionConfig } from "framer-motion";
 import { AuthProvider, useAuth } from "@/lib/supabase/AuthProvider";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { AccountQueryCache } from "@/components/auth/AccountQueryCache";
@@ -544,20 +543,18 @@ const App = () => (
     <AuthProvider>
       <AccountQueryCache />
       <ThemeProvider>
-        <MotionConfig reducedMotion="user">
-          <TooltipProvider delayDuration={200}>
-            <Toaster />
-            <OfflineIndicator />
-            <StagingBanner />
-            <BrowserRouter useTransitions={false}>
-              <ScrollToTopOnNavigate />
-              <UrlLanguage />
-              <LocalizedRouteErrorBoundary>
-                <AppRoutes />
-              </LocalizedRouteErrorBoundary>
-            </BrowserRouter>
-          </TooltipProvider>
-        </MotionConfig>
+        <TooltipProvider delayDuration={200}>
+          <Toaster />
+          <OfflineIndicator />
+          <StagingBanner />
+          <BrowserRouter useTransitions={false}>
+            <ScrollToTopOnNavigate />
+            <UrlLanguage />
+            <LocalizedRouteErrorBoundary>
+              <AppRoutes />
+            </LocalizedRouteErrorBoundary>
+          </BrowserRouter>
+        </TooltipProvider>
       </ThemeProvider>
     </AuthProvider>
   </QueryClientProvider>

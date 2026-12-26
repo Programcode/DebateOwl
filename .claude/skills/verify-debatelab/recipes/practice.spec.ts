@@ -207,13 +207,13 @@ async function useUpDailyRequests(userId: string, limit: number) {
 }
 
 test("cross-daily-limit and spar-daily-limit: with no requests left, Crossfire stays in setup and Sparring warns first", async ({ signedIn: page, user, evidence }) => {
-  await useUpDailyRequests(await user.userId(), 2);
-  await evidence.step("Used up the account's 2 daily AI requests");
+  await useUpDailyRequests(await user.userId(), 5);
+  await evidence.step("Used up the account's 5 daily AI requests");
 
   await startCrossfire(page, "mode-ai-questions-user");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible({ timeout: AI_TIMEOUT });
-  await expect(dialog).toContainText("2 of 2");
+  await expect(dialog).toContainText("5 of 5");
   await evidence.shot("01-crossfire-limit-dialog");
   await evidence.aria("01-crossfire-limit-dialog", dialog);
   // The round never started: no clock, no End button, the setup kept.
@@ -225,7 +225,7 @@ test("cross-daily-limit and spar-daily-limit: with no requests left, Crossfire s
 
   await page.goto("/app/sparring");
   // QB-06: the same words as the Crossfire dialog above.
-  await expect(page.getByTestId("sparring-request-shortfall")).toContainText("You've used 2 of 2 included AI uses today.");
+  await expect(page.getByTestId("sparring-request-shortfall")).toContainText("You've used 5 of 5 included AI uses today.");
   await evidence.shot("03-sparring-warns");
   await evidence.aria("03-sparring-warns", page.getByTestId("sparring-request-shortfall"));
 });

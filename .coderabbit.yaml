@@ -5,7 +5,6 @@ knowledge_base:
   code_guidelines:
     enabled: true
     filePatterns:
-      - "AGENTS.md"
       - "CODING_STANDARDS.md"
       - "docs/standards/*.md"
 reviews:

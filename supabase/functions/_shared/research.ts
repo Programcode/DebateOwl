@@ -597,7 +597,11 @@ async function deepResearchInner(
 
   const readPromises = urlsToRead.map(async (result) => {
     const url = result.url || "";
-    const content = await exaGetContents(url, signal, deps.onExaUsage);
+    // The search already returned the page's text, the same text a paid page
+    // read gives. Read only a page it came without.
+    const content = result.content?.trim()
+      ? result.content.slice(0, MAX_FETCHED_PAGE_CHARS)
+      : await exaGetContents(url, signal, deps.onExaUsage);
     throwIfAborted(signal);
     if (content) {
       context.readContent.push({ url, title: result.title || sourceTitleFromUrl(url), content, result });

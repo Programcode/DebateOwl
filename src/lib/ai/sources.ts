@@ -149,8 +149,10 @@ async function autosaveBatch(sources: DiscoveredSource[], capturedVia: AutosaveF
   });
   if (retainedSources.length === 0) return;
 
+  // Each page takes a few requests to save, and they are different pages, so they
+  // save together. One by one, leaving soon after a case could lose the rest.
   let added = 0;
-  for (const source of retainedSources) {
+  await Promise.all(retainedSources.map(async (source) => {
     const session = useSessionStore.getState();
     const metadata = {
       url: source.url,
@@ -170,7 +172,7 @@ async function autosaveBatch(sources: DiscoveredSource[], capturedVia: AutosaveF
           metadata: { ...existing.metadata, ...metadata },
           ...(!existing.content.trim() && source.content ? { content: source.content } : {}),
         });
-        continue;
+        return;
       }
       await session.addSource({
         title: source.title,
@@ -185,14 +187,14 @@ async function autosaveBatch(sources: DiscoveredSource[], capturedVia: AutosaveF
       added += 1;
     } catch (error) {
       // Another tab saved this page first; the debate already has it.
-      if (error instanceof DuplicateSourceError) continue;
+      if (error instanceof DuplicateSourceError) return;
       toast({
         title: i18n.t('aiClient.sourceSaveFailed'),
         description: i18n.t('aiClient.sourceSaveFailedDesc', { title: source.title }),
         variant: 'destructive',
       });
     }
-  }
+  }));
   // Research changes what grounds the next request, so say so.
   if (added > 0) {
     toast({

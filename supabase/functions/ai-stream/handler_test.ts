@@ -109,8 +109,7 @@ Deno.test("streaming Ask forwards the shared prompt and returns provider SSE", a
             confidence: 0.96,
             probabilities: {
               "anthropic/claude-haiku-5.5": 0.96,
-              "openai/gpt-6-luna": 0.02,
-              "meta/muse-spark-1.3-contributor": 0.02,
+              "openai/gpt-6-luna": 0.04,
             },
           },
         },
