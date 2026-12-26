@@ -534,10 +534,9 @@ export async function handleRequest(req: Request): Promise<Response> {
         // POST /admin?action=grant-trial - Gift a trial / pro extension to a user
         if (action === "grant-trial" && req.method === "POST") {
             const body = await req.json();
-            const { userId, days = 30, dailyLimit, notes } = body as {
+            const { userId, days = 30, notes } = body as {
                 userId?: string;
                 days?: number;
-                dailyLimit?: number;
                 notes?: string;
             };
 
@@ -553,15 +552,22 @@ export async function handleRequest(req: Request): Promise<Response> {
             const now = new Date();
             const trialEndsAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
+            // Pro from a promo or demo code lives in these two columns, so a gift
+            // leaves them alone while that Pro still runs. The trial runs beside it
+            // and only matters if it ends later.
+            const { data: current, error: currentError } = await supabase
+                .from("user_settings")
+                .select("subscription_tier, grace_period_ends_at")
+                .eq("user_id", userId)
+                .maybeSingle();
+            if (currentError) throw currentError;
+            const keepsPro = current?.subscription_tier === "pro" && Date.parse(current.grace_period_ends_at ?? "") > now.getTime();
+
             const updatePayload: Record<string, unknown> = {
                 user_id: userId,
-                subscription_tier: "trial",
                 trial_ends_at: trialEndsAt.toISOString(),
-                grace_period_ends_at: null,
+                ...(keepsPro ? {} : { subscription_tier: "trial", grace_period_ends_at: null }),
             };
-            if (Number.isInteger(dailyLimit) && (dailyLimit as number) > 0) {
-                updatePayload.daily_limit_override = dailyLimit;
-            }
 
             await assertCurrentAdmin(user.id);
             const { error: updateError } = await supabase
@@ -591,9 +597,8 @@ export async function handleRequest(req: Request): Promise<Response> {
             return jsonResponse({
                 success: true,
                 user_id: userId,
-                subscription_tier: "trial",
+                subscription_tier: keepsPro ? "pro" : "trial",
                 trial_ends_at: trialEndsAt.toISOString(),
-                daily_limit_override: updatePayload.daily_limit_override ?? null,
             }, 200, corsHeaders);
         }
 
