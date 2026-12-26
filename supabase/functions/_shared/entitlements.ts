@@ -61,7 +61,7 @@ export function parseQuotaSessionKey(value: unknown): string | null {
 }
 
 export interface SubscriptionInfo {
-  tier: string; // 'trial' | 'pro' | 'legacy_free' | 'expired'
+  tier: string; // 'trial' | 'pro' | 'expired'
   /** The resolved state the Settings card shows too; see billing-state.ts. */
   state: BillingStateName;
   /** Why an account without access is refused; null while it has access. */
@@ -92,8 +92,6 @@ export async function consumeDailyQuota(userId: string, quotaKey: string, limit:
 }
 
 export async function getSubscriptionInfo(userId: string): Promise<SubscriptionInfo> {
-  // `*` so a function deployed before 20261023020000 (payment_failed_at) reads
-  // the columns that exist instead of failing every request.
   const [{ data: user }, { data: subscriptions, error }] = await Promise.all([
     supabase
       .from("user_settings")
@@ -308,14 +306,7 @@ export async function checkRateLimit(userId: string | null, model?: ModelSelecti
         p_units: units,
         p_weekly_cap_usd: weeklyBudgetUsd,
       });
-    let { data: quota, error: quotaError } = await reserve(session);
-    // A database without 20261022220000_ai_quota_sessions.sql (functions
-    // deployed before the migration) charges per call, as before.
-    if (session && quotaError && isMissingFunction(quotaError)) {
-      console.warn("[RATE LIMIT] Session quota ledger missing; charging per call");
-      session = undefined;
-      ({ data: quota, error: quotaError } = await reserve(undefined));
-    }
+    const { data: quota, error: quotaError } = await reserve(session);
 
     if (quotaError) {
       console.error("[RATE LIMIT] Quota reservation failed:", quotaError);
@@ -394,11 +385,6 @@ export async function refundQuotaReservation(userId: string, reservation: Pick<R
     console.error("[RATE LIMIT] Quota refund failed:", err);
     return false;
   }
-}
-
-/** PostgREST's "function not found" (PGRST202), or Postgres's undefined_function. */
-function isMissingFunction(error: { code?: string }): boolean {
-  return error.code === "PGRST202" || error.code === "42883";
 }
 
 // ai_requests.error_code holds a short code the admin views can group by.

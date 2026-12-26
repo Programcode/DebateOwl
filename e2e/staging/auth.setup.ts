@@ -83,7 +83,6 @@ function parseLoginResponse(value: unknown): { email: string; tokenHash: string 
 
 async function installSession(page: import('@playwright/test').Page, session: Session, email: string) {
   await page.addInitScript(({ authSession, testEmail }) => {
-    localStorage.setItem('debate-supabase-env', 'staging');
     localStorage.setItem('debate-auth-staging', JSON.stringify(authSession));
     localStorage.setItem('debate-staging-e2e-email', testEmail);
     localStorage.setItem('debate-trainer-settings', JSON.stringify({
@@ -106,7 +105,6 @@ setup('authenticate with the protected staging demo code', async ({ page }) => {
     body: JSON.stringify({
       code: config.demoCode,
       browserFingerprint: `playwright-staging-${Date.now()}`,
-      redirectTo: `${config.baseUrl}/app`,
     }),
   });
   if (!response.ok) {

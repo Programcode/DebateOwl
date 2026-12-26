@@ -220,18 +220,6 @@ async function persistMigratedFeatureConfigs(
   }
 }
 
-/**
- * A rehydrate that finishes after sign-in must not restore another account's
- * model choices. Settings saved before an owner was recorded stay
- * only until this account is bound.
- */
-export function mergePersistedSettingsState(persistedState: unknown, currentState: SettingsState): SettingsState {
-  const saved = persistedState && typeof persistedState === 'object' ? persistedState as Partial<SettingsState> : {};
-  const savedOwner = typeof saved.ownerUserId === 'string' ? saved.ownerUserId : null;
-  if (currentState.ownerUserId && savedOwner !== currentState.ownerUserId) return currentState;
-  return { ...currentState, ...saved, ownerUserId: savedOwner ?? currentState.ownerUserId };
-}
-
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
@@ -379,7 +367,6 @@ export const useSettingsStore = create<SettingsState>()(
       // v3 drops a system prompt and a wiki research switch the app no longer has. Left
       // in, they would be saved again and stay after another account signs in.
       version: 3,
-      merge: mergePersistedSettingsState,
       migrate: (persistedState) => {
         const { customSystemPrompt, wikiResearchEnabled, ...saved } = asRecord(persistedState) ?? {};
         return saved;

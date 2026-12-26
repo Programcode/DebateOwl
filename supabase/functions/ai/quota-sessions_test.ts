@@ -70,7 +70,6 @@ function install() {
         if (name === "consume_ai_quota") return json([{ allowed: true, current_count: 1, denied_by: null }]);
         if (name === "claim_ai_session_quota") {
           // A database the session migration has not reached yet.
-          if (harness.claim.missing) return json({ code: "PGRST202", message: "Could not find the function public.claim_ai_session_quota" }, 404);
           return json([harness.claim]);
         }
         if (name === "refund_daily_quota") return json(0);

@@ -39,7 +39,7 @@ If Actions jobs fail within 2 to 5 seconds with no runner and no logs, Actions i
 
 ## Frontend hosting on Vercel
 
-Vercel builds and serves the frontend from the Git repository. A push to `main` deploys both projects: `debate-navigator` to `https://debateowl.com` (the previous domain, `https://debate.pi-stack.org`, 301s there with the path and query kept; see `vercel.json`; `https://www.debateowl.com` redirects to the apex through the project's Domains setting, not `vercel.json`, also keeping the path and query), and `debatelab-staging` to `https://debatelab-staging.vercel.app`. Any other branch waits for an explicit preview (see [Opt-in previews](#opt-in-previews)). For a staging-pinned preview on the tailnet, use `npm run dev:preview` (see [development.md](development.md#preview-on-the-tailnet)). The production canary runs after each push to `main`, once Vercel reports the commit's `debate-navigator` production deployment.
+Vercel builds and serves the frontend from the Git repository. A push to `main` deploys `debate-navigator` to `https://debateowl.com` (the previous domain, `https://debate.pi-stack.org`, 301s there with the path and query kept; see `vercel.json`; `https://www.debateowl.com` redirects to the apex through the project's Domains setting, not `vercel.json`, also keeping the path and query). The staging site, `https://debatelab-staging.vercel.app`, is a separate project that is not connected to Git; the VPS staging sync deploys it at most every 3 hours ([staging.md](staging.md#how-it-stays-in-sync)), so that merges don't use up the 100 deploys a day both projects share. Any other branch waits for an explicit preview (see [Opt-in previews](#opt-in-previews)). For a staging-pinned preview on the tailnet, use `npm run dev:preview` (see [development.md](development.md#preview-on-the-tailnet)). The production canary runs after each push to `main`, once Vercel reports the commit's `debate-navigator` production deployment, and fails at once when Vercel refuses to deploy the commit. After a refusal for the daily limit, the next merge once the limit resets ships everything waiting.
 
 [`vercel.json`](../vercel.json) owns:
 
@@ -117,19 +117,15 @@ Staging is project `brifeyypjauyusmkptkx` ("DebateOwl Staging"). Production is `
 
 Before a production backend deploy, check that the commit's `staging-sync` status is green and that `Protected staging E2E` passed for it. The daily run may not have reached that commit yet; dispatch it with `gh workflow run staging-e2e.yml --ref main` and wait for the result. Then follow [Supabase changes](#supabase-changes) with the list of migrations and functions that `npm run backend:status` reports for production.
 
-## Switching the frontend to staging
+## Which project a build uses
 
-[`src/lib/supabase/env.ts`](../src/lib/supabase/env.ts) reads the `debate-supabase-env` localStorage key once at startup. The value `staging` selects staging, and anything else selects production. Each project keeps its own auth session under `debate-auth-<env>`.
+A build uses production unless it is pinned with the `VITE_SUPABASE_ENV` build variable (`production` or `staging`; any other non-empty value fails the build). [`src/lib/supabase/env.ts`](../src/lib/supabase/env.ts) reads it. The live site cannot be switched to staging. To use staging, open a build pinned to it: the staging Vercel project, a requested preview (see [Opt-in previews](#opt-in-previews)), or `npm run dev:preview`. Every page of such a build shows a **Staging backend** strip, which publishes its height as `--staging-banner-height` so the landing navigation and app header sit below it. Each project keeps its own auth session under `debate-auth-<env>`.
 
-Admins see a **Developer** card in Settings that signs out, sets the key, and reloads. The app's persisted stores are shared by both projects, so the switch also clears this project's stored session, its Google token, and all user-specific local data, including saved results and form drafts. It waits at most 4 seconds for the sign-out request, so an unresponsive project cannot block it. Other open tabs clear their own session storage, including their Google token, and reload as soon as the key changes, so no tab keeps talking to the old project while sharing stores with the new one. The strip publishes its height as `--staging-banner-height`, and the landing navigation and app header sit below it. While staging is active, every page shows a staging strip with **Switch to production**, and the Settings card is shown to everyone. A new staging session starts signed out, and an admin on production may not be an admin on staging, so the way back cannot depend on that role. The switch is a convenience, not an access control. Staging RLS and its separate user accounts are the boundary.
-
-A build can pin one project with the `VITE_SUPABASE_ENV` build variable (`production` or `staging`; any other non-empty value fails the build). A pinned build ignores the localStorage key, hides the Settings card and the strip's **Switch to production** button, and does not reload when another tab switches. The strip still shows on a pinned staging build. The staging Vercel project uses this so a requested preview is pinned to staging; see [Opt-in previews](#opt-in-previews).
-
-The switch only works while the `connect-src` directive in [`vercel.json`](../vercel.json) allows the staging project origin. It lists exactly the two project origins from [`src/lib/supabase/projects.ts`](../src/lib/supabase/projects.ts), and `src/test/vercel-deployment-config.test.ts` fails if they drift apart. The same file is deployed to production and to `debatelab-staging`, and an unpinned production preview can still select staging, so the staging origin stays in the production site's CSP.
+The same [`vercel.json`](../vercel.json) is deployed to production and to `debatelab-staging`, so its `connect-src` lists both project origins from [`src/lib/supabase/projects.ts`](../src/lib/supabase/projects.ts), and `src/test/vercel-deployment-config.test.ts` fails if they drift apart.
 
 ## Opt-in previews
 
-A push to a branch other than `main` does not deploy. Both Vercel projects read this `vercel.json`, so neither builds a preview on its own. There is no long-lived staging git branch: `debatelab-staging`'s production deployment tracks `main` and stays at `https://debatelab-staging.vercel.app`.
+A push to a branch other than `main` does not deploy. Neither Vercel project builds a preview on its own. There is no long-lived staging git branch: `debatelab-staging`'s production deployment follows `main` through the VPS sync and stays at `https://debatelab-staging.vercel.app`.
 
 Request a preview only when a real UI change needs a hosted URL. `npm run dev:preview` and the `verify-debatelab` skill do not spend a Vercel deployment.
 
@@ -140,16 +136,16 @@ npx vercel link --yes --non-interactive --scope adam-gaborjanis-projects --proje
 npx vercel deploy --yes --non-interactive --scope adam-gaborjanis-projects
 ```
 
-Leave off `--prod`. Do not run `vercel --yes` before the link: the first deployment of a new project is production. The command above is one preview on `debatelab-staging`, pinned to staging by that project's `VITE_SUPABASE_ENV`. Linking `debate-navigator` instead builds a preview with no `VITE_SUPABASE_ENV`, so it uses production data unless the saved toggle says staging. One preview is enough, and the staging project is the one to use unless the change needs production data.
+Leave off `--prod`. Do not run `vercel --yes` before the link: the first deployment of a new project is production. The command above is one preview on `debatelab-staging`, pinned to staging by that project's `VITE_SUPABASE_ENV`. Linking `debate-navigator` instead builds a preview with no `VITE_SUPABASE_ENV`, so it uses production data. One preview is enough, and the staging project is the one to use unless the change needs production data.
 
-Adam can do the same from the Vercel dashboard: Create Deployment, pick the branch, leave the target as Preview. That needs no project setting change.
+The Vercel dashboard's Create Deployment works only for `debate-navigator`, because `debatelab-staging` is not connected to Git. `vercel git connect` would reconnect it, and every merge would then deploy twice again.
 
 A commit message cannot turn a deployment back on. `git.deploymentEnabled` is decided before a build exists, which is what keeps the skipped push off the daily cap. An Ignored Build Step (`ignoreCommand`) runs only after a deployment is created, and that skip still counts, so this repo does not use one.
 
 The preview hosts are unchanged:
 
-- `debate-navigator` (the production Vercel project) builds previews with no `VITE_SUPABASE_ENV`, so they use production unless the saved toggle says staging. Production's Auth redirect allowlist must include `https://debate-navigator-*-adam-gaborjanis-projects.vercel.app/**` for Google sign-in to return to the preview.
-- `debatelab-staging` builds the same repository with `VITE_SUPABASE_ENV=staging`. Staging's Auth redirect allowlist must include `https://debatelab-staging-*-adam-gaborjanis-projects.vercel.app/**`. Its production deployment tracks `main`.
+- `debate-navigator` (the production Vercel project) builds previews with no `VITE_SUPABASE_ENV`, so they use production. Production's Auth redirect allowlist must include `https://debate-navigator-*-adam-gaborjanis-projects.vercel.app/**` for Google sign-in to return to the preview.
+- `debatelab-staging` builds the same repository with `VITE_SUPABASE_ENV=staging`. Staging's Auth redirect allowlist must include `https://debatelab-staging-*-adam-gaborjanis-projects.vercel.app/**`. Its production deployment follows `main` through the VPS sync.
 
 Edge Function CORS and the demo-code sign-in redirect accept these hosts through `isAllowedOrigin()` in [`supabase/functions/_shared/cors.ts`](../supabase/functions/_shared/cors.ts). Previews can call functions only after both projects run a function build that includes it.
 

@@ -1246,23 +1246,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
   from { opacity: 1; }
 }
 
-/* The one-time welcome (DebateOwlIntro.tsx): the disc lands, then the owl rises into it. */
-.owl-intro-disc {
-  animation: owl-fade 200ms linear, owl-intro-disc 480ms var(--do-ease-overshoot);
-}
-
-.owl-intro-rise {
-  animation: owl-fade 200ms linear 150ms backwards, owl-intro-rise 480ms var(--do-ease-overshoot) 150ms backwards;
-}
-
-@keyframes owl-intro-disc {
-  from { transform: scale(0.6); }
-}
-
-@keyframes owl-intro-rise {
-  from { transform: translateY(36px); }
-}
-
 /* A Crossfire turn that just arrived. */
 .turn-enter {
   animation: turn-enter 150ms var(--motion-ease-out-strong);

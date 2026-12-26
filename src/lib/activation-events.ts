@@ -102,11 +102,6 @@ export function captureTrialStarted(user: ActivationUser, tier: string, now = Da
   return captureOncePerAccount('trial_started', user.id);
 }
 
-/** The welcome closed (Got it, Esc, or the backdrop). */
-export function captureWelcomeCompleted(accountId: string | null | undefined): void {
-  captureOncePerAccount('welcome_completed', accountId);
-}
-
 export type PaywallReason =
   | 'limit_reached'
   | 'weekly_budget_reached'
