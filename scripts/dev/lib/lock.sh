@@ -4,8 +4,8 @@
 #
 # Usage:
 #   source lib/lock.sh
-#   lock_acquire "$HOME/.superset/some.lock" 30
-#   trap 'lock_release "$HOME/.superset/some.lock"' EXIT
+#   lock_acquire "$DEV_STATE_DIR/some.lock" 30
+#   trap 'lock_release "$DEV_STATE_DIR/some.lock"' EXIT
 DEBATELAB_LOCK_HELPER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lock.py"
 
 lock_acquire() {

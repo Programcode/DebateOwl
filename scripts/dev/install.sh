@@ -4,7 +4,7 @@
 # no extra 835 MB per worktree). A new lockfile runs `npm ci` once and becomes
 # the next snapshot. To rebuild one, delete ~/.cache/debatelab-node-modules.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 # macOS cp cannot hard-link a tree.
 if [ "$(uname)" != Linux ]; then exec npm ci; fi

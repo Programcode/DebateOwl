@@ -26,7 +26,7 @@ npm run test:collaboration
 Run the complete local database/Auth/browser lifecycle under the repository lock with:
 
 ```sh
-./.superset/db-gate.sh
+scripts/dev/db-gate.sh
 ```
 
 This service has no production deployment in Milestone 1.

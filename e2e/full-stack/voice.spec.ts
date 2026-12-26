@@ -2,7 +2,7 @@ import { admin, chooseForMotion, expect, fake, MARK, providerCall, stackReady, t
 import { say, spokenByBrowser, stubSpeech } from "../helpers/voice";
 import { readAIResponse } from "../helpers/ai-response";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 // The real ai and voice Edge Functions with no ElevenLabs key, which is how
 // the stack runs until an operator adds one. The recogniser and the browser

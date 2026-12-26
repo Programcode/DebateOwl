@@ -75,7 +75,7 @@ describe('Anthropic BYOK only', () => {
     const verify = read('.claude/skills/verify-debatelab/bin/verify.sh');
     expect(verify).toMatch(/^LIVE_MODEL="\$\{VERIFY_LIVE_MODEL:-anthropic\/[^}]+\}"$/m);
     expect(verify).toMatch(/case "\$LIVE_MODEL" in anthropic\/\*\) ;; \*\)/);
-    const gate = read('.superset/db-gate.sh');
+    const gate = read('scripts/dev/db-gate.sh');
     expect(gate).toMatch(/^LIVE_MODEL="\$\{LIVE_MODEL:-anthropic\/[^}]+\}"/m);
     expect(gate).toMatch(/case "\$LIVE_MODEL" in anthropic\/\*\|as-requested\) ;; \*\)/);
     const proxy = read('e2e/full-stack/fake-openrouter.mjs');

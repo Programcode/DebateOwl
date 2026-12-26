@@ -1,7 +1,7 @@
 import { admin, createDemoUser, deleteDemoUser, expect, expectResult, MARK, providerCall, signIn, stackReady, startDebate, test } from "./stack";
 import type { Page } from "@playwright/test";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 async function addSource(page: Page, title: string, content: string) {
   await page.getByRole("button", { name: "Add source" }).click();

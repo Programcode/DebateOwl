@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verification harness for DebateLab: a long-lived copy of .superset/db-gate.sh
+# Verification harness for DebateLab: a long-lived copy of scripts/dev/db-gate.sh
 # without the test runs. It starts local Supabase, every Edge Function, the fake
 # OpenRouter provider, and a Vite client pinned to the local stack, then holds
 # the shared stack lock until `down`.
@@ -27,9 +27,9 @@ set -euo pipefail
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
 cd "$REPO"
-source "$REPO/.superset/lib/lock.sh"
-source "$REPO/.superset/lib/slot.sh"
-source "$REPO/.superset/lib/supabase-cli.sh"
+source "$REPO/scripts/dev/lib/lock.sh"
+source "$REPO/scripts/dev/lib/slot.sh"
+source "$REPO/scripts/dev/lib/supabase-cli.sh"
 use_pinned_supabase_cli "$REPO"
 
 VERIFY_ROOT="$REPO/.verify"
@@ -201,7 +201,7 @@ cmd_up() {
   [ -n "$mailer_host" ] || { say "Local Mailpit container is unavailable"; false; }
 
   LOCAL_SERVICE_ROLE_KEY="$service_key" LOCAL_MAILER_HOST="$mailer_host" \
-    node scripts/workspace-test-env.mjs .superset/workspace-test.env "$STATE_DIR/function.env"
+    node scripts/workspace-test-env.mjs scripts/dev/workspace-test.env "$STATE_DIR/function.env"
   if [ "$live" = true ]; then
     # printf is a builtin, so keys never reach a process list or log.
     grep -vE '^(OPENROUTER_API_KEY|EXA_API_KEY)=' "$STATE_DIR/function.env" >"$STATE_DIR/function.env.next"
@@ -223,7 +223,7 @@ cmd_up() {
       printf 'LOCAL_SUPABASE_SERVICE_ROLE_KEY=%s\n' "$service_key"
       printf 'FAKE_OPENROUTER_URL=%s\n' "http://127.0.0.1:$FAKE_PORT"
       printf 'WORKSPACE_TEST_MAILER_URL=%s\n' "$mailer_url"
-      printf 'DEMO_CODE_PEPPER=%s\n' "$(sed -n 's/^DEMO_CODE_PEPPER=//p' .superset/workspace-test.env)"
+      printf 'DEMO_CODE_PEPPER=%s\n' "$(sed -n 's/^DEMO_CODE_PEPPER=//p' scripts/dev/workspace-test.env)"
       printf 'COLLABORATION_PORT=%s\n' "$COLLAB_PORT"
       printf 'SUPABASE_DB_URL=%s\n' "$db_url"
       printf 'PLAYWRIGHT_BASE_URL=%s\n' "$APP_ORIGIN"
@@ -309,7 +309,7 @@ cmd_doctor() {
     local proxy_env; proxy_env="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_PROVIDER" 2>/dev/null || true)"
     check "provider proxy forwards to real OpenRouter" "grep -qx 'UPSTREAM=https://openrouter.ai/api' <<<\"\$proxy_env\""
     check "every chat call is pinned to $LIVE_MODEL" "grep -qx 'LIVE_MODEL=$LIVE_MODEL' <<<\"\$proxy_env\""
-    check "Edge Functions hold a real OpenRouter key (not the placeholder)" "! grep -qxF \"\$(grep '^OPENROUTER_API_KEY=' .superset/workspace-test.env)\" '$STATE_DIR/function.env'"
+    check "Edge Functions hold a real OpenRouter key (not the placeholder)" "! grep -qxF \"\$(grep '^OPENROUTER_API_KEY=' scripts/dev/workspace-test.env)\" '$STATE_DIR/function.env'"
     check "Edge Functions hold an Exa key" "grep -q '^EXA_API_KEY=.' '$STATE_DIR/function.env'"
     say "info live calls used: $(node -e 'const s=JSON.parse(process.argv[1]); process.stdout.write(`${s.upstreamCalls}/${s.maxUpstreamCalls}`)' "$stats" 2>/dev/null || echo '?')"
   else
