@@ -41,6 +41,7 @@ In the last round the judges counted 17 serious source errors in the shipped ver
 
 Learned on the way:
 
+- Sonnet 5.6 as the planner reasoned for about 1,200 tokens at low effort. On the same four motions the first text took 17.7 s instead of 9.8 and the case 23.5 s instead of 18.1, so the plan stays on Sonnet 5.5. Its cases were not judged.
 - Holding a writer to a strict JSON schema while its reasoning is off put stray markup or a second version of the sentence at the end of 5 of 20 opening hooks. As plain JSON it was 0 of 24.
 - Word limits in a planning prompt make Haiku count words in its reasoning: up to 5,000 tokens for a plan of 1,200.
 - R2 speeches already use a plan of their own (`supabase/functions/ai/r2-case.ts`) and still take about 45 s. The Conclusor's one call takes about 17 s. Neither changed.

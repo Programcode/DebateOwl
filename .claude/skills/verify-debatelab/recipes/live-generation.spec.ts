@@ -90,7 +90,7 @@ test("live-planned: without Pro, one Sonnet call plans the case and four Haiku c
   await evidence.shot("02-finished-case");
   if (!LIVE) {
     const models = (await providerCalls()).filter((call) => call.feature === "generate").map((call) => call.model).sort();
-    expect(models).toEqual([...Array<string>(4).fill("anthropic/claude-haiku-5.5"), "anthropic/claude-sonnet-5.6"]);
+    expect(models).toEqual([...Array<string>(4).fill("anthropic/claude-haiku-5.5"), "anthropic/claude-sonnet-5.5"]);
   }
 });
 

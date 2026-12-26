@@ -8,6 +8,7 @@ import {
 } from "../_shared/cost.ts";
 import {
   type CallEffort,
+  CASE_PLANNER,
   getModelCatalogEntry,
   type ModelCatalogEntry,
 } from "../_shared/model-catalog.ts";
@@ -35,7 +36,7 @@ import { openRouterProviderOptions, providerRequestError, warnIfClaudeNotByok } 
 export const OPENROUTER_PROVIDER: Provider = "openrouter";
 
 export function modelForRequest(model: string): ModelCatalogEntry {
-  const entry = getModelCatalogEntry(model);
+  const entry = model === CASE_PLANNER.id ? CASE_PLANNER : getModelCatalogEntry(model);
   if (!entry) throw new Error("Unsupported model or provider combination");
   return entry;
 }

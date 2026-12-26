@@ -48,11 +48,16 @@ export const DEFAULT_PRO_MODEL = "anthropic/claude-opus-5.6" as const;
 export const BACKGROUND_MODEL: ModelId = "anthropic/claude-haiku-5.5";
 export const BACKGROUND_REASONING_EFFORT: ReasoningEffort = "low";
 
-// The short plan a case is written from (ai/planned-case.ts). Sonnet at low
-// effort plans in about 8 s without hidden reasoning; Haiku needed 14-18 s, and
-// blind judges preferred today's cases to the ones it planned. It adds about
-// $0.04 to a case (scripts/case-speed/README.md).
-export const CASE_PLAN_MODEL: ModelId = "anthropic/claude-sonnet-5.6";
+// The short plan a case is written from (ai/planned-case.ts). Not a model
+// anyone can pick, so it is not in the catalog: Sonnet 5.5 at low effort
+// plans in about 8 s without hidden reasoning. Sonnet 5.6 reasoned for more than
+// half of its plan and kept the first words back another 7 s; Haiku's plans
+// lost to today's cases (scripts/case-speed/README.md). It adds about $0.04 to
+// a case.
+export const CASE_PLANNER = {
+  id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", maxTokens: 128_000, isProOnly: true, supportedEfforts: ["low", "medium", "high"],
+} as const satisfies ModelCatalogEntry;
+export const CASE_PLAN_MODEL = CASE_PLANNER.id;
 
 // Retired catalog IDs that older clients (an installed PWA, a saved setting)
 // may still send. Both the server and the settings store resolve them here.
