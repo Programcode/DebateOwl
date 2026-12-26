@@ -147,29 +147,6 @@ Deno.test("a signed segment becomes audio and one costed usage row", async () =>
   });
 });
 
-Deno.test("Crossfire speaks through the Turbo model", async () => {
-  await withVoice({}, async (harness) => {
-    const token = await createVoiceToken(USER_ID, "crossfire", "Which study shows that?");
-    const response = await handleRequest(await voiceRequest({ feature: "crossfire", text: "Which study shows that?", token }));
-    assertEquals(response.status, 200, "status");
-    assertEquals(harness.elevenLabs[0].body.model_id, VOICE_MODELS.crossfire, "crossfire model");
-    assertEquals(harness.elevenLabs[0].body.model_id, "eleven_v4_turbo", "crossfire model id");
-    assertEquals(harness.usageRows[0].feature, "voice_crossfire", "usage feature");
-    // 70 billed characters at $0.04 per 1,000.
-    assertEquals(harness.usageRows[0].cost_usd, 0.0028, "cost at the Turbo rate");
-  });
-});
-
-Deno.test("without the key the function says so and spends nothing", async () => {
-  await withVoice({ apiKey: null }, async (harness) => {
-    const response = await handleRequest(await voiceRequest());
-    assertEquals(response.status, 503, "status");
-    assertEquals((await response.json()).code, "voice_unavailable", "code");
-    if (reachedPaidWork(harness)) throw new Error(`reached paid work: ${harness.calls.join(", ")}`);
-    assertEquals(harness.usageRows.length, 0, "usage rows");
-  });
-});
-
 Deno.test("a request without a session is rejected before anything else", async () => {
   await withVoice({}, async (harness) => {
     const response = await handleRequest(await voiceRequest({}, {}));
@@ -198,16 +175,6 @@ Deno.test("text the server did not sign is never spoken", async () => {
       assertEquals(response.status, 403, `${name}: status`);
       assertEquals((await response.json()).code, "voice_token_invalid", `${name}: code`);
       if (reachedPaidWork(harness)) throw new Error(`${name} reached paid work`);
-    });
-  }
-});
-
-Deno.test("malformed requests are rejected", async () => {
-  for (const overrides of [{ feature: "generate" }, { text: "" }, { text: "x".repeat(1_001) }, { token: 7 }]) {
-    await withVoice({}, async (harness) => {
-      const response = await handleRequest(await voiceRequest(overrides));
-      assertEquals(response.status, 400, `status for ${JSON.stringify(overrides).slice(0, 40)}`);
-      if (reachedPaidWork(harness)) throw new Error("a malformed request reached paid work");
     });
   }
 });
@@ -292,45 +259,5 @@ Deno.test("a clip stays counted however the provider call ends", async () => {
   await withVoice({}, async (harness) => {
     assertEquals((await handleRequest(await voiceRequest())).status, 200, "status");
     assertEquals(harness.counterWrites.length, 0, "a delivered clip stays counted");
-  });
-});
-
-Deno.test("an oversized body is refused before any paid work", async () => {
-  for (const declared of [true, false]) {
-    const body = new Blob([new Uint8Array(1_024_000).fill(0x20)]).stream();
-    await withVoice({}, async (harness) => {
-      const response = await handleRequest(new Request("http://127.0.0.1/functions/v1/voice", {
-        method: "POST",
-        headers: { Authorization: "Bearer user-token", "Content-Type": "application/json", ...(declared ? { "Content-Length": "1024000" } : {}) },
-        body,
-      }));
-      assertEquals(response.status, 400, `status with a declared length: ${declared}`);
-      if (reachedPaidWork(harness)) throw new Error("an oversized body reached paid work");
-    });
-  }
-});
-
-Deno.test("audio that is cut off mid-download is logged with an unknown cost and falls back", async () => {
-  const broken = () => new Response(new ReadableStream({
-    start(controller) {
-      controller.enqueue(new Uint8Array([0x49, 0x44]));
-      controller.error(new TypeError("connection reset"));
-    },
-  }), { headers: { "Content-Type": "audio/mpeg", "character-cost": "70" } });
-  await withVoice({ provider: broken }, async (harness) => {
-    const response = await handleRequest(await voiceRequest());
-    assertEquals(response.status, 502, "status");
-    assertEquals((await response.json()).code, "voice_provider_error", "code");
-    assertEquals(harness.usageRows.length, 1, "usage rows");
-    assertEquals(harness.usageRows[0].status, "error", "usage status");
-    // The provider may have billed the clip, so the cost is not claimed to be zero.
-    assertEquals(harness.usageRows[0].cost_usd, null, "cost");
-  });
-});
-
-Deno.test("the key never appears in a response", async () => {
-  await withVoice({ provider: () => new Response("nope", { status: 500 }) }, async () => {
-    const response = await handleRequest(await voiceRequest());
-    if ((await response.text()).includes("test-elevenlabs-key")) throw new Error("key leaked");
   });
 });

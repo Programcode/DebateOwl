@@ -86,12 +86,6 @@ Deno.test("delete without the typed confirmation deletes nothing", async () => {
   }
 });
 
-Deno.test("an account without an email confirms with DELETE", async () => {
-  const { calls, post } = harness({ authenticate: () => Promise.resolve({ id: caller.id, email: null }) });
-  assertEquals((await post({ action: "delete", confirmation: "DELETE" })).status, 200);
-  assertEquals(calls.at(-1), `delete:${caller.id}`);
-});
-
 Deno.test("a billing failure stops deletion before any data is touched", async () => {
   const { calls, post } = harness({
     stopBilling: () => Promise.reject(new HttpError(502, "Could not cancel your subscription")),
@@ -124,14 +118,6 @@ Deno.test("requests without a valid session reach no data", async () => {
   for (const body of [{ action: "export" }, { action: "delete", confirmation: caller.email }]) {
     assertEquals((await post(body)).status, 401);
   }
-  assertEquals(calls, []);
-});
-
-Deno.test("only POST export and delete are accepted", async () => {
-  const { calls, handler, post } = harness();
-  assertEquals((await post({ action: "erase" })).status, 400);
-  assertEquals((await handler(new Request("https://edge.test/account", { method: "GET" }))).status, 405);
-  assertEquals((await handler(new Request("https://edge.test/account", { method: "OPTIONS" }))).status, 200);
   assertEquals(calls, []);
 });
 

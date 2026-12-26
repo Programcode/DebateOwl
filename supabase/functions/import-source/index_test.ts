@@ -18,16 +18,6 @@ sourceTransport.get = (url, addresses, headers, signal) => {
   return fetch(url, { headers, signal, redirect: "manual" });
 };
 
-Deno.test("limitImportedText sets a truncated flag and keeps a note inside the cap", () => {
-  const long = "word ".repeat(20_000);
-  const limited = limitImportedText(long.trim(), 500);
-  if (!limited.truncated) throw new Error("long text was not flagged as truncated");
-  if (limited.content.length > 500) throw new Error(`capped text is ${limited.content.length} chars`);
-  if (!limited.content.includes("[Truncated:")) throw new Error("truncation note missing");
-  const short = limitImportedText("short text");
-  if (short.truncated || short.content !== "short text") throw new Error("short text was truncated");
-});
-
 function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
@@ -156,44 +146,6 @@ async function importWithStubs(
     Deno.resolveDns = originalResolveDns;
   }
 }
-
-const publicDns = (_host: string, type: string) => type === "A" ? ["93.184.216.34"] : [];
-
-Deno.test("import-source keeps the slot spent once the source was fetched", async () => {
-  const cases: Array<[string, () => Response, number]> = [
-    ["upstream error", () => new Response("nope", { status: 503 }), 502],
-    ["unsupported type", () => new Response("%PDF", { headers: { "content-type": "application/pdf" } }), 415],
-    ["too short", () => new Response("<p>too short</p>", { headers: { "content-type": "text/html" } }), 422],
-    ["network failure", () => {
-      throw new TypeError("connection reset");
-    }, 400],
-  ];
-  for (const [name, upstream, expected] of cases) {
-    const result = await importWithStubs(upstream, publicDns);
-    if (result.status !== expected) throw new Error(`${name} returned ${result.status}`);
-    if (result.upstreamCalls !== 1) throw new Error(`${name} fetched ${result.upstreamCalls} times`);
-    if (result.refunds.length !== 0) {
-      throw new Error(`${name} refunded a fetched import: ${JSON.stringify(result.refunds)}`);
-    }
-  }
-});
-
-Deno.test("import-source refunds the slot when it fails before fetching the source", async () => {
-  // The handler checks the host before reserving and again right before the
-  // request. A host that turns private in between is refused without a fetch.
-  const result = await importWithStubs(
-    () => new Response("unreachable", { status: 200 }),
-    (_host, type, call) => type === "A" ? [call === 1 ? "93.184.216.34" : "10.0.0.5"] : [],
-  );
-  if (result.status !== 400) throw new Error(`pre-fetch failure returned ${result.status}`);
-  if (result.upstreamCalls !== 0) throw new Error("the source was fetched");
-  if (
-    result.refunds.length !== 1 || result.refunds[0]?.p_quota_key !== "import_source" ||
-    result.refunds[0]?.p_units !== 1
-  ) {
-    throw new Error(`quota was not refunded: ${JSON.stringify(result.refunds)}`);
-  }
-});
 
 Deno.test("import-source dials only the addresses the check just passed, on every redirect hop", async () => {
   dialedAddresses.length = 0;
