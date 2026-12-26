@@ -2,7 +2,7 @@
 // Keeps provider keys server-side and uses SSE for progressive UI rendering.
 
 import { createClient, type User } from "https://esm.sh/@supabase/supabase-js@2.114.0";
-import { getAskModeGuidance } from "../ai/prompt-builder.ts";
+import { getAskModeGuidance } from "../_shared/prompts/ask.ts";
 import { isAskStreamingModeAllowed, validateControlInput } from "../_shared/control-enforcement.ts";
 import { boundPromptSources, buildStreamingAskSystemPrompt, type StreamingAskMaterial } from "../_shared/prompts.ts";
 import { parseDebateContextRequest } from "../_shared/debate-context.ts";
