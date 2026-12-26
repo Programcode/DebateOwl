@@ -27,13 +27,12 @@ import {
   MAX_PROVIDER_RESPONSE_BYTES,
   OPENROUTER_API_URL,
   type JsonOutputSchema,
-  type Provider,
   readResponseText,
 } from "../_shared/research.ts";
 import { withPromptCaching } from "../_shared/prompt-budget.ts";
 import { openRouterProviderOptions, providerRequestError, warnIfClaudeNotByok } from "../_shared/provider-routing.ts";
 
-export const OPENROUTER_PROVIDER: Provider = "openrouter";
+export const OPENROUTER_PROVIDER = "openrouter";
 
 export function modelForRequest(model: string): ModelCatalogEntry {
   const entry = model === CASE_PLANNER.id ? CASE_PLANNER : getModelCatalogEntry(model);
@@ -285,7 +284,6 @@ export function attachMissingUsage(error: unknown, reason: string): unknown {
 }
 
 export async function callAI(
-  provider: Provider,
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
@@ -298,13 +296,13 @@ export async function callAI(
   const replyTokens = REPLY_TOKEN_CAPS[cap];
   const reasoningFloor = REASONING_FLOOR_TOKENS[cap] ?? 0;
   try {
-    return await callAIOnce(provider, model, systemPrompt, messages, reasoningEffort, replyTokens, signal, stream, outputSchema, reasoningFloor);
+    return await callAIOnce(model, systemPrompt, messages, reasoningEffort, replyTokens, signal, stream, outputSchema, reasoningFloor);
   } catch (err) {
     if (err instanceof OutputTruncatedError) {
       console.warn(`[AI] Reply hit its ${cap} cap (${replyTokens} tokens, ${model}, effort ${reasoningEffort}); retrying with ${replyTokens * TRUNCATION_RETRY_FACTOR}`);
       stream?.reset();
       return await retryOnce(err.usage, "truncation_retry", () =>
-        callAIOnce(provider, model, systemPrompt, messages, reasoningEffort, replyTokens * TRUNCATION_RETRY_FACTOR, signal, stream, outputSchema, reasoningFloor)
+        callAIOnce(model, systemPrompt, messages, reasoningEffort, replyTokens * TRUNCATION_RETRY_FACTOR, signal, stream, outputSchema, reasoningFloor)
       );
     }
     if (!(err instanceof InvalidJsonResponseError)) throw attachMissingUsage(err, "call");
@@ -313,7 +311,6 @@ export async function callAI(
     stream?.reset();
     return await retryOnce(err.usage, "repair_retry", () =>
       callAIOnce(
-        provider,
         model,
         `${systemPrompt}\n\nJSON REPAIR INSTRUCTION: Return only valid JSON matching this schema, no prose.`,
         withJsonRepairPrompt(messages),
@@ -379,7 +376,6 @@ export function withJsonRepairPrompt(messages: Array<{ role: string; content: st
 }
 
 export async function callAIOnce(
-  provider: Provider,
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
@@ -390,7 +386,6 @@ export async function callAIOnce(
   outputSchema?: JsonOutputSchema,
   reasoningFloor = 0,
 ): Promise<AIResult> {
-  if (provider !== OPENROUTER_PROVIDER) throw new Error(`Unsupported provider: ${provider}`);
   return await callOpenRouter(
     [{ role: "system", content: systemPrompt }, ...messages],
     model,

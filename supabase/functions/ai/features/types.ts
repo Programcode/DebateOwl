@@ -5,14 +5,15 @@
 import type { NormalizedUsage } from "../../_shared/cost.ts";
 import type { ReasoningEffort } from "../../_shared/model-catalog.ts";
 import type { Feature, PromptSource } from "../../_shared/prompts.ts";
-import type { Provider, ResearchContext, ResearchDeps } from "../../_shared/research.ts";
+import type { ResearchContext, ResearchDeps } from "../../_shared/research.ts";
 import type { SourceAssessment, SourceDecisionCandidate } from "../../_shared/source-decisions.ts";
-import type { AIResult, GenerationStream } from "../provider.ts";
+import type { AIResult, GenerationStream, OPENROUTER_PROVIDER } from "../provider.ts";
 
 export interface FeatureContext {
   req: Request;
   userId: string;
-  provider: Provider;
+  /** What usage rows name; every model call goes through OpenRouter. */
+  provider: typeof OPENROUTER_PROVIDER;
   model: string;
   reasoningEffort: ReasoningEffort;
   /** Caller cancellation combined with the shared request budget. */

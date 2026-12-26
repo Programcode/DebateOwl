@@ -59,7 +59,6 @@ export async function handleCrossfire(ctx: FeatureContext, options: CrossfireHan
     throw new Error(`Crossfire prompt exceeds ${MAX_CROSSFIRE_PROMPT_CHARS} characters`);
   }
   const aiResult = recordMainResult(await callAI(
-    provider,
     model,
     systemPrompt,
     [{ role: "user", content: userPrompt }],

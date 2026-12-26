@@ -12,13 +12,12 @@ import { mergeNormalizedUsage, type NormalizedUsage } from "../_shared/cost.ts";
 import type { CallEffort } from "../_shared/model-catalog.ts";
 import type { ReplyCap } from "../_shared/output-caps.ts";
 import { type R2Plan, r2CounterCount, r2PartInstruction, r2PlanInstruction } from "../_shared/prompts/generate.ts";
-import type { JsonOutputSchema, Provider } from "../_shared/research.ts";
+import type { JsonOutputSchema } from "../_shared/research.ts";
 import { type AIResult, AIResponseValidationError, type GenerationStream } from "./provider.ts";
 
 export const R2_PARTS = 4;
 
 export type CallAI = (
-  provider: Provider,
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
@@ -31,7 +30,6 @@ export type CallAI = (
 
 export interface R2CaseRequest {
   callAI: CallAI;
-  provider: Provider;
   model: string;
   reasoningEffort: CallEffort;
   systemPrompt: string;
@@ -110,13 +108,13 @@ function withUsage(error: unknown, usage: NormalizedUsage | undefined, completed
 }
 
 export async function writeR2Case(request: R2CaseRequest): Promise<AIResult> {
-  const { callAI, provider, model, reasoningEffort, systemPrompt, userPrompt, length, signal, stream } = request;
+  const { callAI, model, reasoningEffort, systemPrompt, userPrompt, length, signal, stream } = request;
   const counterCount = r2CounterCount(length);
   const ask = (instruction: string) => [{ role: "user", content: `${userPrompt}\n\n${instruction}` }];
 
   // The plan is short and decides what each part writes, so it runs at low
   // effort; the parts keep the student's effort for the writing itself.
-  const planResult = await callAI(provider, model, systemPrompt, ask(r2PlanInstruction(counterCount)), "low", "casePlan", signal);
+  const planResult = await callAI(model, systemPrompt, ask(r2PlanInstruction(counterCount)), "low", "casePlan", signal);
   const plan = parseR2Plan(planResult.output, counterCount);
   if (typeof plan === "string") throw new AIResponseValidationError(plan, planResult.usage);
 
@@ -125,7 +123,7 @@ export async function writeR2Case(request: R2CaseRequest): Promise<AIResult> {
   const parts = chunks.map((claims, index): CasePart => {
     const instruction = r2PartInstruction(plan, claims, firstNumber, index + 1, chunks.length, length);
     firstNumber += claims.length;
-    return (partSignal, partStream) => callAI(provider, model, systemPrompt, ask(instruction), reasoningEffort, "caseWriterPart", partSignal, partStream);
+    return (partSignal, partStream) => callAI(model, systemPrompt, ask(instruction), reasoningEffort, "caseWriterPart", partSignal, partStream);
   });
   return await writeCaseParts(parts, signal, stream, planResult.usage);
 }

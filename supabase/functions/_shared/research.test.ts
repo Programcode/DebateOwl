@@ -295,7 +295,6 @@ Deno.test("filtered research retries without domain filters when Exa returns no 
 
   try {
     const result = await deepResearch("federal procurement reform", "United States", {
-      provider: "openrouter",
       model: "test-model",
       reasoningEffort: "low",
       callModel: async () => ({ output: { queries: [] } }),
@@ -352,7 +351,6 @@ Deno.test("research reports every billed Exa call, none for error statuses, and 
   const usages: NormalizedUsage[] = [];
   try {
     await deepResearch("federal procurement reform", "United States", {
-      provider: "openrouter",
       model: "test-model",
       reasoningEffort: "low",
       callModel: async () => ({ output: { queries: [] } }),
@@ -575,7 +573,6 @@ Deno.test("research timeout stays bounded and marks accounting incomplete", asyn
     finishProvider = () => resolve({ output: { queries: [] } });
   });
   await deepResearch("test claim", "", {
-    provider: "openrouter",
     model: "test-model",
     reasoningEffort: "low",
     onTimeout: () => {
@@ -609,7 +606,7 @@ Deno.test("research preserves queries for search while keeping them out of logs"
   }) as typeof fetch;
   try {
     await deepResearch("PRIVATE_CLAIM", "Global", {
-      provider: "openrouter", model: "openai/gpt-6-luna", reasoningEffort: "low",
+      model: "openai/gpt-6-luna", reasoningEffort: "low",
       callModel: () => Promise.resolve({ output: { queries: ["PRIVATE_FOLLOWUP"] } }),
     }, { maxSeedQueries: 1, maxFollowUpQueries: 1, maxUrlsToRead: 0, overallTimeoutMs: 10_000 });
     if (!queries.some((query) => query.includes("PRIVATE_CLAIM")) || !queries.includes("PRIVATE_FOLLOWUP")) throw new Error("search queries changed");
@@ -641,7 +638,7 @@ Deno.test("research in Hungarian searches Hungarian sources first, asks for them
       });
     }) as typeof fetch;
     const research = await deepResearch("homework primary schools", "", {
-      provider: "openrouter", model: "test-model", reasoningEffort: "low",
+      model: "test-model", reasoningEffort: "low",
       callModel: ({ messages }) => {
         prompts.push(messages[0].content);
         return Promise.resolve({ output: { queries: [] } });

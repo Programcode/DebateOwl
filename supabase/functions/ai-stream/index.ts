@@ -45,14 +45,13 @@ import {
   isAutoModelSelection,
   isModelSelection,
   isReasoningEffort,
+  resolveModel,
   retiredModelSuccessor,
   type ModelCatalogEntry,
   type ModelSelection,
   type ReasoningEffort,
 } from "../_shared/model-catalog.ts";
-import { resolveModelSelection } from "../_shared/auto-model-router.ts";
 import { outputTokenLimit, REPLY_TOKEN_CAPS } from "../_shared/output-caps.ts";
-import { JEV_MODEL } from "../_shared/jev.ts";
 
 // After the close, hold the worker at most this long for the browser to take
 // the last bytes, and never past the wall clock. A client that stopped
@@ -211,33 +210,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     }, rateLimit.statusCode || 402, corsHeaders);
   }
 
-  const routingStartedAt = Date.now();
-  let model: string;
   let modelEntry: ModelCatalogEntry;
   try {
-    const resolution = await resolveModelSelection({
-      requestedModel,
-      feature: "ask",
-      input,
-      canAccessProModels: Boolean(rateLimit.canAccessProModels),
-      reasoningEffort: requestedReasoningEffort,
-      signal: req.signal,
-    });
-    model = resolution.resolvedModel;
-    modelEntry = resolution.modelEntry;
-    const routingUsage = resolution.jev?.usage ?? resolution.jevUsage;
-    if (routingUsage) {
-      await logUsage(
-        user.id,
-        "jev_model_router",
-        OPENROUTER_PROVIDER,
-        JEV_MODEL,
-        routingUsage,
-        Date.now() - routingStartedAt,
-        resolution.jevUsage ? "error" : "success",
-        resolution.jevUsage ? "jev_incomplete" : undefined,
-      );
-    }
+    modelEntry = resolveModel(requestedModel, Boolean(rateLimit.canAccessProModels));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Model routing failed";
     // Nothing ran, so nothing is charged.
@@ -245,6 +220,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     return jsonResponse({ error: message.includes("Pro") ? message : "Unable to route this request" }, message.includes("Pro") ? 403 : 500, corsHeaders);
   }
 
+  const model = modelEntry.id;
   const reasoningEffort = effectiveReasoningEffort(model, requestedReasoningEffort ?? undefined, Boolean(rateLimit.canAccessProModels));
   console.info(JSON.stringify({
     function: "ai-stream",
