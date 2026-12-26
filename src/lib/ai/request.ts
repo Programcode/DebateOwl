@@ -187,8 +187,6 @@ export async function callSupabaseAI<T = unknown>(
     includeSources: options.includeActiveSources !== false,
     workspace: Boolean(options.workspaceContext),
   });
-  // Servers from before Current Debate context read only this field.
-  const sourceIds = debateContext?.sourceIds ?? [];
 
   const provider = 'openrouter';
   captureProductEvent('ai_request_started', {
@@ -234,7 +232,7 @@ export async function callSupabaseAI<T = unknown>(
         provider,
         model: config.model,
         hasAccessToken: !!accessToken,
-        activeSources: sourceIds.length,
+        activeSources: debateContext?.sourceIds?.length ?? 0,
       });
     }
 
@@ -248,7 +246,6 @@ export async function callSupabaseAI<T = unknown>(
       provider,
       model: config.model,
       reasoningEffort: config.reasoningEffort ?? 'low',
-      sourceIds,
       ...(debateContext ? { debateContext } : {}),
       workspaceContext: options.workspaceContext,
       // Beside `input`, so a server from before voice rounds ignores it.

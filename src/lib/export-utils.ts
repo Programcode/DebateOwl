@@ -493,7 +493,6 @@ async function callGoogleDocsEdgeFunction(
       console.error('[GDocs Export] Error response:', response.status, respData);
       if (
         respData.code === 'AUTH_EXPIRED' ||
-        respData.code === 'REFRESH_FAILED' ||
         respData.code === 'DRIVE_SCOPE_REQUIRED' ||
         response.status === 401 ||
         response.status === 403
@@ -501,10 +500,6 @@ async function callGoogleDocsEdgeFunction(
         return { success: false, error: typeof respData.error === 'string' ? respData.error : 'Authorization expired.', requiresReauth: true };
       }
       return { success: false, error: typeof respData.error === 'string' ? respData.error : 'Failed to export to Google Docs' };
-    }
-
-    if (typeof respData.newAccessToken === 'string') {
-      sessionStorage.setItem('google_provider_token', respData.newAccessToken);
     }
 
     captureProductEvent('content_exported', { format: 'google_docs', tool: mode });

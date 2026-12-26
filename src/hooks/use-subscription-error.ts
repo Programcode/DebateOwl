@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { isAISubscriptionError, isAIModelRestrictionError, type AISubscriptionError } from '@/lib/ai/client';
 import type { LimitModalVariant } from '@/components/features/subscription/LimitReachedModal';
-import { capturePaywallShown } from '@/lib/activation-events';
+import { capturePaywallShown, type PaywallReason } from '@/lib/activation-events';
 
 interface SubscriptionErrorState {
   limitModalOpen: boolean;
@@ -19,10 +19,10 @@ interface SubscriptionErrorState {
 
 const ACCESS_VARIANTS: ReadonlySet<string> = new Set(['trial_ended', 'payment_failed', 'subscription_ended', 'weekly_budget_reached']);
 
-function variantForCode(code: string | undefined): LimitModalVariant {
-  // Functions deployed before the separate access codes send trial_expired.
-  if (code === 'trial_expired') return 'trial_ended';
-  return code && ACCESS_VARIANTS.has(code) ? code as LimitModalVariant : 'limit_reached';
+type LimitReason = Exclude<PaywallReason, 'model_restricted'>;
+
+function variantForCode(code: string | undefined): LimitReason {
+  return code && ACCESS_VARIANTS.has(code) ? code as LimitReason : 'limit_reached';
 }
 
 /**
@@ -43,7 +43,7 @@ export function useSubscriptionError(tool: string): SubscriptionErrorState {
     if (isAISubscriptionError(error)) {
       const subError = error as AISubscriptionError;
       const variant = variantForCode(subError.code);
-      capturePaywallShown(variant === 'trial_expired' ? 'trial_ended' : variant, tool);
+      capturePaywallShown(variant, tool);
       setLimitModalVariant(variant);
       setLimitModalLimit(subError.limit);
       setLimitModalCurrent(subError.current);

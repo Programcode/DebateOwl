@@ -115,8 +115,9 @@ export interface RecordResultInput {
   title: string;
   input: unknown;
   output: unknown;
-  debateId: string;
-  side: DebateSide;
+  /** Null, with no side, for one-off work the student saves. */
+  debateId: string | null;
+  side: DebateSide | null;
 }
 
 export interface FlowchartData {
@@ -158,9 +159,6 @@ export interface SessionState {
   savedFlowcharts: SavedItem<FlowchartData>[];
   savedCrossfires: SavedItem<unknown>[];
   autosavedCases: SavedItem<GenerateOutput>[];
-  autosavedAttacks: SavedItem<AttackOutput>[];
-  autosavedBrainstorms: SavedItem<BrainstormOutput>[];
-  autosavedFactoids: SavedItem<FactoidsOutput>[];
   sourceFolders: string[];
   sourceLibrary: Source[];
 
@@ -190,7 +188,6 @@ export interface SessionState {
 
   setAttackResult: (result: AttackOutput | null) => void;
   setAttackLoading: (loading: boolean) => void;
-  saveCurrentAttack: (title: string) => Promise<void>;
   loadSavedAttack: (id: string) => void;
 
   setBrainstormResult: (result: BrainstormOutput | null) => void;
@@ -315,9 +312,6 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
     savedFlowcharts: [],
     savedCrossfires: [],
     autosavedCases: [],
-    autosavedAttacks: [],
-    autosavedBrainstorms: [],
-    autosavedFactoids: [],
     askChatId: null,
     askChatDebateId: null,
     askPersistedCount: 0,
@@ -344,7 +338,10 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
  * binding then clears them.
  */
 export function mergePersistedSessionState(persistedState: unknown, currentState: SessionState): SessionState {
-  const saved = persistedState && typeof persistedState === 'object' ? persistedState as Partial<SessionState> : {};
+  const saved: Record<string, unknown> = isRecord(persistedState) ? { ...persistedState } : {};
+  // Lists the app no longer keeps. Left in, they would be saved again on every
+  // visit and stay in a shared browser after another account signs in.
+  for (const key of ['autosavedAttacks', 'autosavedBrainstorms', 'autosavedFactoids']) delete saved[key];
   const savedOwner = typeof saved.ownerUserId === 'string' ? saved.ownerUserId : null;
   if (currentState.ownerUserId && savedOwner !== currentState.ownerUserId) return currentState;
   return { ...currentState, ...saved, ownerUserId: savedOwner ?? currentState.ownerUserId };
@@ -644,9 +641,6 @@ export const useSessionStore = create<SessionState>()(
       savedFlowcharts: [] as SavedItem<FlowchartData>[],
       savedCrossfires: [] as SavedItem<unknown>[],
       autosavedCases: [] as SavedItem<GenerateOutput>[],
-      autosavedAttacks: [] as SavedItem<AttackOutput>[],
-      autosavedBrainstorms: [] as SavedItem<BrainstormOutput>[],
-      autosavedFactoids: [] as SavedItem<FactoidsOutput>[],
       sourceFolders: ['General'] as string[],
       sourceLibrary: [] as Source[],
 
@@ -1052,19 +1046,8 @@ export const useSessionStore = create<SessionState>()(
       setGenerateLoading: (loading) => set({ generateLoading: loading }),
       setGenerateRegeneratingSection: (section) => set({ generateRegeneratingSection: section }),
       saveCurrentCase: async (title) => {
-        const current = get().generateResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this case');
-        const { data, error } = await supabase
-          .from('cases')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save case');
-        if (!data) throw new Error('[SessionStore] Failed to save case: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedCases: [savedItem, ...state.savedCases] }));
+        const output = get().generateResult;
+        if (output) await get().recordResult('case', { title, input: {}, output, debateId: null, side: null });
       },
       deleteSavedCase: async (id) => {
         const previous = get().savedCases;
@@ -1100,84 +1083,29 @@ export const useSessionStore = create<SessionState>()(
         });
       },
 
-      setAttackResult: (result) => {
-        set({ attackResult: result });
-        if (result) {
-          const item: SavedItem<AttackOutput> = { id: generateId(), data: result, createdAt: Date.now(), title: result.overallAssessment?.summary?.slice(0, 60) || 'Attack' };
-          set((state) => ({ autosavedAttacks: [item, ...state.autosavedAttacks].slice(0, 3) }));
-        }
-      },
+      setAttackResult: (result) => set({ attackResult: result }),
       setAttackLoading: (loading) => set({ attackLoading: loading }),
-      saveCurrentAttack: async (title) => {
-        const current = get().attackResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this attack');
-        const { data, error } = await supabase
-          .from('attacks')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save attack');
-        if (!data) throw new Error('[SessionStore] Failed to save attack: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedAttacks: [savedItem, ...state.savedAttacks] }));
-      },
       loadSavedAttack: (id) => {
         const item = get().savedAttacks.find((c) => c.id === id);
         if (item) set({ attackResult: item.data });
       },
 
-      setBrainstormResult: (result) => {
-        set({ brainstormResult: result });
-        if (result) {
-          const item: SavedItem<BrainstormOutput> = { id: generateId(), data: result, createdAt: Date.now(), title: i18n.t('generatedArtifacts.brainstormTitle') };
-          set((state) => ({ autosavedBrainstorms: [item, ...state.autosavedBrainstorms].slice(0, 3) }));
-        }
-      },
+      setBrainstormResult: (result) => set({ brainstormResult: result }),
       setBrainstormLoading: (loading) => set({ brainstormLoading: loading }),
       saveCurrentBrainstorm: async (title) => {
-        const current = get().brainstormResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save this brainstorm');
-        const { data, error } = await supabase
-          .from('brainstorms')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save brainstorm');
-        if (!data) throw new Error('[SessionStore] Failed to save brainstorm: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedBrainstorms: [savedItem, ...state.savedBrainstorms] }));
+        const output = get().brainstormResult;
+        if (output) await get().recordResult('brainstorm', { title, input: {}, output, debateId: null, side: null });
       },
       loadSavedBrainstorm: (id) => {
         const item = get().savedBrainstorms.find((c) => c.id === id);
         if (item) set({ brainstormResult: item.data });
       },
 
-      setFactoidsResult: (result) => {
-        set({ factoidsResult: result });
-        if (result) {
-          const item: SavedItem<FactoidsOutput> = { id: generateId(), data: result, createdAt: Date.now(), title: i18n.t('generatedArtifacts.factoidsTitle') };
-          set((state) => ({ autosavedFactoids: [item, ...state.autosavedFactoids].slice(0, 3) }));
-        }
-      },
+      setFactoidsResult: (result) => set({ factoidsResult: result }),
       setFactoidsLoading: (loading) => set({ factoidsLoading: loading }),
       saveCurrentFactoids: async (title) => {
-        const current = get().factoidsResult;
-        if (!current) return;
-        const userId = await getUserId();
-        if (!userId) throw signInRequired('save these factoids');
-        const { data, error } = await supabase
-          .from('factoids')
-          .insert({ user_id: userId, title, input: {}, output: current })
-          .select('*')
-          .single();
-        throwOnWriteError({ error }, 'save factoids');
-        if (!data) throw new Error('[SessionStore] Failed to save factoids: No record returned');
-        const savedItem = { id: data.id, data: data.output, createdAt: toTimestamp(data.created_at), title: data.title };
-        set((state) => ({ savedFactoids: [savedItem, ...state.savedFactoids] }));
+        const output = get().factoidsResult;
+        if (output) await get().recordResult('factoids', { title, input: {}, output, debateId: null, side: null });
       },
       loadSavedFactoids: (id) => {
         const item = get().savedFactoids.find((c) => c.id === id);
@@ -1261,13 +1189,13 @@ export const useSessionStore = create<SessionState>()(
 
       recordResult: async (kind, { title, input, output, debateId, side }) => {
         const userId = await getUserId();
-        if (!userId) throw signInRequired('save results to a debate');
+        if (!userId) throw signInRequired('save this result');
         const { data, error } = await supabase
           .from(RESULT_TABLES[kind])
           .insert({ user_id: userId, debate_id: debateId, side, title: title.slice(0, 300) || 'Untitled', input: input ?? {}, output })
           .select('id,title,output,created_at,debate_id,side')
           .single();
-        throwOnWriteError({ error }, `save ${kind} to debate`);
+        throwOnWriteError({ error }, `save ${kind}`);
         if (!data) throw new Error(`[SessionStore] Failed to save ${kind}: No record returned`);
         const item = savedFromRow(data as SupabaseSavedRow<unknown>);
         const list = RESULT_LISTS[kind];
@@ -1481,9 +1409,6 @@ export const useSessionStore = create<SessionState>()(
           savedFlowcharts: [],
           savedCrossfires: [],
           autosavedCases: [],
-          autosavedAttacks: [],
-          autosavedBrainstorms: [],
-          autosavedFactoids: [],
           sourceFolders: ['General'],
           sourceLibrary: [],
           askChatId: null,
@@ -1527,7 +1452,7 @@ export const useSessionStore = create<SessionState>()(
         const state = { ...(persistedState as Record<string, unknown>) };
         for (const key of [
           'savedCases', 'savedAttacks', 'savedBrainstorms', 'savedFactoids', 'savedChats', 'savedFlowcharts',
-          'autosavedCases', 'autosavedAttacks', 'autosavedBrainstorms', 'autosavedFactoids', 'sourceLibrary', 'sourceFolders',
+          'autosavedCases', 'sourceLibrary', 'sourceFolders',
           // An open pre-upgrade conversation would otherwise be copied into the first debate.
           'askMessages',
         ]) delete state[key];
