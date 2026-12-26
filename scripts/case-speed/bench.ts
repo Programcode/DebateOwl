@@ -3,7 +3,7 @@
 // calls. Only the database is faked. See README.md.
 //
 //   .claude/skills/verify-debatelab/bin/verify.sh live-run -- \
-//     deno run -A --config supabase/functions/deno.json scripts/case-speed/bench.ts \
+//     deno run -A --no-lock --config supabase/functions/deno.json scripts/case-speed/bench.ts \
 //     --functions <dir> --out <dir> [--label name] [--ids a,b] [--repeat 1] [--budget 1]
 //
 // Web research is recorded per motion in <out>/research and replayed with its

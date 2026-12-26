@@ -3,7 +3,7 @@
 How long a student waits for a generated case, and whether a faster one is still as good. [`bench.ts`](bench.ts) sends [`motions.json`](motions.json) (12 made-up requests: 8 English, 3 Hungarian, 1 Spanish; no user data) through the real `ai` request handler and its live stream, with real model calls. Only the database is faked.
 
 ```bash
-bench() { .claude/skills/verify-debatelab/bin/verify.sh live-run -- deno run -A --config supabase/functions/deno.json scripts/case-speed/bench.ts --out /tmp/case-speed "$@"; }
+bench() { .claude/skills/verify-debatelab/bin/verify.sh live-run -- deno run -A --no-lock --config supabase/functions/deno.json scripts/case-speed/bench.ts --out /tmp/case-speed "$@"; }
 
 mkdir -p /tmp/before && git archive origin/main supabase/functions | tar -x -C /tmp/before
 bench --label before --functions /tmp/before/supabase/functions
