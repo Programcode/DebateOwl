@@ -1,6 +1,6 @@
 # Native iOS app
 
-**Status:** Plan, not started. Written 2026-10-08 against `main` at `40738ea`. Every decision below is Adam's, from 2026-10-08.
+**Status:** Plan, in progress on `feat/native-ios` (23 merged PRs as of 2026-12-26, #277 open as a draft). Written 2026-10-08 against `main` at `40738ea`. Every decision below is Adam's, from 2026-10-08.
 
 Goal: replace the Capacitor shell with a real native DebateLab app for iPhone and iPad. Today the iOS app is the web build inside a WebView, with about 150 lines of native glue, and it feels like a worse copy of the website. The new app should feel native: native navigation, sheets, gestures, haptics, instant response. It should still look and read like DebateLab.
 

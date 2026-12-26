@@ -31,13 +31,8 @@ A 200 status and some rendered text do not prove a flow finished.
 - Route mocks by request content, not by call order, so a retry does not shift every later response ([#11](https://github.com/Programcode/DebateOwl/pull/11#discussion_r3872004072)).
 - Derive expected values from the loop index, not a counter the route handler mutates concurrently ([#13](https://github.com/Programcode/DebateOwl/pull/13#discussion_r3893649614)).
 - Fixtures with dates compute them from `Date.now()`. A hard-coded expiry turned four invite tests red on 2026-09-27 ([#74](https://github.com/Programcode/DebateOwl/pull/74#issuecomment-5859465743)).
-- Replace globals with `vi.stubGlobal`, which Vitest undoes after each test. A direct assignment to `window` leaks into later tests ([#13](https://github.com/Programcode/DebateOwl/pull/13#discussion_r3893649664)).
 - Prefer accessible names or test IDs over positional locators such as `.first()` ([#11](https://github.com/Programcode/DebateOwl/pull/11#discussion_r3872004072)).
 
 ## Name what the test proves
 
 A test that stubs the session and the network proves request construction, not backend behavior. Name it that way and keep fixture text neutral ([#65](https://github.com/Programcode/DebateOwl/pull/65#discussion_r4082499616)).
-
-## Mock providers follow the contract
-
-The mock provider applies the same rules the real path does, such as the contention count per length ([#9](https://github.com/Programcode/DebateOwl/pull/9#discussion_r3861289845)). Otherwise tests and demos pass on output that production would reject.

@@ -125,9 +125,9 @@ Requirements:
 
 - Docker
 - Supabase CLI 2.121.0, pinned in `package.json` (`npm ci` installs it)
-- exclusive ownership of the default local ports and containers
+- a free local stack slot
 
-The stack begins at port `54321` and is not parallel-safe across worktrees. Coordinate before starting it. Stop the stack before finishing, including after failures when safe.
+The gate takes one of two local stack slots, so two worktrees can run at once ([how slots work](../docs/testing.md)). Do not start `supabase start` by hand on the default ports while a slot is in use. Stop the stack before finishing, including after failures when safe.
 
 The database gate proves migration replay and pgTAP assertions locally. It does not prove staging or production state.
 
