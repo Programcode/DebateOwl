@@ -70,7 +70,7 @@ export const PAGE_HEADS = {
   '/press': { ...englishHead('press'), canonicalPath: '/press' },
   '/expocit/sources': { ...englishHead('sources'), canonicalPath: '/expocit/sources' },
   '/ai-debate': { ...englishHead('aiDebate'), canonicalPath: '/ai-debate', image: { path: '/og/ai-debate.png', alt: 'DebateOwl AI debate partner: argue one side, the AI argues the other' } },
-  // Each day's /motion/<number> builds its head from the day's motion (src/lib/daily-motion).
+  // Each /motion/<number> builds its head from the selected motion (src/lib/daily-motion).
   '/motion': { ...englishHead('dailyMotion'), canonicalPath: '/motion' },
   ...TOOL_PAGE_HEADS,
   '*': englishHead('notFound'),

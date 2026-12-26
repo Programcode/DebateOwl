@@ -25,7 +25,7 @@ import SourcesPage from '@/pages/SourcesPage';
 import DailyMotionArchivePage from '@/pages/DailyMotionArchivePage';
 import { DailyMotionRoutes } from '@/pages/DailyMotionPage';
 import { dailyMotionHead } from '@/lib/daily-motion/pages';
-import { pastDailyMotions, setDailyMotionClock } from '@/lib/daily-motion/schedule';
+import { dailyMotions } from '@/lib/daily-motion/schedule';
 import { PRACTICE_TOOLS, PREPARE_TOOLS, PREP_MODE_COUNT, UTILITY_TOOLS } from '@/components/features/tools/tool-links';
 import { TOOL_PAGES } from './tool-pages';
 
@@ -269,18 +269,7 @@ async function localizedPages(landingModified: string | undefined): Promise<Prer
   return pages;
 }
 
-/**
- * /motion and one page per day up to the day the build runs (UTC). Later days
- * appear with the next build; until then the browser renders them from the
- * 404 page. DAILY_MOTION_TODAY=YYYY-MM-DD builds as of another day.
- */
 function dailyMotionPages(): PrerenderedPage[] {
-  const today = process.env.DAILY_MOTION_TODAY;
-  if (today) {
-    const date = new Date(`${today}T12:00:00Z`);
-    if (Number.isNaN(date.getTime())) throw new Error(`DAILY_MOTION_TODAY is not a date: ${today}`);
-    setDailyMotionClock(() => date);
-  }
   return [
     {
       route: '/motion',
@@ -289,7 +278,7 @@ function dailyMotionPages(): PrerenderedPage[] {
       head: PAGE_HEADS['/motion'],
       body: render('/motion', DailyMotionArchivePage),
     },
-    ...pastDailyMotions().map((day) => {
+    ...dailyMotions.map((day) => {
       const head = dailyMotionHead(day);
       return {
         route: head.canonicalPath!,

@@ -244,7 +244,7 @@ test("spar-daily-motion: a Daily Motion page opens Sparring with its motion and 
   const motion = (await page.getByTestId("daily-motion-wording").textContent())?.trim() ?? "";
   expect(motion).toMatch(/^Resolved: /);
   await evidence.shot("01-daily-motion");
-  await page.getByRole("link", { name: "Run a full PF round in Sparring" }).click();
+  await page.getByRole("link", { name: "Practise PF speeches in Sparring" }).click();
   await expect(page).toHaveURL(/\/app\/sparring\?motion=.+&format=pf$/);
   await expect(page.getByLabel("Motion")).toHaveValue(motion);
   await expect(page.getByRole("combobox", { name: "Round format" })).toContainText("Public Forum");

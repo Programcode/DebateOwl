@@ -2754,8 +2754,8 @@
       "description": "Vitázz egy MI-vel, amely a másik oldalt képviseli. Próbálj ki egy ingyenes kört fiók nélkül, majd gyakorolj teljes, időzített köröket 3 napos próbával."
     },
     "dailyMotion": {
-      "title": "Napi vitatéma: minden nap egy gyakorló téma | {{brand}}",
-      "description": "Minden nap egy számozott vitatéma Public Forum, Lincoln-Douglas és iskolai vitához, beszédidőkkel, a fő ütközési ponttal és azzal, min dől el a döntés."
+      "title": "Napi vitatéma és archívum | {{brand}}",
+      "description": "Válassz 30 téma közül Public Forum, Lincoln-Douglas vagy iskolai vitához. Vesd össze a két oldal érveit, és gyakorolj az időmérővel."
     }
   },
   "validation": {

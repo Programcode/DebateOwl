@@ -15,7 +15,7 @@ const ROUTE = '/ai-debate';
 const URL = `${SITE_ORIGIN}${ROUTE}`;
 const NAME = 'AI debate partner';
 // The day this page's copy last changed; move it when the text does.
-const MODIFIED = '2026-11-05';
+const MODIFIED = '2026-12-26';
 
 const SHORT_ANSWER: FaqEntry = {
   question: 'What is an AI debate partner?',

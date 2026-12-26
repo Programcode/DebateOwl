@@ -2754,8 +2754,8 @@
       "description": "Debate con una IA que defiende el otro lado. Prueba un intercambio gratis sin cuenta y luego practica rondas cronometradas con una prueba de 3 días."
     },
     "dailyMotion": {
-      "title": "Moción de debate diaria: una moción de práctica al día | {{brand}}",
-      "description": "Una moción de debate numerada cada día para Public Forum, Lincoln-Douglas y debate escolar, con tiempos de discurso, el choque central y lo que decidirá la papeleta."
+      "title": "Moción del día y archivo | {{brand}}",
+      "description": "Elige entre 30 temas para Public Forum, Lincoln-Douglas y debate escolar. Compara las dos posturas y practica con el cronómetro."
     }
   },
   "validation": {

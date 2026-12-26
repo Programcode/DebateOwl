@@ -6,7 +6,7 @@ import { OwlMark } from '@/components/brand/Owl';
 import Footer from '@/components/landing/Footer';
 import { MAIN_CONTENT_ID, SkipLink } from '@/components/layout/SkipLink';
 import site from '@/config/site.json';
-import { dailyMotion, latestDayNumber } from '@/lib/daily-motion/schedule';
+import { todaysMotion } from '@/lib/daily-motion/schedule';
 import { ARCHIVE_PATH, dailyMotionPath, formatName } from '@/lib/daily-motion/pages';
 import { cn } from '@/lib/utils';
 
@@ -18,12 +18,11 @@ const pillClass = 'inline-flex items-center gap-1.5 rounded-full border-2 border
  * it for its own day.
  */
 export function DailyMotionCard({ className, headingLevel = 2 }: { className?: string; headingLevel?: 2 | 3 }) {
-  const day = dailyMotion(latestDayNumber());
-  if (!day) return null;
+  const day = todaysMotion();
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <section aria-labelledby="daily-motion-card" className={cn('not-prose rounded-xl border-2 border-border bg-card p-5 md:p-6', className)} data-testid="daily-motion-card">
-      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs font-bold text-muted-foreground">
         Daily motion #{day.number} · {formatName(day)}
       </p>
       <Heading id="daily-motion-card" className="mt-2 text-balance font-display text-xl font-[600] leading-snug text-heading md:text-2xl">
@@ -32,10 +31,10 @@ export function DailyMotionCard({ className, headingLevel = 2 }: { className?: s
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{day.clash}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Link to={dailyMotionPath(day.number)} className={pillClass}>
-          Speech times and both sides
+          Explore both sides
           <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </Link>
-        <Link to={ARCHIVE_PATH} className={pillClass}>All daily motions</Link>
+        <Link to={ARCHIVE_PATH} className={pillClass}>Browse motions</Link>
       </div>
     </section>
   );
