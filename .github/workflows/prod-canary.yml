@@ -31,9 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # Vercel names the deployment environment after the project. The live
-      # site is debate-navigator; debatelab-staging's "production" is staging.
-      # Plain 'Production' is the pre-2026-10 name.
+      # debate-navigator is the live site and the only project connected to this
+      # repository, so Vercel uses the plain names 'Production' (environment) and
+      # 'Vercel' (status). With a second project it adds the project's name.
       - name: Wait for the production deployment
         id: deployment
         if: github.event_name == 'push'
@@ -63,7 +63,7 @@ jobs:
                 exit 1 ;;
             esac
             refused="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/status" \
-              --jq '[.statuses[] | select(.context == "Vercel – debate-navigator" and (.state == "failure" or .state == "error"))][0].description // ""')"
+              --jq '[.statuses[] | select((.context == "Vercel" or .context == "Vercel – debate-navigator") and (.state == "failure" or .state == "error"))][0].description // ""')"
             if [ -n "$refused" ]; then
               echo "::error::Vercel did not deploy ${SHA}, so the live site still runs an older commit: ${refused}"
               exit 1
