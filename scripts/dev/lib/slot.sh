@@ -5,7 +5,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/state-dir.sh"
 # per stack, so two slots fit on the VPS. Storage and imgproxy stay: account
 # deletion empties the user's storage buckets.
 SUPABASE_START_EXCLUDE="studio,postgres-meta,logflare,vector,supavisor,realtime"
-# Keep slot 1 identical to the pinned CLI defaults; slot 2 offsets ports by 100.
+# Supabase's default ports (543xx) are ones Linux and macOS also hand to outgoing
+# connections, so a start could find one taken. Use 243xx; slot 2 adds 100.
 stack_slot_configure() {
   case "$1" in 1|2) ;; *) echo "Invalid stack slot: $1" >&2; return 1 ;; esac
   export DEBATELAB_STACK_SLOT="$1"
@@ -27,11 +28,11 @@ stack_slot_configure() {
   # CLI 2.121.0 maps config paths to env keys (dots become underscores).
   # Mailpit is [local_smtp], formerly [inbucket]. SMTP/POP3 host ports stay
   # disabled (0), as in today's defaults; the web/API port is allocated here.
-  export SUPABASE_API_PORT=$((54321 + offset)) SUPABASE_DB_PORT=$((54322 + offset))
-  export SUPABASE_DB_SHADOW_PORT=$((54320 + offset)) SUPABASE_STUDIO_PORT=$((54323 + offset))
-  export SUPABASE_LOCAL_SMTP_PORT=$((54324 + offset))
+  export SUPABASE_API_PORT=$((24321 + offset)) SUPABASE_DB_PORT=$((24322 + offset))
+  export SUPABASE_DB_SHADOW_PORT=$((24320 + offset)) SUPABASE_STUDIO_PORT=$((24323 + offset))
+  export SUPABASE_LOCAL_SMTP_PORT=$((24324 + offset))
   export SUPABASE_LOCAL_SMTP_SMTP_PORT=0 SUPABASE_LOCAL_SMTP_POP3_PORT=0
-  export SUPABASE_ANALYTICS_PORT=$((54327 + offset)) SUPABASE_DB_POOLER_PORT=$((54329 + offset))
+  export SUPABASE_ANALYTICS_PORT=$((24327 + offset)) SUPABASE_DB_POOLER_PORT=$((24329 + offset))
   export SUPABASE_EDGE_RUNTIME_INSPECTOR_PORT=$((8083 + offset))
   export SUPABASE_DB_URL="postgresql://postgres:postgres@127.0.0.1:$SUPABASE_DB_PORT/postgres"
 }
