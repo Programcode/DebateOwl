@@ -119,10 +119,13 @@ test("lib-edit-while-switching: the editor follows a switch that rolls back, and
   await startDebate(page, motion);
   await page.goto("/app/library");
   await addSource(page, "Race study", "Original text.");
-  // The switch write hangs, then fails, while the editor is open.
+  // The switch write hangs until the editor is open, then fails. A fixed delay ran out
+  // on a phone, where the "Saved" toast can cover the row for a moment.
+  let failWrite = () => {};
+  const editorOpen = new Promise<void>((resolve) => { failWrite = resolve; });
   const failSwitch = async (route: import("@playwright/test").Route) => {
     if (route.request().method() === "PATCH" && (route.request().postData() ?? "").includes("is_active")) {
-      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await editorOpen;
       await route.abort("failed");
       return;
     }
@@ -134,6 +137,7 @@ test("lib-edit-while-switching: the editor follows a switch that rolls back, and
   const sheet = page.getByRole("dialog");
   // The editor opened while the write was still running, so it shows the switch off.
   await expect(sheet.getByRole("switch", { name: "Use for AI grounding" })).not.toBeChecked();
+  failWrite();
   await expect(page.getByText("Could not change this source")).toBeVisible();
   // The switch went back on; the editor shows that, since it was not edited there.
   await expect(sheet.getByRole("switch", { name: "Use for AI grounding" })).toBeChecked();
