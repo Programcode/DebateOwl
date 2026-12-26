@@ -26,7 +26,8 @@ const privateRoutes = [
   ['/app/attack', { selector: 'main h1', text: 'Attack' }],
   ['/app/flowchart', { selector: 'main h1', text: 'Argument flowchart' }],
   ['/app/history', { selector: 'main h1', text: 'History' }],
-  ['/app/admin', { selector: 'main h1', text: 'Access Denied' }],
+  // No backend here, so the admin request fails and the page offers a retry.
+  ['/app/admin', { selector: 'main h1', text: 'Failed to load admin data' }],
 ] as const;
 
 const attackContent: ContentMarker = { selector: 'main h1', text: 'Attack' };
