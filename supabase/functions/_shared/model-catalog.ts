@@ -51,6 +51,12 @@ export const DEFAULT_PRO_MODEL = "anthropic/claude-sonnet-5.5" as const;
 export const BACKGROUND_MODEL: ModelId = "anthropic/claude-haiku-5.5";
 export const BACKGROUND_REASONING_EFFORT: ReasoningEffort = "low";
 
+// The short plan a case is written from (ai/planned-case.ts). Sonnet at low
+// effort plans in about 8 s without hidden reasoning; Haiku needed 14-18 s, and
+// blind judges preferred today's cases to the ones it planned. It adds about
+// $0.04 to a case (scripts/case-speed/README.md).
+export const CASE_PLAN_MODEL: ModelId = "anthropic/claude-sonnet-5.5";
+
 // Retired catalog IDs that older clients (an installed PWA, a saved setting)
 // may still send. Both the server and the settings store resolve them here.
 // The old defaults (GPT-5.6 Luna, Claude Sonnet 5) move to the new defaults;

@@ -253,12 +253,13 @@ ${searchContext}`;
 }
 
 // === A case planned first, for a model that can write without hidden reasoning ===
-// Claude Haiku at low effort reasoned for two thirds of its reply, mostly about
-// wording and word counts. The part worth keeping is choosing the arguments,
-// the answers and what the sources really found. So one plan reasons about
-// that, and the text is written straight from it, in parts at the same time.
+// Claude Haiku at low effort reasoned for two thirds of its reply. What that
+// reasoning was worth is choosing the arguments, the answers and what the
+// sources really found. A stronger model decides that in a short plan
+// (CASE_PLAN_MODEL), and Haiku writes the text straight from it, in parts at
+// the same time.
 
-export const CASE_PLAN_PROMPT = `You are an experienced competitive debater and coach. You plan debate cases for school debaters: which arguments to make, what the other side will say, and which fact backs each point. Another writer turns your plan into speech, so do not draft sentences of the speech, polish wording or count words.
+export const CASE_PLAN_PROMPT = `You are an experienced competitive debater and coach. You plan debate cases for school debaters: which arguments to make, what the other side will say, and which fact backs each point. Other writers turn your plan into speech.
 [DATE_CONTEXT]
 
 A GOOD PLAN
@@ -310,12 +311,11 @@ ${outputLanguageInstruction(asString(input.language, "en"))}
 ${searchContext}
 
 === YOUR PLAN ===
-Return ONLY {"points": [["heading", "point", "fact", "source"]], "answers": [["heading", "point", "fact", "source"]]} on one line. Each entry is an array of these four strings, each one short sentence or less:
-- points: exactly ${points} arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. heading is a title of a few words, point is the argument.
-- answers: exactly ${answers} claims THE OTHER SIDE will make. heading is their claim, the way they would put it. point is our reply.
-- fact: the one fact that backs our point, with its figure, place and date. Use a different fact each time where the research allows. When nothing fits, leave fact and source empty.
-- source: "Organisation, year".
-Decide quickly: in your thinking, note in a few lines which facts the research really states and which entry each one backs, then write the plan. Do not write the entries out in your thinking first, and do not go back over them.`;
+Return ONLY {"points": [["heading", "point", "fact", "source"]], "answers": [["heading", "point", "fact", "source"]]} on one line. Each entry is an array of these four strings:
+- points: exactly ${points} arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. heading is a title of a few words, point is the argument in one sentence. Choose arguments the research can back: each needs a fact of its own.
+- answers: exactly ${answers} claims THE OTHER SIDE will make. heading is their claim, the way they would put it. point is our reply in one sentence.
+- fact: the one fact that backs our point, in one full sentence that keeps its figure, whose result it is, where and when, and any limit the source gives. Use a different fact each time where the research allows. Only when the research states nothing that fits, leave fact and source empty.
+- source: "Organisation, year".`;
 }
 
 const planLines = (claims: PlannedClaim[], ours: string) => claims.map((claim, index) => `${index + 1}. ${claim.heading}
@@ -359,7 +359,7 @@ ${planLines(own, "Our argument")}
 Another writer already has the other arguments, so they would appear twice if you wrote them.
 Return ONLY {${frame ? `"opening": {"hook": ""${definition}}, "caseStructure": {"thesis": ""}, "closingLine": "", ` : ""}${CONTENTIONS_FIELD}, ${SOURCES_FIELD}}. contentions has exactly ${own.length === 1 ? "1 entry" : `${own.length} entries`}.
 ${argumentWordTargets(spoken, length)}
-A contention without a fact gets needsSource true, a sourceQuery, and an everyday example or a step of reasoning as its evidence, never an empty one.
+A contention without a fact gets needsSource true, a sourceQuery, and as its evidence an everyday example, told to the audience as the speaker would tell it. Never write there what evidence is missing or what it would show.
 ${partRules(input.side)}`;
 }
 

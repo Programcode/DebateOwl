@@ -1,11 +1,12 @@
 // A case written from one plan, for a model that can write without hidden
-// reasoning (canPlanCase). The plan reasons at low effort about the arguments,
-// the other side's claims and what the sources really found. The writers do not
-// wait for all of it: both halves of the speech start once the arguments are
-// planned, the first answers once theirs are, and the last when the plan ends.
+// reasoning (canPlanCase). CASE_PLAN_MODEL picks the arguments, the other
+// side's claims and the fact behind each. The writers do not wait for all of
+// it: both halves of the speech start once the arguments are planned, the first
+// answers once theirs are, and the last when the plan ends.
 // scripts/case-speed/README.md has the measurements.
 
 import { mergeNormalizedUsage } from "../_shared/cost.ts";
+import { CASE_PLAN_MODEL } from "../_shared/model-catalog.ts";
 import { buildCasePlanUserPrompt, buildCaseWriterUserPrompt, caseAnswersInstruction, caseSpeechInstruction, planCounts, type PlannedClaim } from "../_shared/prompts/generate.ts";
 import type { Provider } from "../_shared/research.ts";
 import { type AIResult, AIResponseValidationError, type GenerationStream } from "./provider.ts";
@@ -17,6 +18,7 @@ const LAST_ANSWERS = 2;
 export interface PlannedCaseRequest {
   callAI: CallAI;
   provider: Provider;
+  /** Writes the text; the plan has its own model. */
   model: string;
   /** The generate system prompt around CASE_PLAN_PROMPT. */
   planSystemPrompt: string;
@@ -94,7 +96,7 @@ export async function writePlannedCase(request: PlannedCaseRequest): Promise<AIR
       planned.give(points.slice(0, counts.points));
       if (answers.length >= firstAnswers) toAnswer.give({ points: points.slice(0, counts.points), answers: answers.slice(0, firstAnswers) });
     };
-    const plan = await callAI(provider, model, request.planSystemPrompt, [{ role: "user", content: buildCasePlanUserPrompt(input, searchContext) }], "low", "casePlan", signal, {
+    const plan = await callAI(provider, CASE_PLAN_MODEL, request.planSystemPrompt, [{ role: "user", content: buildCasePlanUserPrompt(input, searchContext) }], "low", "casePlan", signal, {
       delta: (delta) => {
         text += delta;
         if (delta.includes("]")) release(finishedRows(text));
