@@ -172,7 +172,7 @@ export default function AiDebatePage() {
               <p>Read the opening argument and try answering it before you read the AI’s response.</p>
               <ul className="divide-y divide-border pl-0!">
                 {recentRounds.map((round) => (
-                  <li key={round.slug} className="flex items-start gap-3 py-3">
+                  <li key={round.slug} className="flex items-baseline gap-3 py-3">
                     <span className="w-16 shrink-0 text-sm font-bold text-muted-foreground">{sideLabel(round.side)}</span>
                     <Link className="min-w-0 wrap-anywhere" to={publishedRoundPath(round.slug)}>{round.motion}</Link>
                   </li>
