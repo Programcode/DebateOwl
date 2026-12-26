@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
-import { getCorsHeaders, isAllowedOrigin } from "../_shared/cors.ts";
+import { getCorsHeaders } from "../_shared/cors.ts";
 import {
   getDemoCodeDenialReason,
   getDemoLoginRole,
@@ -9,7 +9,7 @@ import {
   isValidDemoCode,
   normalizeDemoCode,
 } from "../_shared/demo-code.ts";
-
+import { jsonResponse } from "../_shared/json-response.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -27,34 +27,11 @@ type DemoAccessCode = {
   disabled_at: string | null;
 };
 
-
-// Only hand generateLink a redirectTo that points at one of our own origins,
-// so a client-supplied value can't be used for an open redirect off the auth
-// handoff link.
-function sanitizeRedirectTo(value: unknown): string | undefined {
-  if (typeof value !== "string" || !value) return undefined;
-  try {
-    const url = new URL(value);
-    // Web origins only: a non-http(s) scheme must never be a generateLink
-    // redirect target, even if a future CORS entry allows it.
-    if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
-    return isAllowedOrigin(`${url.protocol}//${url.host}`) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
+// Cloudflare sets CF-Connecting-IP in front of hosted Supabase and overwrites
+// any value a client sends. The last X-Forwarded-For entry is an internal hop
+// that changes between requests, so counting by it never reached the limit.
 function getIpAddress(req: Request) {
-  // The right-most entry in X-Forwarded-For is the one appended by our own
-  // trusted edge proxy; earlier entries can be forged by the client. Taking
-  // the first entry (as this used to) let an attacker spoof a fresh IP on
-  // every request and bypass the rate limit below entirely.
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded.split(",").map((part) => part.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return req.headers.get("x-real-ip") || null;
+  return req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || null;
 }
 
 async function recordAttempt(input: {
@@ -75,60 +52,22 @@ async function recordAttempt(input: {
 }
 
 async function isRateLimited(ipAddress: string | null, browserFingerprint: string | null) {
-  const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-  const checks: Promise<number>[] = [];
-
-  if (ipAddress) {
-    checks.push(Promise.resolve(
-      supabase
-          .from("demo_access_attempts")
-          .select("id", { count: "exact", head: true })
-          .eq("ip_address", ipAddress)
-          .eq("success", false)
-          .or("failure_reason.is.null,failure_reason.not.in.(rate_limited,invalid_format)")
-          .gte("created_at", since)
-          .then(({ count, error }) => {
-            if (error) throw error;
-            return count || 0;
-          }),
-    ),
-    );
-  }
-
-  if (browserFingerprint) {
-    checks.push(Promise.resolve(
-      supabase
-          .from("demo_access_attempts")
-          .select("id", { count: "exact", head: true })
-          .eq("browser_fingerprint", browserFingerprint)
-          .eq("success", false)
-          .or("failure_reason.is.null,failure_reason.not.in.(rate_limited,invalid_format)")
-          .gte("created_at", since)
-          .then(({ count, error }) => {
-            if (error) throw error;
-            return count || 0;
-          }),
-    ),
-    );
-  }
-
-  if (checks.length === 0) {
-    checks.push(Promise.resolve(
-      supabase
-          .from("demo_access_attempts")
-          .select("id", { count: "exact", head: true })
-          .is("ip_address", null)
-          .is("browser_fingerprint", null)
-          .eq("success", false)
-          .or("failure_reason.is.null,failure_reason.not.in.(rate_limited,invalid_format)")
-          .gte("created_at", since)
-          .then(({ count, error }) => {
-            if (error) throw error;
-            return count || 0;
-          }),
-    ));
-  }
-  const counts = await Promise.all(checks);
+  const failures = () => supabase
+    .from("demo_access_attempts")
+    .select("id", { count: "exact", head: true })
+    .eq("success", false)
+    .or("failure_reason.is.null,failure_reason.not.in.(rate_limited,invalid_format)")
+    .gte("created_at", new Date(Date.now() - 15 * 60 * 1000).toISOString());
+  const queries = [
+    ...(ipAddress ? [failures().eq("ip_address", ipAddress)] : []),
+    ...(browserFingerprint ? [failures().eq("browser_fingerprint", browserFingerprint)] : []),
+  ];
+  if (queries.length === 0) queries.push(failures().is("ip_address", null).is("browser_fingerprint", null));
+  const counts = await Promise.all(queries.map(async (query) => {
+    const { count, error } = await query;
+    if (error) throw error;
+    return count || 0;
+  }));
   return isDemoCodeRateLimited(counts);
 }
 
@@ -149,6 +88,12 @@ async function refundDemoCodeUse(codeId: string) {
   if (error) console.warn("[DEMO_CODE] use refund failed", error.message);
 }
 
+const DENIAL_MESSAGES = {
+  disabled: "This demo code has been disabled.",
+  expired: "This demo code has expired.",
+  max_uses: "This demo code has no uses left.",
+} as const;
+
 export async function handleRequest(req: Request) {
   const origin = req.headers.get("origin");
   const corsHeaders = getCorsHeaders(origin);
@@ -156,10 +101,7 @@ export async function handleRequest(req: Request) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   if (req.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);
   }
 
   const ipAddress = getIpAddress(req);
@@ -171,18 +113,12 @@ export async function handleRequest(req: Request) {
 
     if (await isRateLimited(ipAddress, browserFingerprint)) {
       await recordAttempt({ ipAddress, browserFingerprint, success: false, failureReason: "rate_limited" });
-      return new Response(JSON.stringify({ error: "Too many attempts. Try again later." }), {
-        status: 429,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Too many attempts. Try again later." }, 429, corsHeaders);
     }
 
     if (!isValidDemoCode(code)) {
       await recordAttempt({ ipAddress, browserFingerprint, success: false, failureReason: "invalid_format" });
-      return new Response(JSON.stringify({ error: "Enter a valid demo code." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Enter a valid demo code." }, 400, corsHeaders);
     }
 
     const codeHash = await hashDemoCode(code);
@@ -196,35 +132,13 @@ export async function handleRequest(req: Request) {
 
     if (!demoCode) {
       await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: "not_found" });
-      return new Response(JSON.stringify({ error: "Demo code not found." }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Demo code not found." }, 404, corsHeaders);
     }
 
     const denialReason = getDemoCodeDenialReason(demoCode);
-    if (denialReason === "disabled") {
-      await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: "disabled" });
-      return new Response(JSON.stringify({ error: "This demo code has been disabled." }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (denialReason === "expired") {
-      await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: "expired" });
-      return new Response(JSON.stringify({ error: "This demo code has expired." }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (denialReason === "max_uses") {
-      await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: "max_uses" });
-      return new Response(JSON.stringify({ error: "This demo code has no uses left." }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (denialReason) {
+      await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: denialReason });
+      return jsonResponse({ error: DENIAL_MESSAGES[denialReason] }, 403, corsHeaders);
     }
 
     // One code shares one Auth user (the email stored on the code). A room signs
@@ -232,10 +146,7 @@ export async function handleRequest(req: Request) {
     const existingUser = await findUserByEmail(demoCode.email);
     if (existingUser && !isDemoUserForCode(existingUser.app_metadata, demoCode.id)) {
       await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: "email_conflict" });
-      return new Response(JSON.stringify({ error: "This demo code cannot be used." }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "This demo code cannot be used." }, 409, corsHeaders);
     }
 
     if (existingUser) {
@@ -247,10 +158,7 @@ export async function handleRequest(req: Request) {
       if (existingRoleError) throw existingRoleError;
       if (existingRole?.role === "admin" || existingRole?.role === "banned") {
         await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: "account_role_conflict" });
-        return new Response(JSON.stringify({ error: "This demo code cannot be used." }), {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return jsonResponse({ error: "This demo code cannot be used." }, 403, corsHeaders);
       }
     }
 
@@ -263,10 +171,7 @@ export async function handleRequest(req: Request) {
     const reservationRow = Array.isArray(reservation) ? reservation[0] : reservation;
     if (!reservationRow?.reserved) {
       await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: false, failureReason: "max_uses" });
-      return new Response(JSON.stringify({ error: "This demo code has no uses left." }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: DENIAL_MESSAGES.max_uses }, 403, corsHeaders);
     }
 
     let reservedCodeId: string | null = demoCode.id;
@@ -317,9 +222,6 @@ export async function handleRequest(req: Request) {
       const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
         type: "magiclink",
         email: demoCode.email,
-        options: {
-          redirectTo: sanitizeRedirectTo(body.redirectTo),
-        },
       });
 
       if (linkError) throw linkError;
@@ -329,13 +231,11 @@ export async function handleRequest(req: Request) {
 
       await recordAttempt({ codeHash, ipAddress, browserFingerprint, success: true });
 
-      return new Response(JSON.stringify({
+      return jsonResponse({
         email: demoCode.email,
         tokenHash,
         type: linkData.properties?.verification_type || "magiclink",
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      }, 200, corsHeaders);
     } catch (error) {
       if (reservedCodeId) await refundDemoCodeUse(reservedCodeId);
       throw error;
@@ -343,10 +243,7 @@ export async function handleRequest(req: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("[DEMO_CODE] Error:", message);
-    return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Something went wrong. Please try again." }, 500, corsHeaders);
   }
 }
 
