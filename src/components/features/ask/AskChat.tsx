@@ -15,6 +15,7 @@ import { useSpeechToText } from '@/hooks/use-speech-to-text';
 import { useToast } from '@/hooks/use-toast';
 import { validateFileUpload, MAX_FILE_COUNT } from '@/lib/validation/file';
 import { formatDecimal, formatEuropeanDate, formatEuropeanTime } from '@/lib/date-format';
+import { useElapsedSeconds } from '@/components/features/tools/tool-run';
 import { ModelSelector } from '@/components/ModelSelector';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -82,19 +83,11 @@ const modeOptions = [
 // Within this distance of the bottom, new text keeps the view pinned to the latest message.
 const AT_BOTTOM_PX = 80;
 
-/** Seconds since `since`, ticking once a second while `active`. */
-function useElapsedSeconds(active: boolean) {
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!active) {
-      setElapsed(0);
-      return;
-    }
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
-    return () => window.clearInterval(timer);
-  }, [active]);
-  return elapsed;
+/** How long the answer has been on its way, once that matters. */
+function WaitingSeconds() {
+  const { t } = useTranslation();
+  const elapsed = useElapsedSeconds();
+  return elapsed >= 5 ? <span className="tabular-nums">{t('askChat.elapsed', { seconds: elapsed, defaultValue: '{{seconds}}s' })}</span> : null;
 }
 
 function getFirstUrl(text?: string) {
@@ -412,7 +405,6 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
 
   const { isListening, transcript, error: voiceError, startListening, stopListening, resetTranscript, hasSupport } = useSpeechToText();
   const waitingForText = isLoading && !streamingMessage?.content;
-  const elapsed = useElapsedSeconds(waitingForText);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -626,7 +618,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
                     {searchingWeb ? t('askChat.searchingWeb', 'Searching the web…') : t('askChat.working', 'Working…')}
                     <ThinkingDots className="text-primary" />
                   </span>
-                  {elapsed >= 5 && <span className="tabular-nums">{t('askChat.elapsed', { seconds: elapsed, defaultValue: '{{seconds}}s' })}</span>}
+                  <WaitingSeconds />
                 </p>
               )}
             </div>

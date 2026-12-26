@@ -1,28 +1,22 @@
 import { useTranslation } from "react-i18next";
 import site from '@/config/site.json';
 import { OwlMark } from '@/components/brand/Owl';
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useRoutePrefetch } from "@/hooks/use-route-prefetch";
+import { useScrolled } from "@/hooks/use-scrolled";
 import { localizedPath, useRouteLanguage } from "@/lib/seo/localized-routes";
 import { cn } from "@/lib/utils";
 
 const Navbar = () => {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
-    const [scrolled, setScrolled] = useState(false);
+    // The nav is static on load; its edge appears once content scrolls under it.
+    const scrolled = useScrolled();
     const appPrefetch = useRoutePrefetch("/app");
     const home = localizedPath("/", useRouteLanguage());
-
-    // The nav is static on load; its edge appears once content scrolls under it.
-    useEffect(() => {
-        const update = () => setScrolled(window.scrollY > 0);
-        update();
-        window.addEventListener("scroll", update, { passive: true });
-        return () => window.removeEventListener("scroll", update);
-    }, []);
 
     const navLinks = [
         { href: "#features", label: t('nav.features') },

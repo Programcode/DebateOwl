@@ -1,26 +1,22 @@
 import { NavLink as RouterNavLink, type NavLinkProps } from "react-router-dom";
-import { forwardRef, type FocusEvent, type PointerEvent, type TouchEvent } from "react";
+import { forwardRef, type FocusEvent, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import { useRoutePrefetch } from "@/hooks/use-route-prefetch";
 
-interface NavLinkCompatProps extends Omit<NavLinkProps, "className"> {
+interface NavLinkCompatProps extends Omit<NavLinkProps, "className" | "onPointerEnter" | "onTouchStart"> {
   className?: string;
   activeClassName?: string;
-  pendingClassName?: string;
 }
 
 const NavLink = forwardRef<HTMLAnchorElement, NavLinkCompatProps>(
   ({
     className,
     activeClassName,
-    pendingClassName,
     to,
-    onPointerEnter,
     onPointerLeave,
     onFocus,
     onBlur,
     onPointerDown,
-    onTouchStart,
     ...props
   }, ref) => {
     const intentHandlers = useRoutePrefetch(to);
@@ -29,14 +25,9 @@ const NavLink = forwardRef<HTMLAnchorElement, NavLinkCompatProps>(
       <RouterNavLink
         ref={ref}
         to={to}
-        className={({ isActive, isPending }) =>
-          cn(className, isActive && activeClassName, isPending && pendingClassName)
-        }
+        className={({ isActive }) => cn(className, isActive && activeClassName)}
         {...props}
-        onPointerEnter={(event: PointerEvent<HTMLAnchorElement>) => {
-          onPointerEnter?.(event);
-          if (!event.defaultPrevented) intentHandlers.onPointerEnter(event);
-        }}
+        onPointerEnter={intentHandlers.onPointerEnter}
         onPointerLeave={(event: PointerEvent<HTMLAnchorElement>) => {
           onPointerLeave?.(event);
           intentHandlers.onPointerLeave(event);
@@ -53,10 +44,7 @@ const NavLink = forwardRef<HTMLAnchorElement, NavLinkCompatProps>(
           onPointerDown?.(event);
           if (!event.defaultPrevented) intentHandlers.onPointerDown(event);
         }}
-        onTouchStart={(event: TouchEvent<HTMLAnchorElement>) => {
-          onTouchStart?.(event);
-          if (!event.defaultPrevented) intentHandlers.onTouchStart(event);
-        }}
+        onTouchStart={intentHandlers.onTouchStart}
       />
     );
   },
