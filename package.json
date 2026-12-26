@@ -43,7 +43,7 @@
     "test:e2e:smoke": "playwright test --project=desktop-chromium --grep @smoke",
     "test:e2e:webkit": "playwright test --project=webkit",
     "test:sw": "node scripts/test-service-worker-offline.mjs",
-    "test:e2e:staging": "playwright test --project=staging",
+    "test:e2e:staging": "VITE_SUPABASE_ENV=staging playwright test --project=staging",
     "test:agentic": "bash .claude/skills/verify-debatelab/bin/verify.sh e2e run",
     "verify": "node scripts/verify.mjs",
     "verify:full": "npm run verify && P=$(bash scripts/dev/e2e-port.sh) && CI=1 PORT=$P PLAYWRIGHT_BASE_URL=http://127.0.0.1:$P npm run test:e2e"

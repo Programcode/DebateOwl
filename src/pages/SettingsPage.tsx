@@ -21,7 +21,6 @@ import { useDebateStore } from '@/lib/stores/debate-store';
 import { useSparringStore } from '@/lib/stores/sparring-store';
 import { useAuth } from '@/lib/supabase/AuthProvider';
 import { supabase } from '@/lib/supabase/client';
-import { getActiveEnv } from '@/lib/supabase/env';
 import { useToast } from '@/hooks/use-toast';
 import { useSubscription } from '@/hooks/use-subscription';
 import { useExternalRedirectPending } from '@/hooks/use-external-redirect-pending';
@@ -30,7 +29,6 @@ import { deleteAccount, downloadAccountData } from '@/lib/account';
 import { PricingModal } from '@/components/features/subscription/PricingModal';
 import { SubscriptionStatus } from '@/components/features/subscription/SubscriptionStatus';
 import { DailyUsage } from '@/components/features/subscription/DailyUsage';
-import { EnvironmentSwitcher } from '@/components/features/settings/EnvironmentSwitcher';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -398,7 +396,6 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         )}
-        {(isAdmin || getActiveEnv() === 'staging') && <EnvironmentSwitcher />}
 
         {/* Danger Zone */}
         <Card className="border-destructive/20 bg-destructive/5 mt-8">
