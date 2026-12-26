@@ -22,11 +22,9 @@ interface ModelSelectorProps {
   showLabel?: boolean;
 }
 
-// Every catalog model routes through OpenRouter, so the provider fan-out that
-// used to wrap this collapses to one tag.
 const allModels = [
-  ...AUTO_MODEL_SELECTIONS.map((model) => ({ ...model, provider: PROVIDER_ID, providerName: 'OpenRouter', isAuto: true })),
-  ...AVAILABLE_MODELS.map((model) => ({ ...model, provider: PROVIDER_ID, providerName: 'OpenRouter', isAuto: false })),
+  ...AUTO_MODEL_SELECTIONS.map((model) => ({ ...model, isAuto: true })),
+  ...AVAILABLE_MODELS.map((model) => ({ ...model, isAuto: false })),
 ];
 
 const reasoningOptions: { value: ReasoningEffort; labelKey: string; fallback: string }[] = [

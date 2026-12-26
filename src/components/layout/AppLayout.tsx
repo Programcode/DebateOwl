@@ -18,6 +18,7 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { AnnouncementBanner } from '@/components/layout/AnnouncementBanner';
 import { TrialBanner } from '@/components/features/subscription/TrialBanner';
 import { useRoutePrefetch } from '@/hooks/use-route-prefetch';
+import { useScrolled } from '@/hooks/use-scrolled';
 import { useAuth } from '@/lib/supabase/AuthProvider';
 import { CurrentDebateMenu } from '@/components/features/debate/CurrentDebateMenu';
 import { useCurrentDebate } from '@/lib/stores/debate-store';
@@ -66,17 +67,6 @@ function writeCachedAnnouncements(userId: string, announcements: UserAnnouncemen
   } catch {
     // Storage can be full or blocked; the banner then just waits for the fetch.
   }
-}
-
-function useScrolled() {
-  const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 0);
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 0);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, []);
-  return scrolled;
 }
 
 const ANNOUNCEMENTS_STALE_MS = 60_000;
