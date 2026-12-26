@@ -209,7 +209,7 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
               </div>
             )}
             {output.searchInfo.sources?.length > 0 && (
-              <SourceQualityList sources={output.searchInfo.sources} showVerified className="[&_a]:wrap-anywhere [&_li]:text-xs" />
+              <SourceQualityList sources={output.searchInfo.sources} showVerified className="[&_a]:wrap-anywhere [&_a]:text-primary [&_li]:text-xs" />
             )}
           </div>
         )}
