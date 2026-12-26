@@ -109,6 +109,10 @@ test.describe('AI debate mini round', () => {
     await expect(page.getByTestId('demo-published-indexing')).toContainText('search engines are asked not to list it');
     await expect(page.getByRole('link', { name: 'Open your public round' })).toHaveAttribute('href', '/ai-debate/round/abcdefghij12');
 
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/ai-debate/round/abcdefghij12', page.url()).href);
+
     const publish = bodies.find((body) => body.action === 'publish')!;
     expect(publish).toMatchObject({
       sessionId: '11111111-1111-4111-8111-111111111111',

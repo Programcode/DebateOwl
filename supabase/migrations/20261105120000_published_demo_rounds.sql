@@ -106,19 +106,19 @@ AS $$
   WHERE r.slug = p_slug;
 $$;
 
-/** The newest indexable rounds, at most 1000: the build prerenders and lists these. */
+/** Only the fields needed for the recent public links on /ai-debate. */
 CREATE FUNCTION public.list_published_demo_rounds(p_limit integer)
-RETURNS TABLE (slug text, motion text, side text, turns jsonb, indexable boolean, published_at timestamptz)
+RETURNS TABLE (slug text, motion text, side text)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT r.slug, r.motion, r.side, r.turns, r.indexable, r.published_at
+  SELECT r.slug, r.motion, r.side
   FROM public.published_demo_rounds r
   WHERE r.indexable
   ORDER BY r.published_at DESC, r.slug
-  LIMIT LEAST(GREATEST(COALESCE(p_limit, 0), 0), 1000);
+  LIMIT LEAST(GREATEST(COALESCE(p_limit, 0), 0), 12);
 $$;
 
 REVOKE ALL ON FUNCTION public.publish_demo_round(text, uuid, text, text, jsonb, boolean, text) FROM PUBLIC, anon, authenticated;

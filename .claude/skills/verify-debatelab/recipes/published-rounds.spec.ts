@@ -105,6 +105,23 @@ test("a substantial round with nothing redacted is indexable, with a canonical U
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /^index, follow/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://debateowl.com/ai-debate/round/${row.slug}`);
     await evidence.shot("02-public-page-indexable");
+
+    // A public link should work for a reader without the owner's removal key.
+    const reader = await page.context().browser()!.newPage({ baseURL: page.url() });
+    try {
+      await reader.goto("/ai-debate");
+      await reader.getByRole("link", { name: motion, exact: true }).click();
+      await expect(reader.getByTestId("published-motion")).toHaveText(motion);
+      await expect(reader.getByTestId("published-owner")).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Unpublish this round" }).click();
+      await expect(page.getByTestId("published-missing")).toBeVisible();
+      await reader.reload();
+      await expect(reader.getByTestId("published-missing")).toBeVisible();
+      await expect(reader.getByTestId("published-motion")).toHaveCount(0);
+    } finally {
+      await reader.close();
+    }
   } finally {
     await admin.from("published_demo_rounds").delete().eq("motion", motion);
   }

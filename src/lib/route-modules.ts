@@ -102,7 +102,6 @@ function isRoutePath(pathname: string): pathname is RoutePath {
 
 export function preloadRoute(pathname: string): Promise<unknown> | undefined {
   if (isRoutePath(pathname)) return routeLoaders[pathname]();
-  // A published round may be prerendered; its page must be loaded before the first render replaces that HTML.
   if (/^\/ai-debate\/round\/[^/]+$/.test(pathname)) return routeLoaders["/ai-debate/round/:slug"]();
   return localizedRouteLoaders[pathname]?.();
 }

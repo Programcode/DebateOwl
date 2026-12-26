@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { OwlMark } from '@/components/brand/Owl';
 import Footer from '@/components/landing/Footer';
 import { MAIN_CONTENT_ID, SkipLink } from '@/components/layout/SkipLink';
-import { Exchange, TrialCta } from '@/components/ai-debate/MiniRound';
+import { Exchange } from '@/components/ai-debate/MiniRound';
 import { Button } from '@/components/ui/button';
 import site from '@/config/site.json';
 import { deleteTokenFor, unpublishDemoRound } from '@/lib/ai-debate-demo';
@@ -15,24 +15,13 @@ import {
   roundTitle,
   sideLabel,
   type PublishedRound,
-  type RoundLink,
 } from '@/lib/published-rounds';
-import { readPrerenderedData } from '@/lib/seo/prerendered-data';
 import { useDataPageHead } from '@/lib/seo/use-page-head';
-
-/** What the build embeds with a prerendered round (src/prerender/entry.tsx). */
-export interface PublishedRoundData {
-  route: string;
-  round: PublishedRound;
-  /** Neighbouring indexable rounds, so every listed round is linked from others. */
-  related: RoundLink[];
-}
 
 const publishedOn = (round: PublishedRound) =>
   new Intl.DateTimeFormat('en', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(round.publishedAt));
 
-/** A published round as a page. The build renders it with the same props, so the static HTML matches. */
-export function PublishedRoundView({ round, related, owner }: { round: PublishedRound; related: RoundLink[]; owner?: ReactNode }) {
+function PublishedRoundView({ round, owner }: { round: PublishedRound; owner: ReactNode }) {
   const { t } = useTranslation('tools');
   const opponent = round.side === 'for' ? 'Against' : 'For';
   return (
@@ -59,53 +48,28 @@ export function PublishedRoundView({ round, related, owner }: { round: Published
             <li aria-current="page" className="text-foreground">Published round</li>
           </ol>
         </nav>
-        <article className="mx-auto mt-6 max-w-[68ch] space-y-10">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl" data-testid="published-motion">{round.motion}</h1>
+        <article className="mx-auto mt-6 max-w-[68ch] space-y-7 wrap-anywhere">
+          <header>
+            <p className="text-sm font-bold text-primary">Practice round · {publishedOn(round)}</p>
+            <h1 className="mt-2 text-balance font-display text-3xl font-semibold text-heading sm:text-4xl" data-testid="published-motion">{round.motion}</h1>
             <p className="mt-3 text-muted-foreground">
-              <span className="font-semibold text-foreground">Visitor:</span> {sideLabel(round.side)}. <span className="font-semibold text-foreground">AI opponent:</span> {opponent}. Published {publishedOn(round)}.
+              Debater <strong className="text-foreground">{sideLabel(round.side)}</strong> · AI opponent <strong className="text-foreground">{opponent}</strong>
             </p>
-          </div>
-
-          <section aria-labelledby="short-answer">
-            <h2 id="short-answer" className="text-xl font-semibold tracking-tight text-foreground">What is this round?</h2>
-            <p className="mt-2 leading-7 text-foreground">
-              A short practice exchange from {site.product}&apos;s free mini round, published by the visitor who argued it. They argued {round.side} the motion, the AI opponent argued {opponent.toLowerCase()} it, and a judge note after each turn names the weakest link in the visitor&apos;s argument.
-            </p>
-          </section>
-
-          <section aria-labelledby="exchange-heading" className="space-y-5">
-            <h2 id="exchange-heading" className="text-xl font-semibold tracking-tight text-foreground">The exchange</h2>
-            {round.turns.map((turn, index) => (
-              <Exchange key={index} label={index === 0 ? 'Visitor’s argument' : 'Visitor’s reply'} {...turn} />
-            ))}
-            {owner}
-          </section>
-
-          <section aria-labelledby="try-heading" className="space-y-3">
-            <h2 id="try-heading" className="text-xl font-semibold tracking-tight text-foreground">Argue a round yourself</h2>
-            <p className="leading-7 text-foreground">
-              The <Link to="/ai-debate" className="text-primary underline underline-offset-4">mini round</Link> is free and needs no account: one argument, one AI rebuttal with a judge note, and one reply. Full timed rounds with a scorecard are in the app.
-            </p>
-            <TrialCta />
-          </section>
-
-          {related.length > 0 && (
-            <section aria-labelledby="related-heading">
-              <h2 id="related-heading" className="text-xl font-semibold tracking-tight text-foreground">More published rounds</h2>
-              <ul className="mt-3 space-y-2">
-                {related.map((item) => (
-                  <li key={item.slug}>
-                    <Link to={publishedRoundPath(item.slug)} className="text-primary underline underline-offset-4">{item.motion}</Link>
-                    <span className="text-muted-foreground"> ({sideLabel(item.side)})</span>
-                  </li>
-                ))}
-              </ul>
+          </header>
+          {round.turns.map((turn, index) => (
+            <section key={index} className="space-y-3">
+              <h2 className="font-display text-2xl font-semibold text-heading">{index === 0 ? 'Opening argument' : 'Reply'}</h2>
+              <Exchange label={index === 0 ? 'Debater’s argument' : 'Debater’s reply'} {...turn} />
             </section>
-          )}
-
+          ))}
+          {owner}
+          <section className="border-t border-border pt-5">
+            <h2 className="font-display text-xl font-semibold text-heading">What would you say next?</h2>
+            <p className="mt-2 leading-7">Pick one objection and answer it with an example. Check any facts before quoting the AI in a speech.</p>
+            <Link to="/ai-debate" className="mt-3 inline-block font-semibold text-primary underline underline-offset-4">Try a free practice round</Link>
+          </section>
           <p className="text-sm text-muted-foreground">
-            Published by a visitor. {site.product} removes contact details and introduced names before publishing, and the AI&apos;s replies do not cite real sources. To report this page, email <a href={`mailto:${site.contactEmail}`} className="underline underline-offset-4">{site.contactEmail}</a>.
+            A visitor chose to publish this exchange. To report a concern, send the page link to <a href={`mailto:${site.contactEmail}`} className="underline underline-offset-4">{site.contactEmail}</a>.
           </p>
         </article>
       </main>
@@ -144,49 +108,37 @@ type State =
   | { status: 'loading' }
   | { status: 'missing' }
   | { status: 'error' }
-  | { status: 'ready'; round: PublishedRound; related: RoundLink[] };
+  | { status: 'ready'; round: PublishedRound };
 
-/**
- * /ai-debate/round/:slug. A prerendered round renders from the data the build
- * embedded and is then checked again, so a round taken down since the build
- * shows as removed. Any other round is fetched, under a noindex head unless
- * it is indexable.
- */
 export default function PublishedRoundPage() {
   const { slug = '' } = useParams();
-  const route = publishedRoundPath(slug);
-  const [state, setState] = useState<State>(() => {
-    const data = readPrerenderedData<PublishedRoundData>(route);
-    return data ? { status: 'ready', round: data.round, related: data.related } : { status: 'loading' };
-  });
+  return <Round key={slug} slug={slug} />;
+}
 
-  // Set once this browser unpublishes the round: a read that started before then must not bring it back.
-  const removed = useRef(false);
-
+function Round({ slug }: { slug: string }) {
+  const [state, setState] = useState<State>({ status: 'loading' });
   useEffect(() => {
     const controller = new AbortController();
     fetchPublishedRound(slug, controller.signal).then((round) => {
-      if (removed.current) return;
-      setState((previous) => (round
-        ? { status: 'ready', round, related: previous.status === 'ready' ? previous.related : [] }
-        : { status: 'missing' }));
+      if (!controller.signal.aborted) setState(round ? { status: 'ready', round } : { status: 'missing' });
     }, () => {
-      if (!controller.signal.aborted) setState((previous) => (previous.status === 'ready' ? previous : { status: 'error' }));
+      if (!controller.signal.aborted) setState({ status: 'error' });
     });
     return () => controller.abort();
   }, [slug]);
 
-  const head = useMemo(() => (state.status === 'ready'
-    ? { title: roundTitle(state.round), description: roundDescription(state.round), ...(state.round.indexable ? { canonicalPath: route } : {}) }
-    : null), [state, route]);
+  const head = state.status === 'ready' ? {
+    title: roundTitle(state.round),
+    description: roundDescription(state.round),
+    canonicalPath: state.round.indexable ? publishedRoundPath(slug) : undefined,
+  } : null;
   useDataPageHead(head);
 
   if (state.status === 'ready') {
     return (
       <PublishedRoundView
         round={state.round}
-        related={state.related}
-        owner={<OwnerControls slug={slug} onRemoved={() => { removed.current = true; setState({ status: 'missing' }); }} />}
+        owner={<OwnerControls slug={slug} onRemoved={() => setState({ status: 'missing' })} />}
       />
     );
   }

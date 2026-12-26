@@ -11,6 +11,7 @@ import {
   ARGUMENT_MAX,
   DEMO_CLIENT_ENABLED,
   DemoTurnError,
+  deleteTokenFor,
   loadTurnstile,
   MOTION_MAX,
   PRESET_MOTIONS,
@@ -39,17 +40,17 @@ export function Exchange({ argument, rebuttal, judgeNote, label }: { argument: s
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-border bg-background p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="mt-1 whitespace-pre-line text-foreground">{argument}</p>
+        <p className="text-sm font-bold text-heading">{label}</p>
+        <p className="mt-1 whitespace-pre-line wrap-anywhere leading-7 text-foreground">{argument}</p>
       </div>
       <div className="rounded-lg border-2 border-brand-tint-border bg-brand-tint p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">AI opponent</p>
-        <p className="mt-1 whitespace-pre-line text-foreground" data-testid="demo-rebuttal">{rebuttal}</p>
+        <p className="text-sm font-bold text-heading">AI opponent</p>
+        <p className="mt-1 whitespace-pre-line wrap-anywhere leading-7 text-foreground" data-testid="demo-rebuttal">{rebuttal}</p>
       </div>
       {/* A reply the server saved from a cut-off answer can come without one. */}
       {judgeNote && (
         <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-foreground" data-testid="demo-judge-note">
-          <span className="font-bold">Judge note: </span>{judgeNote}
+          <span className="mb-1 block font-bold">AI judge note</span>{judgeNote}
         </p>
       )}
     </div>
@@ -101,16 +102,13 @@ const PUBLISH_ERRORS: Record<string, string> = {
   demo_disabled: 'Publishing is switched off right now.',
 };
 
-/**
- * Publishing a finished round is opt-in: nothing leaves the browser until the
- * visitor ticks the box and presses Publish. The function removes personal
- * details and decides whether search engines may list the page.
- */
+/** Only this explicit action creates a public record of the exchange. */
 function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0] }) {
   const [consent, setConsent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState<PublishDemoReply | null>(null);
+  const [copied, setCopied] = useState(false);
   const [removed, setRemoved] = useState(false);
 
   async function publish() {
@@ -141,15 +139,24 @@ function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0]
   }
 
   if (removed) {
-    return <p role="status" className="rounded-xl border border-border p-4 text-sm text-foreground" data-testid="demo-unpublished">The public page is gone. Your round is private again.</p>;
+    return <p role="status" className="rounded-xl border border-border p-4 text-sm text-foreground" data-testid="demo-unpublished">Round unpublished. Copies that other people saved may still exist.</p>;
   }
 
   if (published) {
     const path = publishedRoundPath(published.slug);
+    async function copyLink() {
+      try {
+        await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
+        setError(null);
+        setCopied(true);
+      } catch {
+        setError('Open your public round and copy the address from your browser.');
+      }
+    }
     return (
-      <div className="space-y-3 rounded-xl border border-border p-4 text-sm" data-testid="demo-published">
+      <div className="space-y-4 rounded-2xl border border-brand-tint-border bg-brand-tint p-5 text-sm leading-6" data-testid="demo-published">
         <p role="status" className="font-semibold text-foreground">
-          Published. <Link to={path} className="text-primary underline underline-offset-4">Open your public round</Link>
+          Your round is public. <Link to={path} className="text-primary underline underline-offset-4">Open your public round</Link>
         </p>
         {published.redactions > 0 && (
           <p className="text-muted-foreground">We removed {published.redactions === 1 ? 'one personal detail' : `${published.redactions} personal details`} before publishing.</p>
@@ -157,30 +164,33 @@ function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0]
         <p className="text-muted-foreground" data-testid="demo-published-indexing">
           {published.indexable
             ? 'Anyone with the link can read it, and search engines may list it.'
-            : 'Anyone with the link can read it, but search engines are asked not to list it: it is short, repeats a motion and side already listed, or had personal details removed.'}
+            : 'Anyone with the link can read it, but search engines are asked not to list it.'}
         </p>
-        <Button type="button" variant="outline" onClick={unpublish} disabled={pending}>Unpublish</Button>
-        <p className="text-xs text-muted-foreground">You can also unpublish later from the round&apos;s page in this browser. The page shows as removed at once; a copy already built into the site is cleared at the next site update.</p>
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" onClick={copyLink}>{copied ? 'Link copied' : 'Copy link'}</Button>
+          <Button type="button" variant="outline" onClick={unpublish} disabled={pending}>Unpublish</Button>
+        </div>
+        <p className="text-muted-foreground">
+          {deleteTokenFor(published.slug)
+            ? 'To unpublish later, open the link in this browser before clearing its data.'
+            : 'This browser could not save the removal key. Unpublish here before leaving, or contact support with the link.'}
+        </p>
         {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
       </div>
     );
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-border p-4 text-sm" data-testid="demo-publish">
-      <p className="font-semibold text-foreground">Your round is private.</p>
-      <p className="text-muted-foreground">
-        Nothing you typed is kept unless you publish the round. A published round gets its own public page on {new URL(site.origin).host} that anyone with the link can read, and that search engines may list if it is long enough.
-      </p>
+    <div className="space-y-4 rounded-2xl border border-brand-tint-border bg-brand-tint p-5 text-sm leading-6" data-testid="demo-publish">
+      <h3 className="font-display text-xl font-semibold text-heading">Share this round?</h3>
+      <p>Your round is private. Publishing puts the motion, both sides and AI notes on a public page. Anyone can copy it. It may appear on DebateOwl and in search results.</p>
+      <p>Check for names, school details and contact information. The automatic filter can miss them. You can take the page down from this browser while it has your saved data.</p>
       <div className="flex items-start gap-3">
         <Checkbox id="demo-publish-consent" checked={consent} onCheckedChange={(value) => setConsent(value === true)} className="mt-0.5" />
         <Label htmlFor="demo-publish-consent" className="leading-5">
-          Publish this round as a public page. It holds no name, contact detail or other personal information about me or anyone else.
+          Publish this round as a public page. I’ve checked that it contains no personal information.
         </Label>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Before publishing we also remove email addresses, phone numbers, links, @handles and names given with &quot;my name is&quot; or a title such as Mr or Dr. Pages where something was removed are kept out of search results.
-      </p>
       <Button type="button" onClick={publish} disabled={!consent || pending}>
         {pending ? 'Publishing…' : 'Publish round'}
       </Button>
@@ -363,7 +373,7 @@ function LiveRound({ onDisabled }: { onDisabled: () => void }) {
       )}
 
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
-      {finished && session?.token && turns.length > 0 && (
+      {finished && session?.token && turns.length > 0 && turns.every((turn) => turn.signature) && (
         <PublishPanel round={{ sessionId: session.id, sessionToken: session.token, motion, side, turns }} />
       )}
       {finished && <TrialCta />}
