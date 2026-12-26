@@ -19,6 +19,7 @@ import { ModelSelector } from '@/components/ModelSelector';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ListeningIndicator } from '@/components/features/voice/ListeningIndicator';
+import { LiveCaret } from '@/components/features/tools/live-draft';
 
 interface Message {
   id: string;
@@ -150,7 +151,7 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
             <Markdown className={isUser ? USER_BUBBLE_MARKDOWN : undefined}>{message.content}</Markdown>
           ) : null}
           {message.isStreaming && (
-            <span className="streaming-caret" aria-hidden="true" />
+            <LiveCaret />
           )}
         </div>
 

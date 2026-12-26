@@ -58,7 +58,6 @@
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
   --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-muted: hsl(var(--muted));
@@ -82,7 +81,6 @@
   --color-border-strong: var(--do-border-strong);
   --color-gold: var(--do-accent);
   --color-on-gold: var(--do-on-accent);
-  --color-gold-tint: var(--do-accent-tint);
   --color-success-text: var(--do-success-text);
   --color-success-tint: var(--do-success-tint);
   --color-danger-text: var(--do-danger-text);
@@ -90,8 +88,6 @@
   --color-warning: var(--do-warning);
   --color-warning-text: var(--do-warning-text);
   --color-warning-tint: var(--do-warning-tint);
-  --color-pro: var(--do-pro);
-  --color-pro-tint: var(--do-pro-tint);
 
   /* One radius scale from the design system: chips 10, inputs and tiles 14, buttons and cards 18,
      sheets and dialogs 24, hero panels 32. */
@@ -102,8 +98,6 @@
   --radius-xl: 24px;
   --radius-2xl: 32px;
 
-  --shadow-2xs: var(--app-shadow-2xs);
-  --shadow-xs: var(--app-shadow-xs);
   --shadow-sm: var(--app-shadow-sm);
   --shadow-md: var(--app-shadow-md);
   --shadow-lg: var(--app-shadow-lg);
@@ -141,14 +135,13 @@
 }
 
 /* The palette families the app still names directly are redrawn in the owl's colours at matching
-   lightness, so every existing class lands on brand: slate is ink, blue/sky/cyan are plume, emerald
+   lightness, so every existing class lands on brand: slate is ink, blue and sky are plume, emerald
    and green are mint, red and rose are coral (from the tongue), amber is the beak gold. Amber's
    600-950 steps are darker than Tailwind's so amber text passes AA on white. */
 @theme {
   --color-slate-50: #EFF4FA; --color-slate-100: #E2E9F2; --color-slate-200: #CDD7E4; --color-slate-300: #A9B7C9; --color-slate-400: #8494AB; --color-slate-500: #5F708A; --color-slate-600: #46566F; --color-slate-700: #33425A; --color-slate-800: #1F2B40; --color-slate-900: #131E33; --color-slate-950: #0B1426;
   --color-blue-50: #EEF7FF; --color-blue-100: #D6EAFE; --color-blue-200: #B3D8FC; --color-blue-300: #7CC0FE; --color-blue-400: #4CA6FD; --color-blue-500: #1E8DFB; --color-blue-600: #0A6FF0; --color-blue-700: #0556D6; --color-blue-800: #0342A8; --color-blue-900: #0B2A6E; --color-blue-950: #061442;
   --color-sky-50: #EEF7FF; --color-sky-100: #D6EAFE; --color-sky-200: #B3D8FC; --color-sky-300: #7CC0FE; --color-sky-400: #4CA6FD; --color-sky-500: #1E8DFB; --color-sky-600: #0A6FF0; --color-sky-700: #0556D6; --color-sky-800: #0342A8; --color-sky-900: #0B2A6E; --color-sky-950: #061442;
-  --color-cyan-50: #EEF7FF; --color-cyan-100: #D6EAFE; --color-cyan-200: #B3D8FC; --color-cyan-300: #7CC0FE; --color-cyan-400: #4CA6FD; --color-cyan-500: #1E8DFB; --color-cyan-600: #0A6FF0; --color-cyan-700: #0556D6; --color-cyan-800: #0342A8; --color-cyan-900: #0B2A6E; --color-cyan-950: #061442;
   --color-emerald-50: #E6FBF3; --color-emerald-100: #C2F3E0; --color-emerald-200: #8FE8C6; --color-emerald-300: #55DBAB; --color-emerald-400: #2FD39A; --color-emerald-500: #14B37D; --color-emerald-600: #0A8058; --color-emerald-700: #0A6849; --color-emerald-800: #075A40; --color-emerald-900: #06402E; --color-emerald-950: #06291D;
   --color-green-50: #E6FBF3; --color-green-100: #C2F3E0; --color-green-200: #8FE8C6; --color-green-300: #55DBAB; --color-green-400: #2FD39A; --color-green-500: #14B37D; --color-green-600: #0A8058; --color-green-700: #0A6849; --color-green-800: #075A40; --color-green-900: #06402E; --color-green-950: #06291D;
   --color-red-50: #FFEDEE; --color-red-100: #FFD3D5; --color-red-200: #FFADB0; --color-red-300: #FF8A8E; --color-red-400: #FF6B70; --color-red-500: #F0454B; --color-red-600: #D23239; --color-red-700: #B32A30; --color-red-800: #7E1B20; --color-red-900: #6B171B; --color-red-950: #3F0C0F;
@@ -196,17 +189,8 @@
   }
 }
 
-/* The hover lift and the press state outrank a button's own shadow-* and duration-* classes, as they
-   did when v3 emitted components unlayered; in v4's components layer every utility would beat them. */
-@utility motion-lift {
-  @media (hover: hover) and (pointer: fine) {
-    &:not(:disabled):not([aria-disabled='true']):hover {
-      transform: translateY(-1px);
-      box-shadow: 0 8px 20px hsl(var(--foreground) / 0.08);
-    }
-  }
-}
-
+/* The press state outranks a button's own duration-* classes, as it did when v3 emitted components
+   unlayered; in v4's components layer every utility would beat it. */
 @utility motion-press {
   &:not(:disabled):not([aria-disabled='true']):active {
     transform: scale(var(--motion-press-scale));
@@ -235,7 +219,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
     --primary-foreground: 0 0% 100%;
 
     --secondary: 214 38.1% 91.8%; /* ink-100 #E2E9F2 */
-    --secondary-foreground: 221 81.8% 23.7%; /* plume-900 #0B2A6E */
 
     --muted: 213 52.4% 95.9%; /* ink-50 #EFF4FA */
     --muted-foreground: 217 21.9% 41.2%; /* #526380, 5:1 even on ink-100 */
@@ -253,17 +236,7 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
     --input: 215 18.8% 59.4%; /* ink-400 #8494AB, 3:1 on white */
     --ring: 217 95.4% 42.9%;
 
-    --radius: 1.125rem;
-
-    --chart-1: 214 92% 49%; /* plume-600 */
-    --chart-2: 41 94.4% 50.6%; /* gold-500 */
-    --chart-3: 160 79.9% 39%; /* mint-500 */
-    --chart-4: 358 85.1% 60.6%; /* coral-500 */
-    --chart-5: 215 18.8% 59.4%; /* ink-400 */
-
     /* Navy-tinted elevation: e1 cards, e2 popovers and toasts, e3 dialogs. */
-    --app-shadow-2xs: 0 1px 2px rgb(11 42 110 / 0.05);
-    --app-shadow-xs: 0 1px 2px rgb(11 42 110 / 0.06);
     --app-shadow-sm: 0 1px 2px rgb(11 42 110 / 0.06), 0 2px 6px rgb(11 42 110 / 0.06);
     --app-shadow-md: 0 2px 6px rgb(11 42 110 / 0.07), 0 6px 16px rgb(11 42 110 / 0.07);
     --app-shadow-lg: 0 4px 10px rgb(11 42 110 / 0.08), 0 8px 24px rgb(11 42 110 / 0.08);
@@ -285,7 +258,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
     --primary-foreground: 226 83.3% 14.1%; /* plume-950 */
 
     --secondary: 220 36.3% 22.2%; /* #24324D */
-    --secondary-foreground: 219 100% 96.7%;
 
     --muted: 219 41.7% 18.8%;
     --muted-foreground: 214 22.9% 72.5%; /* ink-300 #A9B7C9 */
@@ -302,14 +274,7 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
     --border: 220 36.3% 22.2%; /* #24324D */
     --input: 216 18.5% 45.7%; /* ink-500 #5F708A, 3.3:1 on cards */
     --ring: 46 100% 67.6%; /* gold-300 #FFD95A */
-    --chart-1: 209 97.8% 64.5%;
-    --chart-2: 45 100% 53.9%;
-    --chart-3: 159 65.1% 50.6%;
-    --chart-4: 358 100% 71%;
-    --chart-5: 214 22.9% 72.5%;
     /* Shadows vanish on navy, so dark elevation is black at higher alpha plus a 1px top highlight. */
-    --app-shadow-2xs: 0 1px 2px rgb(0 0 0 / 0.3);
-    --app-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
     --app-shadow-sm: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 2px 6px rgb(0 0 0 / 0.35);
     --app-shadow-md: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 4px 12px rgb(0 0 0 / 0.4);
     --app-shadow-lg: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px rgb(0 0 0 / 0.45);
@@ -389,7 +354,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
     --motion-duration-press: 100ms;
     --motion-duration-fast: 160ms;
     --motion-duration-normal: 200ms;
-    --motion-duration-slow: 420ms;
     --motion-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
     --motion-ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
     --motion-press-scale: 0.97;
@@ -515,22 +479,11 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
     pointer-events: none;
   }
 
-  .btn-primary {
-    /* The defaults above. */
-  }
-
   .btn-accent {
     --btn-face: var(--do-accent);
     --btn-hover: var(--do-accent-hover);
     --btn-fg: var(--do-on-accent);
     --btn-ledge-color: var(--do-accent-ledge);
-  }
-
-  .btn-success {
-    --btn-face: var(--do-success);
-    --btn-hover: var(--do-mint-400);
-    --btn-fg: var(--do-on-success);
-    --btn-ledge-color: var(--do-success-ledge);
   }
 
   .btn-destructive {
@@ -889,33 +842,12 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
     animation: motion-fade-in 200ms var(--do-ease-decelerate) 300ms both;
   }
 
-  .route-skeleton-shape {
-    position: relative;
-    overflow: hidden;
-    background-color: var(--do-skeleton);
-    border-radius: var(--radius-sm);
-  }
-
-  .route-skeleton-shape::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
-    animation: skeleton-shimmer 1.2s linear infinite;
-  }
-
-  .dark .route-skeleton-shape::after {
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
-  }
-
   /* The landing nav is the one blurred surface; its edge appears once content scrolls under it. */
   .nav-blur {
     @apply backdrop-blur-xl bg-background/90 border-b transition-[border-color,box-shadow] duration-200;
   }
 
-  /* Press feedback: 100ms in, 160ms release. The hover lift is opt-in (.motion-lift)
-     and only on devices that really hover, so a tap never leaves a button raised. */
+  /* Press feedback: 100ms in, 160ms release. */
   .motion-press {
     transition-property: transform, box-shadow, background-color, border-color, color, opacity;
     transition-duration: var(--motion-duration-fast);
@@ -985,7 +917,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
   }
 
   .native-safe-screen {
-    min-height: 100vh;
     min-height: 100dvh;
     padding-left: var(--native-safe-left, 0px);
     padding-right: var(--native-safe-right, 0px);
@@ -1023,15 +954,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
   /* Set from the phone tab bar only, and only while a text field's keyboard is open. */
   .native-main-content {
     padding-bottom: calc(var(--native-keyboard-height, 0px) * 0.12);
-  }
-
-  .native-scroll-y {
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-  }
-
-  .native-mobile-menu {
-    max-height: calc(100dvh - var(--app-header-bottom, 8rem));
   }
 }
 
@@ -1230,27 +1152,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
   }
 }
 
-.streaming-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  margin-left: 1px;
-  border-radius: 1px;
-  background: hsl(var(--primary));
-  vertical-align: -0.15em;
-  /* Opacity only, in two steps: a blink that never repaints a glow. */
-  animation: streaming-caret-blink 1s steps(2, jump-none) infinite;
-}
-
-@keyframes streaming-caret-blink {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 /* Reduced motion is gentler, not zero: opacity and colour still ease, nothing travels
    or scales, overlays fade, and loading indicators pulse instead of freezing. */
 @media (prefers-reduced-motion: reduce) {
@@ -1285,8 +1186,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
   }
 
   /* Spinners and live indicators become a slow opacity pulse so they never look hung. */
-  .animate-spin,
-  .streaming-caret,
   .thinking-dots > i,
   .skeleton-shimmer {
     animation-name: motion-pulse !important;
@@ -1306,7 +1205,6 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
   .motion-press,
   .motion-press:hover,
   .motion-press:active,
-  .motion-lift:hover,
   .btn,
   .btn:hover,
   .btn:active,
