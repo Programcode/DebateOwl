@@ -18,6 +18,7 @@
     "packages/*"
   ],
   "scripts": {
+    "postinstall": "node scripts/dev/share-modules.mjs",
     "dev": "vite",
     "dev:preview": "VITE_STAGING_PREVIEW=true vite --host 127.0.0.1",
     "docs:check": "node scripts/check-docs.mjs",
