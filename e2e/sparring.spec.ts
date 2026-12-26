@@ -104,6 +104,13 @@ test('completes an LD sparring round through mocked opponent turns and judging',
 
   const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   expect(hasHorizontalOverflow).toBe(false);
+
+  // A failed export says so.
+  await page.evaluate(() => { URL.createObjectURL = () => { throw new Error('No room for the file'); }; });
+  await page.getByRole('button', { name: 'Export DOCX' }).click();
+  await expect(page.getByText('Could not export to DOCX. Please try again.')).toBeVisible();
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await expect(page.getByText('Could not export to PDF. Please try again.')).toBeVisible();
 });
 
 test('uses the school 4-6-6-3 roles and coaching in the default round', async ({ page }) => {
