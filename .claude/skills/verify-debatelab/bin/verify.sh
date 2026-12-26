@@ -8,6 +8,9 @@
 #                             start everything; prints READY <url>. --live sends
 #                             every model call to real OpenRouter pinned to
 #                             $LIVE_MODEL, and research to real Exa.
+#   verify.sh live-run [--max-calls N] -- <command>
+#                             run your own script or benchmark on the live keys,
+#                             without a stack, through the same capped proxy
 #   verify.sh doctor          read-only health and isolation check
 #   verify.sh user [label]    mint a disposable local demo-code user
 #   verify.sh drive <filter> [playwright args...]
@@ -73,6 +76,50 @@ keep_running_after_heavy() {
   KEEP+=(-p "BindsTo=$owner" "--slice=$slice")
 }
 
+# Live keys come from the environment or a 0600 key file. They are read, never printed.
+key_from_file() {
+  [ -f "$LIVE_KEYS_FILE" ] || return 0
+  [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
+  sed -n "s/^$1=//p" "$LIVE_KEYS_FILE" | tail -1
+}
+
+# Production uses the same Anthropic account and its limit on simultaneous
+# requests. So the command never gets the OpenRouter key: only the proxy holds
+# it, and one live-run at a time holds the machine-wide lock.
+cmd_live_run() {
+  local usage="usage: verify.sh live-run [--max-calls N] -- <command>" max_calls=400
+  if [ "${1:-}" = --max-calls ]; then max_calls="${2:?$usage}"; shift 2; fi
+  [ "${1:-}" = -- ] && [ "$#" -gt 1 ] || fail "$usage"
+  shift
+  local or_key="${LIVE_OPENROUTER_API_KEY:-}" exa_key="${LIVE_EXA_API_KEY:-}"
+  [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
+  [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
+  [ -n "$or_key" ] || fail "live-run needs LIVE_OPENROUTER_API_KEY (environment or $LIVE_KEYS_FILE)"
+
+  exec 9>"${TMPDIR:-/tmp}/debatelab-live-run-$(id -u).lock"
+  flock -n 9 || { say "info waiting for another live-run to finish" >&2; flock 9; }
+
+  local log; log="$(mktemp)"
+  HOST=127.0.0.1 PORT=0 UPSTREAM=https://openrouter.ai/api UPSTREAM_KEY="$or_key" \
+    LIVE_MODEL=as-requested MAX_UPSTREAM_CALLS="$max_calls" \
+    node "$REPO/e2e/full-stack/fake-openrouter.mjs" >"$log" 2>&1 9>&- &
+  local proxy_pid=$! port=""
+  trap "kill $proxy_pid 2>/dev/null || true; rm -f '$log'" EXIT
+  for _ in $(seq 1 50); do
+    port="$(sed -n 's/^live proxy listening on //p' "$log")"
+    [ -z "$port" ] || break
+    sleep 0.1
+  done
+  [ -n "$port" ] || { cat "$log" >&2; fail "the live proxy did not start"; }
+
+  local status=0
+  env -u LIVE_OPENROUTER_API_KEY -u LIVE_EXA_API_KEY EXA_API_KEY="$exa_key" \
+    OPENROUTER_API_URL="http://127.0.0.1:$port/api" OPENROUTER_API_KEY=held-by-the-live-proxy \
+    "$@" 9>&- || status=$?
+  say "info live calls: $(curl -s "http://127.0.0.1:$port/__stats")" >&2
+  return "$status"
+}
+
 cmd_up() {
   local collab=false live=false max_calls=400
   while [ "$#" -gt 0 ]; do
@@ -86,19 +133,14 @@ cmd_up() {
   done
   [ ! -f "$STATE" ] || fail "a verification stack is already recorded in $STATE; run doctor, or down first"
 
-  # Live keys come from the environment or a 0600 key file. They are read, never printed.
   local or_key="" exa_key="" stripe_key="" stripe_price=""
   if [ "$live" = true ]; then
     or_key="${LIVE_OPENROUTER_API_KEY:-}"; exa_key="${LIVE_EXA_API_KEY:-}"
     stripe_key="${STRIPE_TEST_SECRET_KEY:-}"; stripe_price="${STRIPE_TEST_PRICE_ID:-}"
-    if [ -f "$LIVE_KEYS_FILE" ]; then
-      [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
-      key_from_file() { sed -n "s/^$1=//p" "$LIVE_KEYS_FILE" | tail -1; }
-      [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
-      [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
-      [ -n "$stripe_key" ] || stripe_key="$(key_from_file STRIPE_TEST_SECRET_KEY)"
-      [ -n "$stripe_price" ] || stripe_price="$(key_from_file STRIPE_TEST_PRICE_ID)"
-    fi
+    [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
+    [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
+    [ -n "$stripe_key" ] || stripe_key="$(key_from_file STRIPE_TEST_SECRET_KEY)"
+    [ -n "$stripe_price" ] || stripe_price="$(key_from_file STRIPE_TEST_PRICE_ID)"
     [ -n "$or_key" ] && [ -n "$exa_key" ] || fail "--live needs LIVE_OPENROUTER_API_KEY and LIVE_EXA_API_KEY (environment or $LIVE_KEYS_FILE)"
     if [ -n "$stripe_key" ]; then
       case "$stripe_key" in sk_test_*|rk_test_*) ;; *) fail "refusing a Stripe key that is not test mode";; esac
@@ -315,10 +357,7 @@ cmd_e2e() {
   # a fake-mode stack still needs a real model to act and judge.
   if [ -z "${OPENROUTER_API_KEY:-}" ]; then
     local key="${LIVE_OPENROUTER_API_KEY:-}"
-    if [ -z "$key" ] && [ -f "$LIVE_KEYS_FILE" ]; then
-      [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
-      key="$(sed -n 's/^LIVE_OPENROUTER_API_KEY=//p' "$LIVE_KEYS_FILE" | tail -1)"
-    fi
+    [ -n "$key" ] || key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
     [ -n "$key" ] && export OPENROUTER_API_KEY="$key"
   fi
   if [ -n "${OPENROUTER_API_KEY:-}" ]; then
@@ -377,6 +416,7 @@ cmd_down() {
 
 case "${1:-}" in
   up) shift; cmd_up "$@" ;;
+  live-run) shift; cmd_live_run "$@" ;;
   doctor) cmd_doctor ;;
   user) shift; cmd_user "$@" ;;
   drive) shift; cmd_drive "$@" ;;
