@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Shield, Swords, AlertTriangle, MessageSquare, GitBranch, Sparkles, Undo2, Flame, Trophy, Quote, BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -7,16 +6,13 @@ import { SectionCard } from '@/components/ui/section-card';
 import { Markdown } from '@/components/ui/markdown';
 import type { GenerateOutput } from '@/lib/ai/schemas/generate';
 import { readCase, sourceLabel, type CaseArgument } from '@debatelab/core/ai/case-view';
-import { toast } from 'sonner';
 import { formatDecimal, formatEuropeanDateTime } from '@/lib/date-format';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
 import { CopyResultButton, SaveResultAction } from '@/components/features/tools/result-actions';
 import { caseText } from '@/components/features/tools/result-text';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
-import { GoogleDriveAuthModal } from '@/components/features/export/GoogleDriveAuthModal';
 import type { DiscoveredSource } from '@/lib/ai/client';
-import { openExternalUrl } from '@/lib/native';
 
 interface GenerateResultsProps {
   result: GenerateOutput;
@@ -113,59 +109,12 @@ function formatDuration(ms: number | undefined, t: (key: string, options?: Recor
 
 export function GenerateResults({ result, discoveredSources, onRegenerateSection, regeneratingSection = null, onDiscuss, onSave, saved = false, onUndo, onImportFlowchart, onPracticeCrossfire }: GenerateResultsProps) {
   const { t } = useTranslation();
-  const [isExportingGDocs, setIsExportingGDocs] = useState(false);
-  const [showDriveAuth, setShowDriveAuth] = useState(false);
   // Read-only views (a shared link) pass no handler, so the cards show no regenerate button.
   const regenerate = (section: string) => (onRegenerateSection ? () => onRegenerateSection(section) : undefined);
   const regenerateState = (section: string) => ({
     isLoading: regeneratingSection === section,
     regenerateDisabled: regeneratingSection !== null,
   });
-
-  const handleGoogleDocsExport = async () => {
-    setIsExportingGDocs(true);
-    try {
-      const { exportCaseToGoogleDocs } = await import('@/lib/export-utils');
-      const exportResult = await exportCaseToGoogleDocs(result);
-      if (exportResult.success && exportResult.documentUrl) {
-        const openDocument = (): void => void openExternalUrl(exportResult.documentUrl!, { newWindow: true })
-          .catch(() => toast.error(t('generateResults.exportError')));
-        toast.success(t('generateResults.exportedGdocs'), {
-          action: {
-            label: t('generateResults.open'),
-            onClick: openDocument,
-          },
-        });
-        openDocument();
-      } else if (exportResult.requiresReauth) {
-        setShowDriveAuth(true);
-      } else {
-        toast.error(exportResult.error || t('generateResults.exportFailed'));
-      }
-    } catch {
-      toast.error(t('generateResults.exportError'));
-    } finally {
-      setIsExportingGDocs(false);
-    }
-  };
-
-  const handlePdfExport = async () => {
-    try {
-      const { exportCaseToPdf } = await import('@/lib/pdf-export-utils');
-      await exportCaseToPdf(result);
-    } catch {
-      toast.error(t('generateResults.exportError'));
-    }
-  };
-
-  const handleDocxExport = async () => {
-    try {
-      const { exportCaseToDocx } = await import('@/lib/export-utils');
-      await exportCaseToDocx(result);
-    } catch {
-      toast.error(t('generateResults.exportError'));
-    }
-  };
 
   // Guard against incomplete result data
   if (!result?.caseStructure || !Array.isArray(result?.contentions) || !Array.isArray(result?.counters)) {
@@ -189,7 +138,6 @@ export function GenerateResults({ result, discoveredSources, onRegenerateSection
 
   return (
     <div className="space-y-6">
-      <GoogleDriveAuthModal open={showDriveAuth} onOpenChange={setShowDriveAuth} />
       <ResultHeader
         title={t('generateResults.resultTitle', 'Your case')}
         meta={<>
@@ -204,10 +152,9 @@ export function GenerateResults({ result, discoveredSources, onRegenerateSection
         actions={(
         <div data-tour="export-section" className="w-full">
           <ExportToolbar
-            onPdf={handlePdfExport}
-            onDocx={handleDocxExport}
-            onGoogleDocs={handleGoogleDocsExport}
-            isExportingGDocs={isExportingGDocs}
+            pdf={async () => (await import('@/lib/pdf-export-utils')).exportCaseToPdf(result)}
+            docx={async () => (await import('@/lib/export-utils')).exportCaseToDocx(result)}
+            googleDocs={async () => (await import('@/lib/export-utils')).exportCaseToGoogleDocs(result)}
             extraExports={<CopyResultButton getText={() => caseText(result, t)} />}
             evenRows
             secondaryActions={(onSave || saved || onDiscuss || onImportFlowchart || onUndo || onPracticeCrossfire) ? (
