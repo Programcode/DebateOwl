@@ -51,7 +51,7 @@ const SAME_AS_ENGLISH: Record<string, string[]> = {
     'es translation:crossfire.duration3m', 'es translation:crossfire.duration5m', 'es translation:crossfire.duration8m',
   ],
   'Sparring keeps its name in Spanish, where the word is used as is': [
-    'es translation:nav.sparring', 'es translation:home.sparring', 'es translation:hero.preview.modeSparring',
+    'es translation:nav.sparring', 'es translation:hero.preview.modeSparring',
     'es translation:features.sparring', 'es translation:historyPage.tabSparring', 'es translation:debate.kinds.sparring',
   ],
   'Spanish words spelled the same as the English ones': [

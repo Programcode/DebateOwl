@@ -126,12 +126,12 @@ test("model-picker-narrow: an Auto choice shows its name in the field and its de
   await picker.click();
   await page.getByRole("option", { name: /^Auto Fast/ }).click();
   await expect(picker).toHaveText("Auto Fast");
-  await expect(page.getByTestId("model-auto-description")).toHaveText("Fast routing, usually Claude Haiku");
+  await expect(page.getByTestId("model-auto-description")).toHaveText("Always uses Claude Haiku 5.5, for fast answers");
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await page.getByRole("radio", { name: "Magyar" }).first().click();
   const description = page.getByTestId("model-auto-description");
   const huPicker = page.getByRole("combobox", { name: /^MI-modell kiválasztása/ });
-  await expect(description).toHaveText("Gyors útválasztás, általában Claude Haikuval");
+  await expect(description).toHaveText("Mindig a Claude Haiku 5.5-öt használja, gyors válaszokhoz");
   // Nothing in the field or its description is cut off.
   await expect(huPicker).toHaveText("Auto Fast");
   for (const element of [huPicker, description]) {

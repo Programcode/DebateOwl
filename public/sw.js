@@ -25,7 +25,6 @@ const APP_SHELL = [
   '/manifest.webmanifest',
   '/favicon.ico',
   '/favicon.png',
-  '/favicon-72.png',
   '/apple-touch-icon.png',
   '/icon-192.png',
   '/icon-512.png',
@@ -37,11 +36,7 @@ const APP_SHELL = [
 const APP_SHELL_PATHS = [/^\/app(?:\/|$)/, /^\/login\/?$/, /^\/share\//];
 
 const NETWORK_ONLY_PREFIXES = [
-  // Supabase, also when a preview proxies it on this origin.
-  '/auth/v1',
-  '/rest/v1',
-  '/functions/v1',
-  '/storage/v1',
+  // Supabase, when a preview proxies it. Otherwise it is on its own origin.
   '/__staging-supabase/',
   // The sign-in callback exchanges a one-time code; it must always reach the server.
   '/auth/callback',

@@ -104,7 +104,6 @@ const PRODUCT_EVENT_NAMES = new Set([
   "sparring_session_judged",
   "tool_opened",
   "trial_started",
-  "welcome_completed",
 ]);
 
 const STRING_PROPERTY_VALUES: Record<string, ReadonlySet<string>> = {

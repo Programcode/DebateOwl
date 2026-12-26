@@ -132,24 +132,15 @@ export const SparringScoreResponseSchema = z.object({
   scorecard: SparringScorecardSchema,
 });
 
-export const SparringResponseSchema = z.discriminatedUnion('action', [
-  SparringTurnResponseSchema,
-  SparringScoreResponseSchema,
-]);
-
 export type SparringSide = z.infer<typeof SparringSideSchema>;
 export type SparringFormat = z.infer<typeof SparringFormatSchema>;
 export type SparringDifficulty = z.infer<typeof SparringDifficultySchema>;
-export type SparringSpeaker = z.infer<typeof SparringSpeakerSchema>;
 export type SparringTurnKind = z.infer<typeof SparringTurnKindSchema>;
 export type SparringTurn = z.infer<typeof SparringTurnSchema>;
 export type SparringSpeech = z.infer<typeof SparringSpeechSchema>;
 export type SparringSession = z.infer<typeof SparringSessionSchema>;
 export type SparringRespondInput = z.infer<typeof SparringRespondInputSchema>;
 export type SparringScoreInput = z.infer<typeof SparringScoreInputSchema>;
-export type SparringInput = z.infer<typeof SparringInputSchema>;
 export type SparringTurnResponse = z.infer<typeof SparringTurnResponseSchema>;
-export type SparringScoreCategory = z.infer<typeof SparringScoreCategorySchema>;
 export type SparringScorecard = z.infer<typeof SparringScorecardSchema>;
 export type SparringScoreResponse = z.infer<typeof SparringScoreResponseSchema>;
-export type SparringResponse = z.infer<typeof SparringResponseSchema>;

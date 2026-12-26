@@ -105,8 +105,6 @@ interface OwlProps {
   label?: string;
   /** Above the fold: load at once instead of when scrolled near. */
   priority?: boolean;
-  /** The move played on arrival and on each pose change; false keeps it still. Defaults by pose. */
-  gesture?: OwlGesture | false;
   /** A slow breath while idle. Off on the landing page, where nothing moves on its own. */
   breathe?: boolean;
 }
@@ -116,7 +114,7 @@ interface OwlProps {
  * hovered. Changing `pose` animates from one pose to the next. All of it is CSS keyframes, so
  * reduced motion (index.css) stops every move and leaves the owl still.
  */
-export function Owl({ pose, size, className, label, priority = false, gesture, breathe = true }: OwlProps) {
+export function Owl({ pose, size, className, label, priority = false, breathe = true }: OwlProps) {
   const clock = useBlinkClock();
   const { shown, changed } = usePoseChange(pose);
   return (
@@ -129,7 +127,7 @@ export function Owl({ pose, size, className, label, priority = false, gesture, b
     >
       <span className={cn('owl-body absolute inset-0', breathe && 'owl-breathe')}>
         {shown.map((drawn) => {
-          const move = gesture === undefined ? GESTURES[drawn] : gesture;
+          const move = GESTURES[drawn];
           const eyes = size >= MIN_BLINK_SIZE ? EYES[drawn] : undefined;
           return (
             // Keyed with the pose, so the gesture replays on every change.

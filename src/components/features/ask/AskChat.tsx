@@ -13,12 +13,15 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
 import { useToast } from '@/hooks/use-toast';
-import { validateFileUpload, MAX_FILE_COUNT } from '@/lib/validation/file';
+import { validateSingleFile, MAX_FILE_COUNT, MAX_FILE_SIZE } from '@/lib/validation/file';
 import { formatDecimal, formatEuropeanDate, formatEuropeanTime } from '@/lib/date-format';
+import { useElapsedSeconds } from '@/components/features/tools/tool-run';
 import { ModelSelector } from '@/components/ModelSelector';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { SourceQualityList } from '@/components/features/shared/SourceQualityList';
 import { ListeningIndicator } from '@/components/features/voice/ListeningIndicator';
+import { LiveCaret } from '@/components/features/tools/live-draft';
 
 interface Message {
   id: string;
@@ -82,29 +85,15 @@ const modeOptions = [
 // Within this distance of the bottom, new text keeps the view pinned to the latest message.
 const AT_BOTTOM_PX = 80;
 
-/** Seconds since `since`, ticking once a second while `active`. */
-function useElapsedSeconds(active: boolean) {
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!active) {
-      setElapsed(0);
-      return;
-    }
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
-    return () => window.clearInterval(timer);
-  }, [active]);
-  return elapsed;
+/** How long the answer has been on its way, once that matters. */
+function WaitingSeconds() {
+  const { t } = useTranslation();
+  const elapsed = useElapsedSeconds();
+  return elapsed >= 5 ? <span className="tabular-nums">{t('askChat.elapsed', { seconds: elapsed, defaultValue: '{{seconds}}s' })}</span> : null;
 }
 
 function getFirstUrl(text?: string) {
   return text?.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, '');
-}
-
-function sourceQualityClass(label?: string) {
-  if (label === 'strong') return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
-  if (label === 'moderate') return 'bg-sky-500/10 text-sky-600 dark:text-sky-400';
-  return 'bg-amber-500/10 text-amber-600 dark:text-amber-400';
 }
 
 const USER_BUBBLE_MARKDOWN = 'text-current [&_*]:text-current [&_li::marker]:text-current [&_a]:decoration-current [&_code]:bg-white/15 [&_blockquote]:border-current/40';
@@ -150,7 +139,7 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
             <Markdown className={isUser ? USER_BUBBLE_MARKDOWN : undefined}>{message.content}</Markdown>
           ) : null}
           {message.isStreaming && (
-            <span className="streaming-caret" aria-hidden="true" />
+            <LiveCaret />
           )}
         </div>
 
@@ -214,37 +203,7 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
               </div>
             )}
             {output.searchInfo.sources?.length > 0 && (
-              <ul className="space-y-1">
-                {output.searchInfo.sources.map((source: { title: string; url: string; verified: boolean; sourceType?: string; qualityScore?: number; qualityLabel?: string }, i: number) => {
-                  const safeUrl = getFirstUrl(source.url);
-                  return (
-                  <li key={`${source.url}-${i}`} className="rounded-md border border-border/60 bg-muted/20 p-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {source.qualityLabel && (
-                        <span className={cn('rounded px-1.5 py-0.5 text-xs font-medium', sourceQualityClass(source.qualityLabel))}>
-                          {t(`sourceQuality.labels.${source.qualityLabel}`, source.qualityLabel)}
-                        </span>
-                      )}
-                      {source.sourceType && (
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                          {t(`sourceQuality.types.${source.sourceType}`, source.sourceType)}
-                        </span>
-                      )}
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                        {source.verified ? t('askChat.verified') : t('askChat.unverified')}
-                      </span>
-                    </div>
-                    {safeUrl ? (
-                      <a className="mt-1 block text-primary hover:underline wrap-anywhere" href={safeUrl} target="_blank" rel="noreferrer">
-                        {source.title || source.url}
-                      </a>
-                    ) : (
-                      <span className="mt-1 block text-muted-foreground wrap-anywhere">{source.title || source.url}</span>
-                    )}
-                  </li>
-                  );
-                })}
-              </ul>
+              <SourceQualityList sources={output.searchInfo.sources} showVerified className="[&_a]:wrap-anywhere [&_a]:text-primary [&_li]:text-xs" />
             )}
           </div>
         )}
@@ -412,7 +371,6 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
 
   const { isListening, transcript, error: voiceError, startListening, stopListening, resetTranscript, hasSupport } = useSpeechToText();
   const waitingForText = isLoading && !streamingMessage?.content;
-  const elapsed = useElapsedSeconds(waitingForText);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -483,12 +441,12 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
         return;
       }
 
-      // Validate each file
-      const result = validateFileUpload(allFiles);
-      if (!result.valid) {
+      // Validate each new file; the validator's own message is English only.
+      const rejected = newFiles.find((file) => !validateSingleFile(file).valid);
+      if (rejected) {
         toast({
           title: t('askChat.fileValidationFailed'),
-          description: result.error,
+          description: t(rejected.size > MAX_FILE_SIZE ? 'askChat.fileTooLarge' : 'askChat.fileUnsupported', { name: rejected.name }),
           variant: 'destructive',
         });
         return;
@@ -626,7 +584,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
                     {searchingWeb ? t('askChat.searchingWeb', 'Searching the web…') : t('askChat.working', 'Working…')}
                     <ThinkingDots className="text-primary" />
                   </span>
-                  {elapsed >= 5 && <span className="tabular-nums">{t('askChat.elapsed', { seconds: elapsed, defaultValue: '{{seconds}}s' })}</span>}
+                  <WaitingSeconds />
                 </p>
               )}
             </div>

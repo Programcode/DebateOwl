@@ -1,4 +1,4 @@
-export type TimerSignal = 'beep' | 'double-beep' | 'alarm' | 'knock';
+export type TimerSignal = 'beep' | 'double-beep' | 'knock';
 
 let audioContext: AudioContext | null = null;
 
@@ -38,13 +38,6 @@ export async function playSignal(type: TimerSignal): Promise<void> {
 
       osc.start(now);
       osc.stop(now + 0.6);
-    } else if (type === 'alarm') {
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.linearRampToValueAtTime(880, now + 0.3);
-      gain.gain.setValueAtTime(0.2, now);
-      gain.gain.linearRampToValueAtTime(0, now + 0.3);
-      osc.start(now);
-      osc.stop(now + 0.3);
     } else if (type === 'knock') {
       // Two short, low taps, like a knuckle on a table.
       osc.type = 'triangle';

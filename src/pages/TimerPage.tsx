@@ -115,14 +115,6 @@ export default function TimerPage() {
     loadSpeech(currentFormat.speeches[0].minutes);
   }, [formatId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Safety check if index is out of bounds for new format
-  useEffect(() => {
-    if (!currentFormat.speeches[currentSpeechIdx]) {
-      setCurrentSpeechIdx(0);
-      loadSpeech(currentFormat.speeches[0].minutes);
-    }
-  }, [currentFormat, currentSpeechIdx, loadSpeech]);
-
   // Counts down against a deadline (self-correcting against interval drift and
   // throttling). Pausing stores the exact remainder, so pauses never add time.
   useEffect(() => {
