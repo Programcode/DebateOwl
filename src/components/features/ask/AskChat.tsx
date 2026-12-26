@@ -13,7 +13,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
 import { useToast } from '@/hooks/use-toast';
-import { validateFileUpload, MAX_FILE_COUNT } from '@/lib/validation/file';
+import { validateSingleFile, MAX_FILE_COUNT, MAX_FILE_SIZE } from '@/lib/validation/file';
 import { formatDecimal, formatEuropeanDate, formatEuropeanTime } from '@/lib/date-format';
 import { useElapsedSeconds } from '@/components/features/tools/tool-run';
 import { ModelSelector } from '@/components/ModelSelector';
@@ -476,12 +476,12 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
         return;
       }
 
-      // Validate each file
-      const result = validateFileUpload(allFiles);
-      if (!result.valid) {
+      // Validate each new file; the validator's own message is English only.
+      const rejected = newFiles.find((file) => !validateSingleFile(file).valid);
+      if (rejected) {
         toast({
           title: t('askChat.fileValidationFailed'),
-          description: result.error,
+          description: t(rejected.size > MAX_FILE_SIZE ? 'askChat.fileTooLarge' : 'askChat.fileUnsupported', { name: rejected.name }),
           variant: 'destructive',
         });
         return;

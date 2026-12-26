@@ -43,8 +43,8 @@ export function ModelSelector({ feature, className, showLabel = false }: ModelSe
   const automatic = isAutoModelSelection(currentModel);
   const shownModel = allModels.find((model) => model.id === currentModel) ?? allModels[0];
   const autoDescription = (id: string) => id === 'auto-fast'
-    ? t('modelSelector.autoFastDescription', 'Fast routing, usually GLM')
-    : t('modelSelector.autoProDescription', 'Routes among the strongest models');
+    ? t('modelSelector.autoFastDescription')
+    : t('modelSelector.autoProDescription');
   const currentReasoning = !automatic && (isPro || subscriptionLoading) && config?.reasoningEffort && isReasoningEffort(config.reasoningEffort)
     ? config.reasoningEffort
     : 'low';

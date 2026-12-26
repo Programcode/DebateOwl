@@ -249,8 +249,8 @@
     "factoidsTitle": "Factoids"
   },
   "modelSelector": {
-    "autoFastDescription": "Fast routing, usually Claude Haiku",
-    "autoProDescription": "Routes among the strongest models",
+    "autoFastDescription": "Always uses Claude Haiku 5.5, for fast answers",
+    "autoProDescription": "Always uses Claude Sonnet 5.6, for stronger answers",
     "reasoning": "Reasoning",
     "reasoningLow": "Low",
     "reasoningMedium": "Medium",
@@ -1341,6 +1341,8 @@
     "tooManyFiles": "Too many files",
     "tooManyFilesDesc": "You can only upload up to {{max}} files at once.",
     "fileValidationFailed": "File validation failed",
+    "fileTooLarge": "{{name}} is over 10 MB. Attach a smaller file.",
+    "fileUnsupported": "{{name}} is not a text or code file. Attach text, Markdown, CSV, JSON or code files.",
     "save": "Save",
     "messageCount_one": "{{count}} message",
     "messageCount_other": "{{count}} messages",
