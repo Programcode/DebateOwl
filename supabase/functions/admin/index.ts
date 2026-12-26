@@ -6,7 +6,7 @@ import {
     validateAnnouncementId,
     validateCreateAnnouncement,
 } from "../_shared/announcements.ts";
-import { generateDemoCode, hashDemoCode, isCreatableDemoRole } from "../_shared/demo-code.ts";
+import { generateDemoCode, hashDemoCode } from "../_shared/demo-code.ts";
 import { collectAdminUsagePages, getKnownCost, hasUnknownCost, isNonAiActivity } from "../_shared/admin-cost.ts";
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
@@ -49,12 +49,6 @@ async function isAdmin(userId: string): Promise<boolean> {
         .eq("user_id", userId)
         .maybeSingle();
     return data?.role === "admin";
-}
-
-async function assertCurrentAdmin(userId: string) {
-    if (!(await isAdmin(userId))) {
-        throw new Error("Admin role no longer active");
-    }
 }
 
 export async function handleRequest(req: Request): Promise<Response> {
@@ -361,7 +355,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // GET /admin?action=demo-codes - List demo codes without hashes or raw codes
         if (action === "demo-codes" && req.method === "GET") {
-            await assertCurrentAdmin(user.id);
             const { data, error } = await supabase
                 .from("demo_access_codes")
                 .select(ADMIN_DEMO_CODE_COLUMNS)
@@ -374,14 +367,12 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // POST /admin?action=create-demo-code - Create a code and return its raw value once
         if (action === "create-demo-code" && req.method === "POST") {
-            await assertCurrentAdmin(user.id);
             const body = await req.json().catch(() => ({}));
             if (!body || typeof body !== "object" || Array.isArray(body)) {
                 return jsonResponse({ error: "Request body must be a JSON object" }, 400, corsHeaders);
             }
             const label = typeof body.label === "string" ? body.label.trim() : "";
             const requestedEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-            const role = body.role ?? "user";
             const rawMaxUses = body.maxUses;
             const rawExpiresAt = body.expiresAt;
 
@@ -391,11 +382,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
             if (requestedEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail) || requestedEmail.length > 254)) {
                 return jsonResponse({ error: "Invalid demo email" }, 400, corsHeaders);
-            }
-
-            // Self-service demo codes always provision an ordinary user.
-            if (!isCreatableDemoRole(role)) {
-                return jsonResponse({ error: "Demo codes may only use the user role" }, 400, corsHeaders);
             }
 
             let maxUses: number | null = null;
@@ -435,7 +421,7 @@ export async function handleRequest(req: Request): Promise<Response> {
                         code_hash: codeHash,
                         label,
                         email,
-                        role,
+                        role: "user",
                         expires_at: expiresAt,
                         max_uses: maxUses,
                         created_by: user.id,
@@ -457,7 +443,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // POST /admin?action=disable-demo-code - Disable a code without deleting its audit data
         if (action === "disable-demo-code" && req.method === "POST") {
-            await assertCurrentAdmin(user.id);
             const body = await req.json().catch(() => ({}));
             const id = typeof body.id === "string" ? body.id.trim() : "";
             if (!id) {
@@ -480,7 +465,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
         // POST /admin?action=reset-demo-code - Reset usage while preserving the code's status
         if (action === "reset-demo-code" && req.method === "POST") {
-            await assertCurrentAdmin(user.id);
             const body = await req.json().catch(() => ({}));
             const id = typeof body.id === "string" ? body.id.trim() : "";
             if (!id) {
@@ -514,7 +498,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 return jsonResponse({ error: "Admins cannot remove or ban their own admin account" }, 400, corsHeaders);
             }
 
-            await assertCurrentAdmin(user.id);
             const { error } = await supabase
                 .from("user_roles")
                 .upsert({
@@ -563,7 +546,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 updatePayload.daily_limit_override = dailyLimit;
             }
 
-            await assertCurrentAdmin(user.id);
             const { error: updateError } = await supabase
                 .from("user_settings")
                 .upsert(updatePayload, { onConflict: "user_id" });
@@ -628,7 +610,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 return jsonResponse({ error: "A discount code needs a Stripe promotion code ID (promo_...)" }, 400, corsHeaders);
             }
 
-            await assertCurrentAdmin(user.id);
             const { error } = await supabase.from("promo_codes").insert({
                 code: code.toUpperCase(),
                 type,
@@ -654,7 +635,6 @@ export async function handleRequest(req: Request): Promise<Response> {
                 return jsonResponse({ error: "Promo code ID is required" }, 400, corsHeaders);
             }
 
-            await assertCurrentAdmin(user.id);
             const { error } = await supabase.from("promo_codes").update({
                 is_active: isActive,
             }).eq("id", id);
@@ -705,9 +685,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
         console.error("[ADMIN API ERROR]", message.slice(0, 2000));
-        if (message === "Admin role no longer active") {
-            return jsonResponse({ error: message }, 403, corsHeaders);
-        }
         return jsonResponse({ error: "Internal server error" }, 500, corsHeaders);
     }
 }
