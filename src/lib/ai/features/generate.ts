@@ -12,6 +12,10 @@ import { cleanGeneratedOutput } from '../text';
  * This handles cases where the AI returns a different structure than requested.
  */
 function transformGenerateResponse(response: Record<string, unknown>): GenerateOutput {
+  // The server guarantees the rest of the case, but not this field. Rebuilding the case
+  // below would label a Con case Pro and lose its opening, answers, closing line and sources.
+  if (!response.caseStructure && response.metadata) response = { ...response, caseStructure: { thesis: '' } };
+
   // Already in the expected shape (a new case, or an older one with its extra sections).
   if (response.caseStructure && response.contentions && response.counters && response.metadata) {
     const result = response as unknown as GenerateOutput;

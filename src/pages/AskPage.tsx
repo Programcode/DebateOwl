@@ -88,35 +88,22 @@ export default function AskPage() {
   // Leaving the page aborts the request. The in-flight handler then sees a new
   // request id and will not clear the flags, so do it here or Ask comes back
   // stuck on Typing with the composer disabled. A partial answer is kept.
-  const leaveCleanupRef = useRef({
-    abortActiveRequest,
-    addAskMessage,
-    setAskLoading,
-    setAskStreamingAssistant,
-    stoppedNote: t('ask.stopped', 'You stopped this answer before it finished.'),
-  });
-  leaveCleanupRef.current = {
-    abortActiveRequest,
-    addAskMessage,
-    setAskLoading,
-    setAskStreamingAssistant,
-    stoppedNote: t('ask.stopped', 'You stopped this answer before it finished.'),
-  };
+  const stoppedNoteRef = useRef('');
+  stoppedNoteRef.current = t('ask.stopped', 'You stopped this answer before it finished.');
   useEffect(() => () => {
-    const cleanup = leaveCleanupRef.current;
     const partial = useSessionStore.getState().askStreamingAssistant;
-    cleanup.abortActiveRequest();
-    cleanup.setAskLoading(false);
-    cleanup.setAskStreamingAssistant(null);
+    abortActiveRequest();
+    setAskLoading(false);
+    setAskStreamingAssistant(null);
     const kept = partial?.content.trim();
     if (!kept) return;
-    cleanup.addAskMessage({
+    addAskMessage({
       id: partial?.id,
       role: 'assistant',
       content: kept,
-      output: { response: kept, followUpQuestions: [], uncertainties: [cleanup.stoppedNote] },
+      output: { response: kept, followUpQuestions: [], uncertainties: [stoppedNoteRef.current] },
     });
-  }, []);
+  }, [abortActiveRequest, addAskMessage, setAskLoading, setAskStreamingAssistant]);
 
   // A reply still in flight belongs to the scope it was asked in; a new debate
   // or one-off mode starts a fresh conversation, so drop the late answer.
@@ -445,7 +432,7 @@ export default function AskPage() {
   const handleSaveChat = async () => {
     const title = askMessages[0]?.content?.slice(0, 60) || 'Chat';
     try {
-      await saveCurrentChat(title);
+      await saveCurrentChat(title, workspace.context ? null : activeDebateId());
       toast({ title: t('ask.chatSaved', 'Chat saved'), description: t('ask.chatSavedDesc', 'You can load it from History.') });
     } catch (error) {
       console.error('Failed to save chat:', error);
@@ -458,25 +445,20 @@ export default function AskPage() {
   };
 
   const handleSaveToLibrary = (title: string, content: string) => {
-      const saveResult = addSource({ title, content, type: 'text', folder: 'Ask' });
-      const showSuccess = () => toast({ title: t('ask.saved'), description: t('ask.savedDesc') });
-      const showFailure = (error?: unknown) => toast({
+      addSource({ title, content, type: 'text', folder: 'Ask' })
+        .then(() => toast({ title: t('ask.saved'), description: t('ask.savedDesc') }))
+        .catch((error: unknown) => toast({
           title: t('ask.saveFailed', 'Save failed'),
           description: error instanceof DebateRequiredError
             ? t('debate.sourceNeedsDebate', 'Start or select a debate before saving sources.')
             : t('ask.sourceSaveFailedDesc', 'The source could not be saved. Please try again.'),
           variant: 'destructive',
-        });
-      if (saveResult && typeof saveResult.then === 'function') {
-        saveResult.then(showSuccess).catch(showFailure);
-      } else {
-        showSuccess();
-      }
+        }));
   };
 
 
   return (
-    <div className="container px-4 py-8 max-md:flex max-md:h-[calc(100dvh-var(--app-main-top,var(--app-header-bottom,7.25rem))-var(--phone-tab-reserve,4.5rem))] max-md:flex-col max-md:overflow-hidden max-md:py-4">
+    <div className="container px-4 py-8 max-md:flex max-md:h-[calc(100dvh-var(--app-main-top,7.25rem)-var(--phone-tab-reserve,4.5rem))] max-md:flex-col max-md:overflow-hidden max-md:py-4">
       <WorkspaceToolScope context={workspace.context} />
       <div className="mx-auto w-full max-w-5xl max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
         <PageHeader title={t('nav.ask')} meta={<DailyUsage />} />
@@ -491,7 +473,7 @@ export default function AskPage() {
             onStop={handleStop}
             onSend={handleSend}
             onClear={handleClear}
-            onSaveChat={askChatId ? undefined : handleSaveChat}
+            onSaveChat={askChatId && !workspace.context ? undefined : handleSaveChat}
             savedChats={savedChats.filter((chat) => (chat.debateId ?? null) === chatScope).map((chat) => ({
               id: chat.id,
               title: chat.title,

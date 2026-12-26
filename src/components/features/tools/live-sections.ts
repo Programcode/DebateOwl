@@ -150,7 +150,7 @@ export function brainstormDraftSections(draft: Draft, t: TFunction): DraftSectio
         ...list(bucket.ideas).flatMap(ideaBlocks),
       ]);
     }),
-    ...section('topFive', t('brainstormResults.argMap'), list(draft.topFive).flatMap((value) => {
+    ...section('topFive', t('brainstormResults.top5'), list(draft.topFive).flatMap((value) => {
       const entry = record(value);
       return [...ideaBlocks(entry.idea), ...block(undefined, entry.whyTop)];
     })),

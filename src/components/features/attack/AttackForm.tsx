@@ -29,10 +29,9 @@ interface AttackFormProps {
   debateContext?: boolean;
   onSubmit: (data: AttackInput) => void;
   isLoading: boolean;
-  importedCase?: string;
 }
 
-export function AttackForm({ onSubmit, isLoading, importedCase, debateContext = true }: AttackFormProps) {
+export function AttackForm({ onSubmit, isLoading, debateContext = true }: AttackFormProps) {
   const { t } = useTranslation();
   const { attackForm, setAttackForm } = useSessionStore();
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -44,7 +43,7 @@ export function AttackForm({ onSubmit, isLoading, importedCase, debateContext = 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<AttackInput>({
     resolver: zodResolver(AttackInputSchema),
     defaultValues: {
-      caseText: importedCase || '',
+      caseText: '',
       aggressiveness: 'ruthless',
       judgeParadigm: 'logic',
       detectFallacies: true,
@@ -60,13 +59,6 @@ export function AttackForm({ onSubmit, isLoading, importedCase, debateContext = 
     });
     return () => subscription.unsubscribe();
   }, [watch, setAttackForm]);
-
-  // If importedCase provided, update form
-  useEffect(() => {
-    if (importedCase) {
-      setValue('caseText', importedCase);
-    }
-  }, [importedCase, setValue]);
 
   const currentValues = watch();
 

@@ -231,10 +231,6 @@ export function questioningSegments(format: RoundFormat): RoundSegment[] {
   return format.segments.filter((segment) => segment.kind === 'cross-examination' || segment.kind === 'crossfire');
 }
 
-export function roundSeconds(format: RoundFormat): number {
-  return format.segments.reduce((total, segment) => total + segment.seconds, 0) + 2 * format.prepSeconds;
-}
-
 /** "4:00", "7:30", "1:00:00". */
 export function formatDuration(totalSeconds: number): string {
   const seconds = Math.max(0, Math.round(totalSeconds));
