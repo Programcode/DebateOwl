@@ -55,7 +55,7 @@ function IdeaCard({ idea }: { idea: Idea }) {
             {side === 'pro' ? t('brainstormResults.pro') : side === 'con' ? t('brainstormResults.con') : t('brainstormResults.neutral')}
           </Badge>
           <Badge variant="outline" className="text-xs">
-            {strength}
+            {t(`brainstormResults.strength.${strength}`, strength)}
           </Badge>
         </div>
       </div>

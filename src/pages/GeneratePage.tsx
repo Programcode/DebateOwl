@@ -97,12 +97,11 @@ export default function GeneratePage() {
   const handleSubmit = (data: GenerateInput) => debateGate.run(data.motion, (target) => void submitGenerate(data, target.debateId));
 
   const submitGenerate = async (data: GenerateInput, debateId: string | null) => {
-    const target = { debateId };
     lastRun.current = { data, debateId };
     const signal = run.start();
     setGenerateLoading(true);
     try {
-      const { result, discoveredSources: sources } = await generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : target.debateId, signal, run.live());
+      const { result, discoveredSources: sources } = await generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
       // Always stamp with real local time and motion
@@ -114,11 +113,11 @@ export default function GeneratePage() {
       setGenerateResult(result);
       setRecordedCaseId(null);
       setRestoredSnapshot(false);
-      setResultDebateId(target.debateId);
-      setGenerateResultDebateId(target.debateId);
+      setResultDebateId(debateId);
+      setGenerateResultDebateId(debateId);
       await workspace.attach(data, result);
-      if (target.debateId) {
-        const recordedId = await recordInDebate(() => recordResult('case', { title: data.motion, input: data, output: result, debateId: target.debateId, side: data.side }));
+      if (debateId) {
+        const recordedId = await recordInDebate(() => recordResult('case', { title: data.motion, input: data, output: result, debateId, side: data.side }));
         setRecordedCaseId(recordedId);
         if (recordedId) markResultSaved(result);
       }

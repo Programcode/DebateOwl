@@ -1252,6 +1252,11 @@
     "submit": "Ötletelés indítása"
   },
   "brainstormResults": {
+    "strength": {
+      "strong": "Erős",
+      "moderate": "Közepes",
+      "weak": "Gyenge"
+    },
     "clarification": "Pontosítás szükséges",
     "clarificationDesc": "Válaszolj ezekre a kérdésekre a jobb eredményekért",
     "top5": "Az 5 legerősebb érvelési szög",
@@ -1298,8 +1303,6 @@
   "factoidsResults": {
     "verificationStatus": "Ellenőrzési állapot",
     "verified": "Ellenőrzött",
-    "unverified": "Nem ellenőrzött",
-    "pending": "Függőben",
     "importantNotes": "Fontos megjegyzések",
     "factoids": "Tény",
     "factoidsDesc": "Bizonyítékok hivatkozásokkal",
@@ -2159,6 +2162,7 @@
       "aiOffline": "Csatlakozz újra, hogy az ellenfél válaszolhasson. Az átiratod biztonságban van.",
       "judgeOffline": "Csatlakozz újra a forduló értékeléséhez. Az átiratod biztonságban van.",
       "backToWorkspace": "Vissza a munkaterülethez",
+      "backToTools": "Vissza az Eszközökhöz",
       "draftSavedNotice": "A piszkozatok ezen a böngészőfülön mentődnek",
       "connected": "Csatlakozva",
       "offlineDraft": "Offline vagy. A piszkozat helyben mentve.",
