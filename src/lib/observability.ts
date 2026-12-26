@@ -1,7 +1,7 @@
 import { AVAILABLE_MODELS, PROVIDER_ID } from "@/lib/ai/providers/types";
 
-type SentryModule = typeof import("@sentry/react");
-type PostHogClient = typeof import("posthog-js")["default"];
+type SentryModule = typeof import("@/lib/sentry-client");
+type PostHogClient = typeof import("posthog-js/dist/module.slim")["default"];
 
 let sentryModulePromise: Promise<SentryModule | null> | null = null;
 let posthogClientPromise: Promise<PostHogClient | null> | null = null;
@@ -196,7 +196,7 @@ async function loadSentry(): Promise<SentryModule | null> {
   const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
   if (!sentryDsn) return null;
   if (!sentryModulePromise) {
-    sentryModulePromise = import("@sentry/react").then((Sentry) => {
+    sentryModulePromise = import("@/lib/sentry-client").then((Sentry) => {
       Sentry.init({
       dsn: sentryDsn,
       release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
@@ -251,7 +251,8 @@ async function loadPostHog(): Promise<PostHogClient | null> {
   const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
   if (!posthogKey) return null;
   if (!posthogClientPromise) {
-    posthogClientPromise = import("posthog-js").then(({ default: posthog }) => {
+    // The slim build: every extension it leaves out is switched off below.
+    posthogClientPromise = import("posthog-js/dist/module.slim").then(({ default: posthog }) => {
       posthog.init(posthogKey, {
         api_host: import.meta.env.VITE_POSTHOG_HOST || "https://eu.i.posthog.com",
         autocapture: false,
