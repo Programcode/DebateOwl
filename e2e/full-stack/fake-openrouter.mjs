@@ -8,9 +8,14 @@
 // every chat call goes to the real provider with the model pinned to
 // LIVE_MODEL, and calls past MAX_UPSTREAM_CALLS are refused to bound cost.
 // LIVE_MODEL=as-requested forwards the model the Edge Function chose.
+// Production shares the Anthropic account's limit on simultaneous requests, so
+// at most MAX_CONCURRENT_UPSTREAM chat calls run at once and the rest wait.
+// With UPSTREAM_KEY the proxy adds the real key itself and callers never see it.
 import { createServer } from "node:http";
 
 const port = Number(process.env.PORT ?? 8787);
+const host = process.env.HOST ?? "0.0.0.0";
+const upstreamKey = process.env.UPSTREAM_KEY;
 const upstream = process.env.UPSTREAM;
 const liveModel = process.env.LIVE_MODEL;
 const chatModel = (requested) => (liveModel === "as-requested" ? requested : liveModel);
@@ -29,6 +34,7 @@ const liveChatBody = (body) => {
   return { ...rest, model, provider: others };
 };
 const maxUpstreamCalls = Number(process.env.MAX_UPSTREAM_CALLS ?? 200);
+const maxConcurrentUpstream = Number(process.env.MAX_CONCURRENT_UPSTREAM ?? 4);
 if (upstream && !liveModel) throw new Error("LIVE_MODEL is required with UPSTREAM");
 if (upstream && liveModel !== "as-requested" && !liveModel.startsWith("anthropic/")) {
   throw new Error(`LIVE_MODEL must be an anthropic/ model (Anthropic BYOK) or as-requested, not ${liveModel}`);
@@ -40,6 +46,18 @@ let failures = [];
 // Replies cut off at max_tokens (finish_reason "length"), set through /__truncate.
 let truncations = [];
 let upstreamCalls = 0;
+let activeUpstream = 0;
+const waitingForSlot = [];
+async function takeSlot() {
+  if (activeUpstream < maxConcurrentUpstream) activeUpstream += 1;
+  else await new Promise((resolve) => waitingForSlot.push(resolve));
+}
+// A freed slot passes straight to the longest-waiting call.
+function freeSlot() {
+  const next = waitingForSlot.shift();
+  if (next) next();
+  else activeUpstream -= 1;
+}
 // Delay between streamed chunks; a test can slow it to keep a draft on screen.
 let streamDelayMs;
 
@@ -357,7 +375,6 @@ async function proxy(req, res, path) {
     record.status = 429;
     return json(res, 429, { error: { message: `Live gate stopped after ${maxUpstreamCalls} provider calls` } });
   }
-  const started = Date.now();
   // A caller that hangs up (a cancelled live run) stops the upstream call too.
   // A streamed reply is complete at its finish reason; the caller may close
   // right after it without reading the trailing bytes.
@@ -366,10 +383,12 @@ async function proxy(req, res, path) {
   res.on("close", () => {
     if (!res.writableEnded) hangUp.abort();
   });
+  if (chat) await takeSlot();
+  const started = Date.now();
   try {
     const response = await fetch(`${upstream}${path.replace(/^\/api/, "")}`, {
       method: "POST",
-      headers: { authorization: req.headers.authorization ?? "", "content-type": "application/json" },
+      headers: { authorization: upstreamKey ? `Bearer ${upstreamKey}` : req.headers.authorization ?? "", "content-type": "application/json" },
       body: JSON.stringify(chat ? liveChatBody(body) : body),
       signal: hangUp.signal,
     });
@@ -402,11 +421,12 @@ async function proxy(req, res, path) {
     if (!res.headersSent) json(res, 502, { error: { message: "Live provider request failed" } });
     else res.destroy();
   } finally {
+    if (chat) freeSlot();
     record.ms = Date.now() - started;
   }
 }
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://fake");
   if (url.pathname === "/__requests" && req.method === "GET") return json(res, 200, requests);
   if (url.pathname === "/__stats" && req.method === "GET") {
@@ -492,4 +512,5 @@ createServer(async (req, res) => {
     choices: [{ index: 0, finish_reason: finishReason, message: { role: "assistant", content } }],
     usage,
   });
-}).listen(port, "0.0.0.0", () => console.log(`${upstream ? "live proxy" : "fake OpenRouter"} listening on ${port}`));
+});
+server.listen(port, host, () => console.log(`${upstream ? "live proxy" : "fake OpenRouter"} listening on ${server.address().port}`));

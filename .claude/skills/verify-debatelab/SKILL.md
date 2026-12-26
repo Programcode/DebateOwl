@@ -16,6 +16,7 @@ Everything goes through one helper, run from the repository root (`git rev-parse
 H=.claude/skills/verify-debatelab/bin/verify.sh
 $H up            # fake mode; add --collab to also start the Workspaces collaboration service
 $H up --live [--max-calls N]   # real OpenRouter (pinned) + real Exa
+$H live-run -- <command>       # your own script or benchmark on the live keys; needs no stack
 $H doctor        # read-only: is this instance ours, local, and healthy?
 $H drive <all|recipes/<name>|e2e/<path>> [--project desktop-chromium|mobile-chromium] [-g <title regex>]
 $H user [label]  # mint a demo-code login for interactive driving
@@ -43,6 +44,14 @@ STRIPE_TEST_PRICE_ID=price_...       # required with the Stripe key
 ```
 
 It prints nothing about the values. Ask Adam before the first live run: it spends money (Exa, Jev, and the Anthropic key), so never put real user data in a live run. Model calls bill the Anthropic BYOK key; Exa bills per search. Jev decisions go to `/api/alpha/decisions` with Jev's own model and are not pinned. `doctor` shows `live calls used N/max`; once the cap is hit the proxy answers 429 and tests fail rather than spend more.
+
+**Production uses the same Anthropic account**, which limits how many requests run at once. Too many test calls at the same time make students' requests fail with a 429, so the proxy sends at most four chat calls at once and queues the rest. For a benchmark, a judge or any script of your own, never source the keys file or call `openrouter.ai` directly. Run it through the proxy:
+
+```bash
+$H live-run [--max-calls N] -- deno run -A bench.ts
+```
+
+The command gets `OPENROUTER_API_URL` (the proxy), a placeholder `OPENROUTER_API_KEY` and the real `EXA_API_KEY`. Edge Function code reads all three already; in your own `fetch`, use `${OPENROUTER_API_URL}/v1/chat/completions`. A call sent straight to `openrouter.ai` fails with 401. Start as many calls as you like, but take timings from `ms` in `${OPENROUTER_API_URL%/api}/__requests`, because your own timer includes the wait for a slot. Each call keeps the model it asks for, so request only `anthropic/` models: others bill OpenRouter credits. A second `live-run` on the machine waits for the first.
 
 ## Launch
 
