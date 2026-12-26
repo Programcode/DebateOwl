@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LoadingSpinner, OwlLoader } from '@/components/ui/loading-spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +50,8 @@ interface SourceRowProps {
   folderLabel: string;
 }
 
-function SourceRow({
+// Memoized: typing anywhere on this page would otherwise redraw every row of a long Library.
+const SourceRow = memo(function SourceRow({
   source,
   onRemove,
   onToggle,
@@ -179,7 +180,7 @@ function SourceRow({
       </div>
     </div>
   );
-}
+});
 
 export default function LibraryPage() {
   const { t } = useTranslation();
@@ -587,6 +588,15 @@ export default function LibraryPage() {
       toast({ title: t('common.error', 'Error'), description: t('libraryPage.deleteFailed', 'Could not delete the source.'), variant: 'destructive' });
     });
   };
+
+  // Rows need callbacks that keep their identity, while the handlers read this render's state.
+  const rowHandlers = useRef({ remove: handleRemoveSource, toggle: handleToggleSource });
+  useEffect(() => {
+    rowHandlers.current = { remove: handleRemoveSource, toggle: handleToggleSource };
+  });
+  const removeRow = useCallback((source: Source) => rowHandlers.current.remove(source), []);
+  const toggleRow = useCallback((id: string) => rowHandlers.current.toggle(id), []);
+  const openRow = useCallback((source: Source) => setSelectedSourceId(source.id), []);
   const renameFolderTo = async (from: string, nextName: string) => {
     await renameSourceFolder(from, nextName);
     setSelectedFolder(nextName);
@@ -1077,9 +1087,9 @@ export default function LibraryPage() {
                     <SourceRow
                       key={source.id}
                       source={source}
-                      onRemove={handleRemoveSource}
-                      onToggle={handleToggleSource}
-                      onOpen={(item: Source) => setSelectedSourceId(item.id)}
+                      onRemove={removeRow}
+                      onToggle={toggleRow}
+                      onOpen={openRow}
                       manualEntryLabel={t('libraryPage.manualEntry')}
                       folderLabel={t('libraryPage.folder', 'Folder')}
                     />
