@@ -35,6 +35,23 @@ stack_slot_configure() {
   export SUPABASE_DB_URL="postgresql://postgres:postgres@127.0.0.1:$SUPABASE_DB_PORT/postgres"
 }
 
+# A stack killed before `supabase stop` leaves its network on the slot's subnet.
+# The caller holds the slot lock, so an empty one is abandoned: remove it. Its
+# database volume stays. Never touch one that still has containers, even stopped.
+stack_subnet_reclaim() {
+  local network subnet
+  while read -r network; do
+    subnet="$(docker network inspect "$network" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' 2>/dev/null)" || continue
+    [ "$subnet" = "$STACK_SUBNET" ] || continue
+    if [ -n "$(docker ps -aq --filter "network=$network")" ]; then
+      echo "$network still has containers on $STACK_SUBNET; stop its owning stack first" >&2
+      return 1
+    fi
+    echo "Removing leftover empty network $network from $STACK_SUBNET"
+    docker network rm "$network" >/dev/null || return 1
+  done < <(docker network ls --filter label=com.supabase.cli.project --filter name=supabase_network_ --format '{{.Name}}')
+}
+
 stack_network_prepare() {
   local project_id network subnet
   project_id="$(basename "$1")"
@@ -45,6 +62,7 @@ stack_network_prepare() {
       return 1
     fi
   else
+    stack_subnet_reclaim || return 1
     docker network create --driver bridge --subnet "$STACK_SUBNET" \
       --label "com.supabase.cli.project=$project_id" \
       --label "com.docker.compose.project=$project_id" "$network" >/dev/null
