@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Reveal } from "./Reveal";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { buttonVariants } from "@/components/ui/button";
 import { useRoutePrefetch } from "@/hooks/use-route-prefetch";
 import { Owl } from "@/components/brand/Owl";
 import { useRouteLanguage } from "@/lib/seo/localized-routes";
+import { cn } from "@/lib/utils";
 
 const Hero = () => {
     const { t } = useTranslation();
@@ -50,10 +52,10 @@ const Hero = () => {
                             <Link
                                 to="/app"
                                 {...appPrefetch}
-                                className="btn-primary-gradient inline-flex w-full items-center justify-center gap-2 px-8 py-4 text-lg sm:w-auto"
+                                className={cn(buttonVariants({ size: "lg" }), "h-auto whitespace-normal w-full px-8 py-4 text-lg sm:w-auto [&_svg]:size-5")}
                             >
-                                <span className="relative z-10">{t('hero.cta')}</span>
-                                <ArrowRight aria-hidden="true" className="relative z-10 h-5 w-5" />
+                                <span>{t('hero.cta')}</span>
+                                <ArrowRight aria-hidden="true" />
                             </Link>
                             {/* The no-login mini round is an English page; /hu and /es keep the one CTA. */}
                             {language === "en" && (

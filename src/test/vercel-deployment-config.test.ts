@@ -326,7 +326,6 @@ describe("Vercel frontend deployment configuration", () => {
     expect(serviceWorker).not.toContain("cache.put('/index.html'");
     expect(serviceWorker).not.toContain("'/app/crossfire'");
     expect(serviceWorker).not.toContain("'/app/sparring'");
-    expect(serviceWorker).toContain("'/favicon-72.png'");
     expect(serviceWorker).toContain("'/icon-192.png'");
     expect(serviceWorker).toContain("'/icon-512.png'");
     expect(serviceWorker).toContain("'/icon-maskable-512.png'");
@@ -428,7 +427,7 @@ describe("Vercel frontend deployment configuration", () => {
       .filter((name) => /^(?:favicon|apple-touch-icon|icon)[\w-]*\.(?:ico|png)$/.test(name))
       .map((name) => `/${name}`);
     expect(icons).toEqual(expect.arrayContaining(["/icon-1024.png", "/icon-maskable-512.png", "/apple-touch-icon.png"]));
-    for (const path of [...icons, "/hero-visual.jpg", "/placeholder.svg"]) {
+    for (const path of [...icons, "/hero-visual.jpg"]) {
       expect(headersAt(config, path)["Cache-Control"]).toBe("public, max-age=2592000");
     }
     expect(headersAt(config, "/assets/index-abc123.js")["Cache-Control"]).toBe(

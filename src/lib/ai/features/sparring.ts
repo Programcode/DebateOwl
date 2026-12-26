@@ -119,43 +119,21 @@ export async function generateSparringTurn(
   const respondInput = inputResult.data;
   const requestKey = sparringRequestKey(respondInput, config, workspaceContext, debateId, voice);
   return await sharedSparringRequest(pendingSparringTurns, requestKey, live, (shared) =>
-    generateSparringTurnOnce(respondInput, config, workspaceContext, debateId, voice, shared));
-}
-
-async function generateSparringTurnOnce(
-  input: SparringRespondInput,
-  config: ProviderConfig,
-  workspaceContext: WorkspaceToolContext | undefined,
-  debateId: string | null,
-  voice: boolean,
-  live: LiveGeneration,
-): Promise<SparringTurnResult> {
-  const requestInput: SparringRespondInput = {
-    ...input,
-    language: sparringLanguage(input.language),
-  };
-  const inputResult = SparringInputSchema.safeParse(requestInput);
-  if (!inputResult.success || inputResult.data.action !== 'respond') {
-    throw new AIResponseError('Invalid sparring turn request.', {
-      details: { issues: inputResult.success ? [{ message: 'Expected respond action.' }] : inputResult.error.issues },
-    });
-  }
-
-  return await callSupabaseAI<SparringTurnResult>('sparring', inputResult.data, config, {
-    workspaceContext,
-    debateId,
-    voice,
-    live,
-    // Turns keep the round's Review choices; judging ends the round.
-    keepContextChoices: true,
-    transformResponse: (rawData) => {
-      const data = rawData as { output: unknown; voice?: unknown };
-      const response = validateSparringTurnResponse(data.output);
-      // A missing or malformed voice payload only means the browser voice reads the speech.
-      const payload = voice ? parseVoicePayload(data.voice) : undefined;
-      return payload ? { ...response, voice: payload } : response;
-    },
-  });
+    callSupabaseAI<SparringTurnResult>('sparring', respondInput, config, {
+      workspaceContext,
+      debateId,
+      voice,
+      live: shared,
+      // Turns keep the round's Review choices; judging ends the round.
+      keepContextChoices: true,
+      transformResponse: (rawData) => {
+        const data = rawData as { output: unknown; voice?: unknown };
+        const response = validateSparringTurnResponse(data.output);
+        // A missing or malformed voice payload only means the browser voice reads the speech.
+        const payload = voice ? parseVoicePayload(data.voice) : undefined;
+        return payload ? { ...response, voice: payload } : response;
+      },
+    }));
 }
 
 /** Judge a completed sparring session and return its validated scorecard. */
@@ -180,31 +158,10 @@ export async function judgeSparringSession(
   const scoreInput = inputResult.data;
   const requestKey = sparringRequestKey(scoreInput, config, workspaceContext, debateId);
   return await sharedSparringRequest(pendingSparringScores, requestKey, live, (shared) =>
-    judgeSparringSessionOnce(scoreInput, config, workspaceContext, debateId, shared));
-}
-
-async function judgeSparringSessionOnce(
-  input: SparringScoreInput,
-  config: ProviderConfig,
-  workspaceContext: WorkspaceToolContext | undefined,
-  debateId: string | null,
-  live: LiveGeneration,
-): Promise<SparringScoreResponse> {
-  const requestInput: SparringScoreInput = {
-    ...input,
-    language: sparringLanguage(input.language),
-  };
-  const inputResult = SparringInputSchema.safeParse(requestInput);
-  if (!inputResult.success || inputResult.data.action !== 'score') {
-    throw new AIResponseError('Invalid sparring score request.', {
-      details: { issues: inputResult.success ? [{ message: 'Expected score action.' }] : inputResult.error.issues },
-    });
-  }
-
-  return await callSupabaseAI<SparringScoreResponse>('sparring', inputResult.data, config, {
-    workspaceContext,
-    debateId,
-    live,
-    transformResponse: (rawData) => validateSparringScoreResponse((rawData as { output: unknown }).output),
-  });
+    callSupabaseAI<SparringScoreResponse>('sparring', scoreInput, config, {
+      workspaceContext,
+      debateId,
+      live: shared,
+      transformResponse: (rawData) => validateSparringScoreResponse((rawData as { output: unknown }).output),
+    }));
 }

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Runs on Adam's VPS from debatelab-staging-sync.timer. Keeps a dedicated clone
 # of main and syncs staging whenever main moves, plus an hourly drift check.
+# Then deploys the staging site, at most every 3 hours (docs/staging.md).
 # Never runs npm install: the sync scripts have no dependencies, so merged code
-# only reaches the Supabase CLI as files to upload, never as packages to run.
+# only reaches the Supabase and Vercel CLIs as files to upload, never as
+# packages to run.
 set -euo pipefail
 
 BASE="${DEBATELAB_STAGING_SYNC_HOME:-$HOME/ops/debatelab-staging-sync}"
@@ -67,4 +69,12 @@ else
   [ "$status" -eq 3 ] && exit 0
   echo "$sha" > "$STATE/last-failed"
   exit "$status"
+fi
+
+# The staging site is not connected to Git: a deploy per merge would use half of
+# Vercel's 100 deploys a day, which the live site shares.
+if [ "$(cat "$STATE/last-site" 2>/dev/null)" != "$sha" ] && [ -z "$(find "$STATE/last-site-try" -mmin -180 2>/dev/null)" ]; then
+  touch "$STATE/last-site-try"
+  vercel deploy "$REPO" --prod --yes --archive=tgz --project debatelab-staging --scope adam-gaborjanis-projects
+  echo "$sha" > "$STATE/last-site"
 fi

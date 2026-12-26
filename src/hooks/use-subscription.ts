@@ -32,19 +32,15 @@ interface SubscriptionState {
   dailyUsed: number;
   /** AI requests left today, or null while it is unknown (loading, failed read, signed out). Never block on null. */
   remainingToday: number | null;
-  trialEndsAt: string | null;
-  gracePeriodEndsAt: string | null;
   loading: boolean;
   refresh: () => Promise<void>;
-  /** Re-reads usage and returns what is left today, or null when it cannot be read. */
-  checkRemainingToday: () => Promise<number | null>;
 }
 
 interface BillingRow extends BillingSubscriptionRow {
   stripe_customer_id?: string | null;
 }
 
-type SubscriptionSnapshot = Omit<SubscriptionState, 'loading' | 'refresh' | 'checkRemainingToday' | 'isPro' | 'isTrialActive' | 'isExpired' | 'remainingToday'> & {
+type SubscriptionSnapshot = Omit<SubscriptionState, 'loading' | 'refresh' | 'isPro' | 'isTrialActive' | 'isExpired' | 'remainingToday'> & {
   usageKnown: boolean;
 };
 
@@ -59,8 +55,6 @@ const SIGNED_OUT_SNAPSHOT: SubscriptionSnapshot = {
   dailyLimit: 5,
   dailyUsed: 0,
   usageKnown: false,
-  trialEndsAt: null,
-  gracePeriodEndsAt: null,
 };
 const SIGNED_IN_FALLBACK: SubscriptionSnapshot = {
   tier: 'expired',
@@ -72,8 +66,6 @@ const SIGNED_IN_FALLBACK: SubscriptionSnapshot = {
   dailyLimit: 0,
   dailyUsed: 0,
   usageKnown: false,
-  trialEndsAt: null,
-  gracePeriodEndsAt: null,
 };
 
 async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> {
@@ -144,8 +136,6 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
         hasOpenSubscription: billing.hasOpenSubscription,
         dailyLimit: planDailyLimit(billing, data.daily_limit_override, DEFAULT_LIMITS),
         hasStripeBilling: billingRows.some((row) => Boolean(row.stripe_customer_id)),
-        trialEndsAt: data.trial_ends_at,
-        gracePeriodEndsAt: data.grace_period_ends_at,
       };
     }
 
@@ -197,7 +187,7 @@ export function useSubscription(): SubscriptionState {
   const snapshot = userId
     ? query.isError ? SIGNED_IN_FALLBACK : query.data ?? SIGNED_IN_FALLBACK
     : SIGNED_OUT_SNAPSHOT;
-  const { tier, billingState, billingDate, billingDateKind, hasOpenSubscription, dailyLimit, dailyUsed, trialEndsAt, gracePeriodEndsAt, hasStripeBilling } = snapshot;
+  const { tier, billingState, billingDate, billingDateKind, hasOpenSubscription, dailyLimit, dailyUsed, hasStripeBilling } = snapshot;
   const usageKnown = Boolean(userId) && !query.isError && snapshot.usageKnown;
 
   const isPro = tier === 'pro';
@@ -217,17 +207,10 @@ export function useSubscription(): SubscriptionState {
     dailyLimit,
     dailyUsed,
     remainingToday: remainingRequests(snapshot, usageKnown),
-    trialEndsAt,
-    gracePeriodEndsAt,
     loading: Boolean(userId) && query.isPending,
     refresh: async () => {
       if (!userId) return;
       await query.refetch();
-    },
-    checkRemainingToday: async () => {
-      if (!userId) return null;
-      const result = await query.refetch();
-      return result.isError || !result.data ? null : remainingRequests(result.data, result.data.usageKnown);
     },
   };
 }
