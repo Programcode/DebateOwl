@@ -92,7 +92,7 @@ async function checkoutWithPromo(claim: unknown, expected: { status: number; bod
 Deno.test("create-checkout applies exactly the claimed Stripe promotion code and never opens Stripe's promo field", async () => {
   const sent = await checkoutWithPromo(
     { success: true, promoType: "discount", stripePromotionCode: "promo_Spring1" },
-    { status: 200, body: { url: "https://checkout.stripe.test/cs_test", priceId: "price_test123" } },
+    { status: 200, body: { url: "https://checkout.stripe.test/cs_test" } },
   );
   assertEquals(sent.claims, [{ body: { p_code: "SPRING", p_discount_only: true }, authorization: `Bearer ${VALID_TOKEN}` }]);
   assertEquals(sent.sessions.length, 1);

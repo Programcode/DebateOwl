@@ -9,10 +9,6 @@ export type DemoCodeState = {
 
 export type DemoCodeDenialReason = "disabled" | "expired" | "max_uses" | null;
 
-export function isCreatableDemoRole(role: unknown): role is "user" {
-  return role === "user";
-}
-
 export function getDemoLoginRole(role: unknown): "user" | "banned" {
   return role === "banned" ? "banned" : "user";
 }

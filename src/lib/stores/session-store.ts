@@ -334,18 +334,13 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
 }
 
 /**
- * Keeps a rehydrate that finishes after sign-in from putting another account's
- * snapshot back. Drafts with no owner are kept only while nobody is bound yet;
- * binding then clears them.
+ * Drops lists the app no longer keeps. Left in, they would be saved again on every
+ * visit and stay in a shared browser after another account signs in.
  */
-export function mergePersistedSessionState(persistedState: unknown, currentState: SessionState): SessionState {
+function withoutOldLists(persistedState: unknown): Partial<SessionState> {
   const saved: Record<string, unknown> = isRecord(persistedState) ? { ...persistedState } : {};
-  // Lists the app no longer keeps. Left in, they would be saved again on every
-  // visit and stay in a shared browser after another account signs in.
   for (const key of ['autosavedAttacks', 'autosavedBrainstorms', 'autosavedFactoids']) delete saved[key];
-  const savedOwner = typeof saved.ownerUserId === 'string' ? saved.ownerUserId : null;
-  if (currentState.ownerUserId && savedOwner !== currentState.ownerUserId) return currentState;
-  return { ...currentState, ...saved, ownerUserId: savedOwner ?? currentState.ownerUserId };
+  return saved;
 }
 
 function mergeSourceFolders(currentFolders: string[], sources: Source[] = []) {
@@ -1397,7 +1392,7 @@ export const useSessionStore = create<SessionState>()(
       // older clients: the server replaces them on hydrate, and keeping them
       // would resurrect purged legacy rows and debate-less sources.
       version: 1,
-      merge: mergePersistedSessionState,
+      merge: (persistedState, currentState) => ({ ...currentState, ...withoutOldLists(persistedState) }),
       migrate: (persistedState) => {
         const state = { ...(persistedState as Record<string, unknown>) };
         for (const key of [

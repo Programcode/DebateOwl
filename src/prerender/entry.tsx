@@ -42,8 +42,6 @@ const SIGNED_OUT: AuthContextValue = {
   verifyEmailOtp: unavailable,
   signInWithDemoCode: unavailable,
   signOut: unavailable,
-  leaveEnvironment: unavailable,
-  discardTabState: () => undefined,
 };
 
 export interface PrerenderedPage {

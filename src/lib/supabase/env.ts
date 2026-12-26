@@ -15,17 +15,12 @@ type EnvironmentInput = {
   VITE_SUPABASE_ENV?: string;
 };
 
-type StorageReader = { getItem(key: string): string | null };
-/** `pinned` means the environment was fixed at build time and the toggle can't change it. */
-type SupabaseConfig = { anonKey: string; env: SupabaseEnv; pinned?: true; url: string };
-
-export const ENV_STORAGE_KEY = "debate-supabase-env";
+type SupabaseConfig = { anonKey: string; env: SupabaseEnv; url: string };
 
 const ENVS = SUPABASE_PROJECTS;
 
 export function resolveSupabaseConfig(
   environment: EnvironmentInput,
-  storage: StorageReader,
   currentOrigin?: string,
 ): SupabaseConfig {
   const localPreview = environment.VITE_LOCAL_PREVIEW === "true";
@@ -49,13 +44,12 @@ export function resolveSupabaseConfig(
   }
 
   // Tailnet previews: always staging, reached through the dev server's proxy on
-  // this origin. Never production, whatever the toggle says.
+  // this origin.
   if (stagingPreview) {
     if (!currentOrigin) throw new Error("Staging preview needs the page origin");
     return {
       anonKey: ENVS.staging.anonKey,
       env: "staging",
-      pinned: true,
       url: `${new URL(currentOrigin).origin}${STAGING_PREVIEW_PROXY_PATH}`,
     };
   }
@@ -70,49 +64,25 @@ export function resolveSupabaseConfig(
     if (e2e && pinned === "production" && !allowProduction) {
       throw new Error("E2E refuses to target the production Supabase project. Set VITE_E2E_ALLOW_PROD=1 to force it.");
     }
-    return { ...ENVS[pinned], env: pinned, pinned: true };
+    return { ...ENVS[pinned], env: pinned };
   }
 
-  const selected = storage.getItem(ENV_STORAGE_KEY) === "staging"
-    ? { ...ENVS.staging, env: "staging" as const }
-    : { ...ENVS.production, env: "production" as const };
-  // Playwright sets VITE_E2E. The saved toggle still selects staging, and the
-  // production fallback goes to a name that does not resolve, so a stub
-  // session cannot present a malformed token to the production project.
-  if (e2e && !allowProduction && selected.env === "production") {
+  // Playwright sets VITE_E2E. An unpinned build then goes to a name that does
+  // not resolve, so a stub session cannot present a malformed token to the
+  // production project.
+  if (e2e && !allowProduction) {
     return { anonKey: E2E_SUPABASE_ANON_KEY, env: "production", url: E2E_SUPABASE_URL };
   }
-  return selected;
+  return { ...ENVS.production, env: "production" };
 }
 
-const storageReader: StorageReader = {
-  getItem(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  },
-};
 const active = resolveSupabaseConfig(
   import.meta.env,
-  storageReader,
   typeof window === "undefined" ? undefined : window.location.origin,
 );
 
 export function getActiveEnv(): SupabaseEnv {
   return active.env;
-}
-
-/** True when the build fixed the environment (local or staging preview). */
-export function isEnvPinned(): boolean {
-  return active.env === "local" || active.pinned === true;
-}
-
-export function setActiveEnv(env: Exclude<SupabaseEnv, "local">): void {
-  if (isEnvPinned()) return;
-  if (env === "production") localStorage.removeItem(ENV_STORAGE_KEY);
-  else localStorage.setItem(ENV_STORAGE_KEY, env);
 }
 
 export const SUPABASE_URL = active.url;
