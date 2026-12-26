@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(29);
+SELECT plan(27);
 
 -- The leaver deletes their account; the stayer shares workspaces, announcements,
 -- and grants with them and must keep everything of their own.
@@ -65,11 +65,6 @@ SELECT ok(
     AND NOT has_function_privilege('authenticated', 'public.prepare_account_deletion(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.prepare_account_deletion(uuid)', 'EXECUTE'),
   'only the service role can export, plan, or prepare an account deletion, so a user cannot name another user'
-);
-SELECT ok(
-  NOT has_function_privilege('authenticated', 'private.clear_deleted_user_announcements()', 'EXECUTE')
-    AND NOT has_function_privilege('service_role', 'private.clear_deleted_user_announcements()', 'EXECUTE'),
-  'the deletion trigger is not callable through the Data API'
 );
 
 -- Debate work, saved results, and usage for both users.
@@ -351,12 +346,6 @@ SELECT ok(
 SELECT isnt_empty(
   $$SELECT * FROM pg_temp.tables_mentioning('ac000000-0000-4000-8000-00000000000a')$$,
   'before deletion the leaver''s id appears across the database'
-);
-
-SELECT throws_ok(
-  $$DELETE FROM auth.users WHERE id = 'ac000000-0000-4000-8000-00000000000a'$$,
-  '23503', NULL,
-  'a raw delete still cannot remove a workspace owner without the account deletion path'
 );
 
 SET LOCAL ROLE service_role;

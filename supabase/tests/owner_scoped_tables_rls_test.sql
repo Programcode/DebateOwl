@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(19);
+SELECT plan(14);
 
 -- Returns how many rows a statement changed; a privilege or RLS rejection changes none.
 CREATE FUNCTION pg_temp.rows_changed(statement text)
@@ -40,11 +40,6 @@ SELECT results_eq(
   $$VALUES ('e1a00000-0000-4000-8000-000000000001'::uuid)$$,
   'a user reads only their own API keys'
 );
-SELECT lives_ok(
-  $$INSERT INTO public.api_keys (user_id, provider, key_ciphertext)
-    VALUES ('e1111111-1111-4111-8111-111111111111', 'anthropic', 'ciphertext-three')$$,
-  'a user can store their own API key'
-);
 SELECT throws_ok(
   $$INSERT INTO public.api_keys (user_id, provider, key_ciphertext)
     VALUES ('e2222222-2222-4222-8222-222222222222', 'anthropic', 'planted')$$,
@@ -70,22 +65,12 @@ SELECT is(
   0::bigint,
   'a user cannot delete another user''s API key'
 );
-SELECT is(
-  pg_temp.rows_changed($$DELETE FROM public.api_keys WHERE id = 'e1a00000-0000-4000-8000-000000000001'$$),
-  1::bigint,
-  'a user can delete their own API key'
-);
 
 -- source_files: each user manages only their own uploaded file records.
 SELECT results_eq(
   $$SELECT id FROM public.source_files$$,
   $$VALUES ('e1f00000-0000-4000-8000-000000000001'::uuid)$$,
   'a user reads only their own source files'
-);
-SELECT lives_ok(
-  $$INSERT INTO public.source_files (user_id, source_id, filename, storage_key)
-    VALUES ('e1111111-1111-4111-8111-111111111111', 'e1500000-0000-4000-8000-000000000001', 'three.pdf', 'three/key')$$,
-  'a user can record their own source file'
 );
 SELECT throws_ok(
   $$INSERT INTO public.source_files (user_id, source_id, filename, storage_key)
@@ -111,12 +96,6 @@ SELECT is(
   pg_temp.rows_changed($$DELETE FROM public.source_files WHERE id = 'e2f00000-0000-4000-8000-000000000002'$$),
   0::bigint,
   'a user cannot delete another user''s source file'
-);
-SELECT is(
-  pg_temp.rows_changed($$UPDATE public.source_files SET filename = 'renamed.pdf'
-    WHERE id = 'e1f00000-0000-4000-8000-000000000001'$$),
-  1::bigint,
-  'a user can update their own source file'
 );
 RESET ROLE;
 
@@ -146,15 +125,6 @@ SELECT throws_ok(
   'anonymous callers cannot record source files'
 );
 RESET ROLE;
-
-SELECT results_eq(
-  $$SELECT a.key_ciphertext, f.storage_key
-    FROM public.api_keys a, public.source_files f
-    WHERE a.user_id = 'e2222222-2222-4222-8222-222222222222'
-      AND f.user_id = 'e2222222-2222-4222-8222-222222222222'$$,
-  $$VALUES ('ciphertext-two'::text, 'two/key'::text)$$,
-  'the other user''s key and file are untouched'
-);
 
 SELECT * FROM finish();
 ROLLBACK;

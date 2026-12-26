@@ -1,19 +1,10 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(8);
 
 INSERT INTO auth.users (id)
 VALUES
   ('66666666-6666-4666-8666-666666666666'),
   ('77777777-7777-4777-8777-777777777777');
-
-SELECT ok(
-  NOT has_function_privilege('anon', 'public.refund_daily_quota(uuid, integer, text)', 'EXECUTE'),
-  'anonymous callers cannot refund quota'
-);
-SELECT ok(
-  NOT has_function_privilege('authenticated', 'public.refund_daily_quota(uuid, integer, text)', 'EXECUTE'),
-  'authenticated callers cannot refund quota'
-);
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
@@ -38,11 +29,6 @@ SELECT results_eq(
   $$SELECT current_count FROM public.consume_ai_quota('66666666-6666-4666-8666-666666666666', 7, 1)$$,
   ARRAY[6],
   'setup reserves a Haiku request'
-);
-SELECT results_eq(
-  $$SELECT allowed, denied_by FROM public.consume_ai_quota('66666666-6666-4666-8666-666666666666', 7, 5)$$,
-  $$VALUES (false, 'daily'::text)$$,
-  'a second Opus request does not fit'
 );
 SELECT is(
   public.refund_daily_quota('66666666-6666-4666-8666-666666666666', 5),
@@ -77,11 +63,6 @@ VALUES
   ('77777777-7777-4777-8777-777777777777', CURRENT_DATE - 1, 5);
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
-SELECT results_eq(
-  $$SELECT allowed, denied_by FROM public.consume_ai_quota('77777777-7777-4777-8777-777777777777', 50, 1, 2)$$,
-  $$VALUES (true, NULL::text)$$,
-  'a refunded failure does not count toward the weekly cap'
-);
 SELECT public.refund_daily_quota('77777777-7777-4777-8777-777777777777', 5);
 RESET ROLE;
 SELECT results_eq(

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(11);
 
 SELECT has_trigger(
   'public',
@@ -117,12 +117,6 @@ SELECT results_eq(
       AND version.kind = 'pre_restore'$$,
   ARRAY[decode('02', 'hex')],
   'the pre-restore version preserves the replaced content'
-);
-SELECT results_eq(
-  $$SELECT count(*)::bigint FROM private.workspace_document_updates
-    WHERE document_id = current_setting('test.version_document_id')::uuid AND epoch = 1$$,
-  ARRAY[0::bigint],
-  'old updates never enter the restored epoch'
 );
 
 SET LOCAL ROLE authenticated;

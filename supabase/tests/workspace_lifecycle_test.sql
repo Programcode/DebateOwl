@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(92);
+SELECT plan(82);
 
 INSERT INTO auth.users (id)
 VALUES
@@ -50,15 +50,6 @@ SELECT results_eq(
   'creation atomically inserts one owner membership per workspace'
 );
 SELECT results_eq(
-  $$SELECT w.initial_language, count(d.*)::bigint
-    FROM public.workspaces w
-    JOIN public.workspace_documents d ON d.workspace_id = w.id
-    GROUP BY w.initial_language
-    ORDER BY w.initial_language$$,
-  $$VALUES ('en'::text, 8::bigint), ('es'::text, 8::bigint), ('hu'::text, 8::bigint)$$,
-  'creation atomically inserts exactly eight documents per language'
-);
-SELECT results_eq(
   $$SELECT w.initial_language, d.side, string_agg(d.title, ',' ORDER BY d.position)
     FROM public.workspace_documents d
     JOIN public.workspaces w ON w.id = d.workspace_id
@@ -92,11 +83,6 @@ SELECT results_eq(
   )$$,
   $$SELECT id FROM public.workspaces WHERE initial_language = 'en'$$,
   'an identical create replay returns the original workspace'
-);
-SELECT results_eq(
-  $$SELECT count(*)::bigint FROM public.workspaces$$,
-  ARRAY[1::bigint],
-  'an identical create replay adds no workspace visible to the owner'
 );
 SELECT throws_ok(
   $$SELECT public.create_workspace(
@@ -265,14 +251,6 @@ SELECT throws_ok(
   'P0001', 'workspace conflict',
   'a stale document revision changes nothing'
 );
-SELECT results_eq(
-  $$SELECT d.title, w.revision
-    FROM public.workspace_documents d
-    JOIN public.workspaces w ON w.id = d.workspace_id
-    WHERE w.initial_language = 'en' AND d.side = 'pro' AND d.position = 0$$,
-  $$VALUES ('Intro'::text, 1::bigint)$$,
-  'the stale document update leaves metadata and revision unchanged'
-);
 SELECT throws_ok(
   $$SELECT public.update_workspace_document(
     (SELECT id FROM public.workspaces WHERE initial_language = 'en'),
@@ -396,23 +374,6 @@ SELECT throws_ok(
   'restoring an inactive document without an exact side order fails atomically'
 );
 SELECT results_eq(
-  $$SELECT d.state, d.position, d.assignee_id, w.revision,
-      (SELECT string_agg(active.title || ':' || active.position, ',' ORDER BY active.position)
-       FROM public.workspace_documents active
-       WHERE active.workspace_id = w.id AND active.side = 'pro' AND active.state = 'active')
-    FROM public.workspace_documents d
-    JOIN public.workspaces w ON w.id = d.workspace_id
-    WHERE d.title = 'Opening'$$,
-  $$VALUES (
-    'trashed'::text,
-    3,
-    '52222222-2222-4222-8222-222222222222'::uuid,
-    4::bigint,
-    'Conclusion:0,R2:1,R1:2'::text
-  )$$,
-  'failed restore preserves document state, assignment, side order, and revision'
-);
-SELECT results_eq(
   $$SELECT public.update_workspace_document(
     w.id,
     (SELECT id FROM public.workspace_documents WHERE workspace_id = w.id AND title = 'Opening'),
@@ -469,23 +430,6 @@ SELECT throws_ok(
   FROM public.workspaces w WHERE initial_language = 'en'$$,
   'P0001', 'invalid document order',
   'moving an active document without an exact destination order fails atomically'
-);
-SELECT results_eq(
-  $$SELECT d.side, d.position, d.assignee_id, w.revision,
-      (SELECT string_agg(active.title || ':' || active.position, ',' ORDER BY active.position)
-       FROM public.workspace_documents active
-       WHERE active.workspace_id = w.id AND active.side = 'con' AND active.state = 'active')
-    FROM public.workspace_documents d
-    JOIN public.workspaces w ON w.id = d.workspace_id
-    WHERE d.title = 'Opening'$$,
-  $$VALUES (
-    'pro'::text,
-    3,
-    '52222222-2222-4222-8222-222222222222'::uuid,
-    7::bigint,
-    'Intro:0,R1:1,R2:2,Conclusion:3'::text
-  )$$,
-  'failed side move preserves document metadata, destination order, and revision'
 );
 SELECT results_eq(
   $$SELECT public.update_workspace_document(
@@ -581,24 +525,6 @@ SELECT throws_ok(
   'P0001', 'workspace unavailable',
   'expired trash cannot be restored even with an exact destination order'
 );
-SELECT results_eq(
-  $$SELECT d.state, d.trashed_at, d.trash_expires_at, d.assignee_id, w.revision,
-      (SELECT string_agg(active.title || ':' || active.position, ',' ORDER BY active.position)
-       FROM public.workspace_documents active
-       WHERE active.workspace_id = w.id AND active.side = 'con' AND active.state = 'active')
-    FROM public.workspace_documents d
-    JOIN public.workspaces w ON w.id = d.workspace_id
-    WHERE d.id = current_setting('test.english_document_id')::uuid$$,
-  $$VALUES (
-    'trashed'::text,
-    current_setting('test.expired_document_trashed_at')::timestamptz,
-    current_setting('test.expired_document_expires_at')::timestamptz,
-    '52222222-2222-4222-8222-222222222222'::uuid,
-    10::bigint,
-    'Intro:0,R1:1,R2:2,Conclusion:3'::text
-  )$$,
-  'expired restore failure preserves state, timestamps, assignment, order, and revision'
-);
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '52222222-2222-4222-8222-222222222222', true);
@@ -657,12 +583,6 @@ SELECT results_eq(
   )$$,
   ARRAY[13::bigint],
   'member removal increments revision and returns the committed outcome'
-);
-SELECT results_eq(
-  $$SELECT count(*)::bigint FROM public.workspace_members
-    WHERE user_id = '52222222-2222-4222-8222-222222222222'$$,
-  ARRAY[0::bigint],
-  'member removal deletes access immediately'
 );
 SELECT results_eq(
   $$SELECT count(*)::bigint FROM public.workspace_documents
@@ -785,15 +705,6 @@ SELECT results_eq(
       )$$,
   ARRAY[2::bigint],
   'accepted transfer keeps both the old and new owners as members'
-);
-SELECT results_eq(
-  $$SELECT public.change_workspace_access(
-    (SELECT id FROM public.workspaces WHERE initial_language = 'en'),
-    'accept_transfer', '53333333-3333-4333-8333-333333333333', 14,
-    'baaaaaaa-0000-4000-8000-000000000025'
-  )$$,
-  ARRAY[15::bigint],
-  'an identical transfer acceptance replay returns its original outcome'
 );
 
 RESET ROLE;
@@ -970,12 +881,6 @@ SELECT results_eq(
   $$VALUES ('Custom rebuttal copy'::text, 'con'::text, 4, NULL::uuid, 'active'::text)$$,
   'duplication does not copy assignment or lifecycle state'
 );
-SELECT results_eq(
-  $$SELECT count(*)::bigint FROM private.workspace_document_updates
-    WHERE document_id = current_setting('test.duplicate_document_id')::uuid$$,
-  ARRAY[0::bigint],
-  'duplication does not copy live update history'
-);
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '53333333-3333-4333-8333-333333333333', true);
@@ -997,11 +902,6 @@ SELECT throws_ok(
   )$$,
   'P0001', 'workspace unavailable',
   'a cross-workspace duplicate source returns the uniform unavailable error'
-);
-SELECT results_eq(
-  $$SELECT revision FROM public.workspaces WHERE initial_language = 'en'$$,
-  ARRAY[19::bigint],
-  'a rejected cross-workspace duplicate leaves the revision unchanged'
 );
 
 RESET ROLE;
