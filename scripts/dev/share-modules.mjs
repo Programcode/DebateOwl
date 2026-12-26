@@ -22,13 +22,19 @@ function* filesIn(dir, prefix = "") {
   }
 }
 
-/** Swaps the files of `dir` for links to the identical ones in `source`. */
-function linkPackage(source, dir) {
+/**
+ * Swaps the files of `dir` for links to the identical ones in `source`. The
+ * integrity hash vouches for what npm unpacked. An install script may have
+ * built or downloaded more (for another Node version, say), so the files of a
+ * package that has one are compared byte by byte.
+ */
+function linkPackage(source, dir, hasInstallScript) {
   if (statSync(join(source, "package.json")).ino === statSync(join(dir, "package.json")).ino) return false;
   for (const file of filesIn(dir)) {
     const from = lstatSync(join(source, file), { throwIfNoEntry: false });
     const to = lstatSync(join(dir, file));
     if (!from?.isFile() || from.size !== to.size || (from.mode & 0o111) !== (to.mode & 0o111)) continue;
+    if (hasInstallScript && !readFileSync(join(source, file)).equals(readFileSync(join(dir, file)))) continue;
     // Rename over the old file, so a process reading it never sees it missing.
     linkSync(join(source, file), join(dir, `${file}.share`));
     renameSync(join(dir, `${file}.share`), join(dir, file));
@@ -61,8 +67,8 @@ function shareModules() {
     }
   }
   let linked = 0;
-  for (const [path, { integrity }] of Object.entries(packages)) {
-    if (shared.has(integrity) && linkPackage(shared.get(integrity), path)) linked += 1;
+  for (const [path, { integrity, hasInstallScript }] of Object.entries(packages)) {
+    if (shared.has(integrity) && linkPackage(shared.get(integrity), path, hasInstallScript)) linked += 1;
   }
   // npm rescans the tree when a package folder is newer than this file.
   utimesSync(HIDDEN_LOCK, new Date(), new Date());
