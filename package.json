@@ -111,7 +111,7 @@
     "vaul": "1.1.2",
     "y-protocols": "1.0.7",
     "yjs": "13.6.32",
-    "zod": "^4.3.6",
+    "zod": "^4.6.6",
     "zustand": "^5.0.10"
   },
   "devDependencies": {
@@ -153,7 +153,9 @@
   },
   "overrides": {
     "@modelcontextprotocol/server": "2.3.1",
-    "postcss-selector-parser": "7.1.7",
-    "uuid": "11.1.1"
+    "postcss-selector-parser": "^7.1.8",
+    "e2e": {
+      "zod": "$zod"
+    }
   }
 }

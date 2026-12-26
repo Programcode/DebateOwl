@@ -25,23 +25,6 @@
     "currentDebate": "Debate actual",
     "tools": "Herramientas"
   },
-  "navDesc": {
-    "workspaces": "Redactar casos en equipo",
-    "generate": "Construir argumentos",
-    "attack": "Encontrar debilidades",
-    "brainstorm": "Explorar ideas",
-    "factoids": "Buscar evidencia",
-    "ask": "Recibir coaching",
-    "crossfire": "Practicar preguntas en vivo",
-    "library": "Gestionar fuentes",
-    "timer": "Practicar tiempos",
-    "sparring": "Practicar una ronda en directo",
-    "flowchart": "Mapear argumentos",
-    "history": "Elementos guardados",
-    "currentDebate": "Moción, fuentes y resultados",
-    "settings": "Idioma, cuenta y datos",
-    "tools": "Elegir una herramienta"
-  },
   "workspaces": {
     "title": "Espacios de trabajo",
     "new": "Nuevo espacio",
@@ -1065,6 +1048,7 @@
       "debateowl-vs-chatgpt": "{{product}} frente a ChatGPT",
       "debateowl-vs-debate-ladder": "{{product}} frente a Debate Ladder",
       "free-vs-paid-ai-debate-tools": "Herramientas de debate con IA: gratis o de pago",
+      "how-to-prepare-for-a-debate-with-ai": "Cómo preparar un debate con IA",
       "chatgpt-vs-claude-for-debate": "ChatGPT o Claude para debatir",
       "best-ai-for-public-forum": "La mejor IA para Public Forum",
       "debateowl-vs-claude": "{{product}} frente a Claude",
@@ -1097,7 +1081,6 @@
     "side": "Lado",
     "sidePro": "A favor",
     "sideCon": "En contra",
-    "format": "Formato de debate",
     "role": "Rol del orador",
     "roleIntro": "Introductor (4 min)",
     "roleR1": "R1 - Refutación/Arg (6 min)",
@@ -1841,17 +1824,6 @@
     "wordCount_one": "{{formatted}} palabra",
     "wordCount_other": "{{formatted}} palabras"
   },
-  "autoSavedSources": {
-    "undo": "Deshacer fuentes autoguardadas",
-    "removedTitle": "Fuentes autoguardadas eliminadas",
-    "removedDesc": "{{count}} fuente autoguardada eliminada de tu biblioteca.",
-    "removedPartialTitle": "Algunas fuentes eliminadas",
-    "removedPartialDesc": "{{succeeded}} eliminadas, {{failed}} no se pudieron eliminar.",
-    "removeFailed": "No se pudieron eliminar las fuentes autoguardadas.",
-    "removeFailedDesc": "Se eliminaron {{succeeded}} fuentes. No se pudieron eliminar {{failed}} fuentes.",
-    "removedDesc_one": "Se eliminó {{count}} fuente guardada automáticamente de tu biblioteca.",
-    "removedDesc_other": "Se eliminaron {{count}} fuentes guardadas automáticamente de tu biblioteca."
-  },
   "sharedPage": {
     "title": "Contenido compartido",
     "notFoundTitle": "Enlace compartido no encontrado",
@@ -1860,7 +1832,6 @@
     "notFound": "Contenido no encontrado",
     "loadFailed": "Error al cargar contenido compartido",
     "contentNotFound": "Este contenido compartido ya no está disponible",
-    "goToApp": "Ir a la app",
     "openApp": "Abrir app",
     "sharedOn": "Compartido el",
     "viewCount_one": "{{count}} vista",

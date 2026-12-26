@@ -6,11 +6,6 @@ const TOUR_CHUNK_ATTEMPTS = 2;
 let attempts = 0;
 let logged = false;
 
-export function resetTourChunkLoadForTests(): void {
-  attempts = 0;
-  logged = false;
-}
-
 export function tourChunkGaveUp(): boolean {
   return attempts >= TOUR_CHUNK_ATTEMPTS;
 }
