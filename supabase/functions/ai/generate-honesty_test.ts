@@ -53,6 +53,9 @@ const generatedOutput = {
   },
 };
 
+const DEBATE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const LIBRARY_SOURCE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
 Deno.test("generate marks every contention when research has no citable sources", async () => {
   const originalFetch = globalThis.fetch;
   let providerCalls = 0;
@@ -90,6 +93,12 @@ Deno.test("generate marks every contention when research has no citable sources"
         }
         if (url.pathname.includes("/rest/v1/ai_requests")) {
           return new Response(null, { status: 201 });
+        }
+        if (url.pathname.endsWith("/rest/v1/debates")) {
+          return jsonResponse({ id: DEBATE, motion: "This house believes in local evidence", settings: {}, instructions: "" });
+        }
+        if (url.pathname.endsWith("/rest/v1/sources")) {
+          return jsonResponse([{ id: LIBRARY_SOURCE, title: "Local source", content: "Source content", type: "text" }]);
         }
         throw new Error(`Unhandled Supabase request: ${url}`);
       }
@@ -187,7 +196,7 @@ Deno.test("generate marks every contention when research has no citable sources"
             role: "intro",
             length: "standard",
           },
-          sources: [{ title: "Local source", content: "Source content", type: "text" }],
+          debateContext: { debateId: DEBATE, side: "pro", sourceIds: [LIBRARY_SOURCE], outputs: [] },
         }),
       }),
     );

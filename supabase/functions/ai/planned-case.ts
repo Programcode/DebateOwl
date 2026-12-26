@@ -8,7 +8,6 @@
 import { mergeNormalizedUsage } from "../_shared/cost.ts";
 import { CASE_PLAN_MODEL } from "../_shared/model-catalog.ts";
 import { buildCasePlanUserPrompt, buildCaseWriterUserPrompt, caseAnswersInstruction, caseSpeechInstruction, planCounts, type PlannedClaim } from "../_shared/prompts/generate.ts";
-import type { Provider } from "../_shared/research.ts";
 import { type AIResult, AIResponseValidationError, type GenerationStream } from "./provider.ts";
 import { type CallAI, type CasePart, line, record, writeCaseParts } from "./r2-case.ts";
 
@@ -17,7 +16,6 @@ const LAST_ANSWERS = 2;
 
 export interface PlannedCaseRequest {
   callAI: CallAI;
-  provider: Provider;
   /** Writes the text; the plan has its own model. */
   model: string;
   /** The generate system prompt around CASE_PLAN_PROMPT. */
@@ -66,14 +64,14 @@ function handOver<T>() {
 }
 
 export async function writePlannedCase(request: PlannedCaseRequest): Promise<AIResult> {
-  const { callAI, provider, model, input, searchContext } = request;
+  const { callAI, model, input, searchContext } = request;
   const counts = planCounts(input);
   request.stream?.phase("writing");
   const firstAnswers = counts.answers - LAST_ANSWERS;
   const planned = handOver<PlannedClaim[]>();
   const toAnswer = handOver<{ points: PlannedClaim[]; answers: PlannedClaim[] }>();
   const write = (part: string, signal: AbortSignal, stream?: GenerationStream) =>
-    callAI(provider, model, request.writerSystemPrompt, [{ role: "user", content: buildCaseWriterUserPrompt(input, searchContext, part) }], "none", "caseWriterPart", signal, stream);
+    callAI(model, request.writerSystemPrompt, [{ role: "user", content: buildCaseWriterUserPrompt(input, searchContext, part) }], "none", "caseWriterPart", signal, stream);
 
   // The first writer also has the opening and the closing line, so it takes fewer arguments.
   const half = Math.floor(counts.points / 2);
@@ -97,7 +95,7 @@ export async function writePlannedCase(request: PlannedCaseRequest): Promise<AIR
       planned.give(points.slice(0, counts.points));
       if (answers.length >= firstAnswers) toAnswer.give({ points: points.slice(0, counts.points), answers: answers.slice(0, firstAnswers) });
     };
-    const plan = await callAI(provider, CASE_PLAN_MODEL, request.planSystemPrompt, [{ role: "user", content: buildCasePlanUserPrompt(input, searchContext) }], "low", "casePlan", signal, {
+    const plan = await callAI(CASE_PLAN_MODEL, request.planSystemPrompt, [{ role: "user", content: buildCasePlanUserPrompt(input, searchContext) }], "low", "casePlan", signal, {
       delta: (delta) => {
         text += delta;
         if (delta.includes("]")) release(finishedRows(text));

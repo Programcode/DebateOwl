@@ -1,4 +1,4 @@
-// Crossfire request validation, source bounds, reply validation, and the
+// Crossfire request validation, reply validation, and the
 // signed single-use tokens that authorize a Jev turn signal.
 
 import {
@@ -8,12 +8,6 @@ import {
   type CrossfirePromptTurn,
 } from "../prompt-builder.ts";
 import { validateControlInput } from "../../_shared/control-enforcement.ts";
-import {
-  boundPromptSources,
-  MAX_PROMPT_SOURCE_CHARS,
-  MAX_PROMPT_SOURCE_COUNT,
-  type PromptSource,
-} from "../../_shared/prompts.ts";
 import { MAX_CROSSFIRE_REPLY_CHARS } from "../../_shared/crossfire-response.ts";
 import type { JsonOutputSchema } from "../../_shared/research.ts";
 import { hasOnlyKeys, isRecord, sanitizePromptInput } from "../request.ts";
@@ -33,21 +27,6 @@ export function crossfireText(value: unknown, fieldName: string, maxLength: numb
   if (!sanitized.sanitized.trim()) return { error: `${fieldName} must not be empty` };
   if (sanitized.sanitized.length > maxLength) return { error: `${fieldName} exceeds ${maxLength} characters` };
   return { value: sanitized.sanitized.trim() };
-}
-
-function crossfireSourceLabel(value: unknown, fieldName: string) {
-  return crossfireText(typeof value === "string" ? value.trim().slice(0, 240) : value, fieldName, 240);
-}
-
-export function crossfireSourceContent(value: unknown, fieldName: string): { value: string; truncated: boolean } | { error: string } {
-  if (typeof value !== "string") return { error: `${fieldName} must be a string` };
-  const sanitized = sanitizePromptInput(value);
-  const trimmed = sanitized.sanitized.trim();
-  if (!trimmed) return { error: `${fieldName} must not be empty` };
-  return {
-    value: trimmed.slice(0, MAX_PROMPT_SOURCE_CHARS),
-    truncated: trimmed.length > MAX_PROMPT_SOURCE_CHARS,
-  };
 }
 
 export function crossfireConfig(value: unknown): { value: CrossfirePromptConfig } | { error: string } {
@@ -263,35 +242,6 @@ export async function claimCrossfireSignalToken(userId: string, input: Crossfire
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return Boolean(row?.allowed);
-}
-
-export function boundCrossfireSources(value: unknown, enabled: boolean): { value: PromptSource[]; truncated: boolean } | { error: string } {
-  if (!enabled || value === undefined || value === null) return { value: [], truncated: false };
-  if (!Array.isArray(value)) return { error: "sources must be an array when Source Library is enabled" };
-  const normalized: PromptSource[] = [];
-  let truncated = value.length > MAX_PROMPT_SOURCE_COUNT;
-  for (let index = 0; index < Math.min(value.length, MAX_PROMPT_SOURCE_COUNT); index += 1) {
-    const source = value[index];
-    if (!isRecord(source)) return { error: `sources[${index}] is invalid` };
-    // A long title or link is shortened, as for every other tool, never a reason to refuse the turn.
-    const title = crossfireSourceLabel(source.title, `sources[${index}].title`);
-    if ("error" in title) return title;
-    const content = crossfireSourceContent(source.content, `sources[${index}].content`);
-    if ("error" in content) return content;
-    const type = crossfireText(source.type, `sources[${index}].type`, 64);
-    if ("error" in type) return type;
-    let origin: string | undefined;
-    if (source.origin !== undefined && source.origin !== null) {
-      const sourceOrigin = crossfireSourceLabel(source.origin, `sources[${index}].origin`);
-      if ("error" in sourceOrigin) return sourceOrigin;
-      origin = sourceOrigin.value;
-    }
-    truncated = truncated || content.truncated;
-    normalized.push({ title: title.value, content: content.value, type: type.value, ...(origin ? { origin } : {}) });
-  }
-  const bounded = boundPromptSources(normalized);
-  truncated = truncated || bounded.length < normalized.length || bounded.some((source, index) => source.content.length !== normalized[index].content.length);
-  return { value: bounded, truncated };
 }
 
 /** The provider-side shape of a next turn, mirroring crossfireReplyOutput. */

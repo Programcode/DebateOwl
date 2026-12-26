@@ -13,9 +13,8 @@ type Call = (part: string, model: string, signal: AbortSignal, stream?: Generati
 
 function request(call: Call, stream?: GenerationStream) {
   return {
-    callAI: (_provider: string, model: string, _system: string, messages: Array<{ content: string }>, _effort: string, _cap: string, signal?: AbortSignal, partStream?: GenerationStream) =>
+    callAI: (model: string, _system: string, messages: Array<{ content: string }>, _effort: string, _cap: string, signal?: AbortSignal, partStream?: GenerationStream) =>
       call(messages[0].content, model, signal!, partStream),
-    provider: "openrouter" as const,
     model: "anthropic/claude-haiku-5.5",
     planSystemPrompt: "PLAN",
     writerSystemPrompt: "WRITER",

@@ -207,10 +207,9 @@ Deno.test("a forged debate is rejected before quota, routing, or provider work",
   }
 });
 
-Deno.test("debate context rejects text, workspace mixing, and malformed IDs after authentication but before quota", async () => {
+Deno.test("debate context rejects workspace mixing and malformed IDs after authentication but before quota", async () => {
   for (const [label, extra] of [
     ["workspace mixing", { workspaceContext: { workspaceId: DEBATE } }],
-    ["source text", { sources: [{ title: "Forged", content: "Forged text", type: "text" }] }],
   ] as const) {
     const harness = install();
     try {

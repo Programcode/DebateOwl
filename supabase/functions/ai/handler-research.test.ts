@@ -16,7 +16,8 @@ const environment = {
 
 for (const [key, value] of Object.entries(environment)) Deno.env.set(key, value);
 
-const { createRequestBudgetSignal, handleRequest } = await import("./index.ts");
+const { handleRequest } = await import("./index.ts");
+const { createRequestBudgetSignal } = await import("./provider.ts");
 const { handleRequest: handleStreamRequest } = await import("../ai-stream/index.ts");
 const { BACKGROUND_MODEL, MODEL_CATALOG } = await import("../_shared/model-catalog.ts");
 const { MAX_ASK_HISTORY_MESSAGES } = await import("../_shared/prompt-budget.ts");
@@ -367,7 +368,7 @@ Deno.test("Ask marks only surviving URL and research context as available", asyn
       const userContent = messages?.at(-1)?.content;
       if (typeof userContent === "string" && userContent.startsWith("User message:")) {
         return jsonResponse({
-          choices: [{ message: { content: JSON.stringify({ shouldSearch: true, query: "current debate evidence" }) } }],
+          choices: [{ message: { content: JSON.stringify({ query: "current debate evidence" }) } }],
           usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
         });
       }
@@ -517,16 +518,20 @@ Deno.test("AI handler ranks stable library sources and returns bounded assessmen
   const providerBodies: Array<Record<string, unknown>> = [];
   const sourceA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const sourceB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const debateId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.origin === "https://supabase.test" && url.pathname.includes("/rest/v1/sources")) {
-      if (url.searchParams.get("user_id") !== "eq.user-1" || url.searchParams.get("is_active") !== "eq.true") {
-        throw new Error(`source lookup was not user scoped: ${url}`);
+      if (url.searchParams.get("user_id") !== "eq.user-1" || url.searchParams.get("debate_id") !== `eq.${debateId}`) {
+        throw new Error(`source lookup was not scoped to the user and debate: ${url}`);
       }
       return jsonResponse([
         { id: sourceA, title: "Source A", content: "Evidence A", type: "text", metadata: { qualityLabel: "strong", qualityScore: 90 } },
         { id: sourceB, title: "Source B", content: "Evidence B", type: "text", metadata: { qualityLabel: "strong", qualityScore: 80 } },
       ]);
+    }
+    if (url.origin === "https://supabase.test" && url.pathname.endsWith("/rest/v1/debates")) {
+      return jsonResponse({ id: debateId, motion: "Compare the evidence", settings: {}, instructions: "" });
     }
     const supabaseResponse = supabaseTestResponse(url);
     if (supabaseResponse) return supabaseResponse;
@@ -569,7 +574,7 @@ Deno.test("AI handler ranks stable library sources and returns bounded assessmen
         feature: "ask",
         model: "openai/gpt-6-luna",
         input: { message: "Compare the evidence", mode: "general", webSearch: false },
-        sourceIds: [sourceA, sourceB],
+        debateContext: { debateId, side: "pro", sourceIds: [sourceA, sourceB], outputs: [] },
       }),
     }));
     if (response.status !== 200) throw new Error(`source-ranking request returned ${response.status}: ${await response.text()}`);
