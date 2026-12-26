@@ -31,7 +31,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  *   or promo Pro.
  * - payment_failed: a Stripe subscription is past due or unpaid. Pro access
  *   continues for PAYMENT_GRACE_DAYS while Stripe retries (`hasAccess`).
- * - legacy_free: pre-billing accounts in their grace period.
  * - trial_ended / subscription_ended: no access. subscription_ended means the
  *   account once paid through Stripe, so it is told to resubscribe rather than
  *   that a free trial ended.
@@ -42,7 +41,6 @@ export type BillingStateName =
   | "pro"
   | "pro_canceling"
   | "payment_failed"
-  | "legacy_free"
   | "trial_ended"
   | "subscription_ended";
 
@@ -85,7 +83,7 @@ export interface BillingState {
   /** Set when hasAccess is false: the code the AI functions refuse with. */
   refusal: AccessRefusalCode | null;
   /** The settings tier the old code reported: the client's tier mirror and checkout confirmation read it. */
-  tier: "trial" | "pro" | "legacy_free" | "expired";
+  tier: "trial" | "pro" | "expired";
   /** The date the Settings card shows, and what it means (null for lifetime promo Pro). */
   date: string | null;
   dateKind: BillingDateKind | null;
@@ -128,16 +126,15 @@ export function paymentGraceEndsAt(row: BillingSubscriptionRow): number | null {
  * subscription rows. First match wins:
  *   1. Stripe Pro (an active or trialing period not yet over, whatever the tier);
  *   2. promo Pro (tier pro, grace_period_ends_at in the future);
- *   3. legacy_free in its grace period;
- *   4. a past-due or unpaid subscription inside the payment grace (Pro);
- *   5. a running free or gift trial (trial_ends_at in the future);
- *   6. extended access (daily_limit_override above 0);
- *   7. no access: payment_failed while a subscription is still past due or
+ *   3. a past-due or unpaid subscription inside the payment grace (Pro);
+ *   4. a running free or gift trial (trial_ends_at in the future);
+ *   5. extended access (daily_limit_override above 0);
+ *   6. no access: payment_failed while a subscription is still past due or
  *      unpaid, subscription_ended when one has ended, otherwise trial_ended.
  *
  * Trial fallback after a failed payment (QB-17): the webhook leaves
  * trial_ends_at alone, so someone who subscribed during their free trial and
- * then failed a payment keeps Pro through the grace (4 comes before 5). If the
+ * then failed a payment keeps Pro through the grace (3 comes before 4). If the
  * grace ends while their own free trial is still running, they fall back to
  * that trial's limits until it ends: the trial was theirs before they paid,
  * and a failed payment does not take it away.
@@ -198,9 +195,6 @@ export function resolveBillingState(
 
   if (tier === "pro" && promoEnd !== null && nowMs < promoEnd) {
     return result("pro", "pro", "pro", promoEnd >= LIFETIME_AFTER ? null : ["ends", settings.grace_period_ends_at]);
-  }
-  if (tier === "legacy_free" && promoEnd !== null && nowMs < promoEnd) {
-    return result("legacy_free", "pro", "legacy_free", ["ends", settings.grace_period_ends_at]);
   }
 
   const failing = latest(rows.filter((row) => row.status === "past_due" || row.status === "unpaid"), paymentGraceEndsAt);
