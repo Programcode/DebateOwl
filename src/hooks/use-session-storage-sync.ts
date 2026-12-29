@@ -1,6 +1,6 @@
 import { receiveSaved, withoutOlderDrafts } from '@/lib/stores/resilient-local-storage';
 import { useEffect } from 'react';
-import { useSessionStore, type SessionState } from '@/lib/stores/session-store';
+import { SERVER_LISTS, useSessionStore, type SessionState } from '@/lib/stores/session-store';
 
 const SESSION_STORAGE_KEY = 'debate-trainer-storage';
 
@@ -8,13 +8,17 @@ interface PersistedSessionPayload {
   state?: Partial<SessionState>;
 }
 
-/** Another tab's snapshot, or null when it belongs to a different account. */
-export function persistedSessionFromStorage(newValue: string, currentOwner: string | null): Partial<SessionState> | null {
+/**
+ * What another tab saved, or null when it belongs to a different account. Only
+ * lists the server owns: the open result, Ask chat and drafts belong to each tab.
+ */
+function persistedSessionFromStorage(newValue: string, currentOwner: string | null): Partial<SessionState> | null {
   const payload = JSON.parse(newValue) as PersistedSessionPayload;
   if (!payload.state) return null;
   const incomingOwner = payload.state.ownerUserId ?? null;
-  if (currentOwner && incomingOwner && incomingOwner !== currentOwner) return null;
-  return payload.state;
+  // Signed out counts as another account: neither tab takes the other's lists.
+  if (!currentOwner || incomingOwner !== currentOwner) return null;
+  return Object.fromEntries(SERVER_LISTS.flatMap((list) => payload.state![list] ? [[list, payload.state![list]]] : []));
 }
 
 export function useSessionStorageSync() {

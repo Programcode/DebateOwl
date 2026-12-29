@@ -29,18 +29,7 @@ function readState(serialized: string): { envelope: { state?: Record<string, unk
   }
 }
 
-/** Drop source text first. Titles and ids stay, so the library does not flash empty. */
-export function withoutSourceText(serialized: string): string | null {
-  const parsed = readState(serialized);
-  if (!parsed || !Array.isArray(parsed.state.sourceLibrary)) return null;
-  parsed.state.sourceLibrary = parsed.state.sourceLibrary.map((item) => {
-    if (!item || typeof item !== 'object') return item;
-    return { ...(item as Record<string, unknown>), content: '' };
-  });
-  return JSON.stringify(parsed.envelope);
-}
-
-/** Last try: forget the bulky copies and keep the open draft. */
+/** Forget the bulky copies and keep the open draft. */
 export function withoutBulkyLists(serialized: string): string | null {
   const parsed = readState(serialized);
   if (!parsed) return null;
@@ -50,11 +39,12 @@ export function withoutBulkyLists(serialized: string): string | null {
 
 /**
  * Zustand persist lets a full localStorage throw out of a tool page. On a quota
- * error, retry without source text, then without the bulky lists, then keep
- * going in memory.
+ * error, retry without the bulky lists, then keep going in memory. A source is
+ * never stored without its text: another tab would show it blank, and Undo there
+ * would save the blank.
  */
 export function resilientSetItem(storage: Pick<Storage, 'setItem'>, key: string, value: string): void {
-  const attempts = [value, withoutSourceText(value), withoutBulkyLists(value)]
+  const attempts = [value, withoutBulkyLists(value)]
     .filter((attempt): attempt is string => typeof attempt === 'string');
   const seen = new Set<string>();
   let lastQuota: unknown;

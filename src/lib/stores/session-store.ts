@@ -303,6 +303,28 @@ function settledData<T>(label: string, result: PromiseSettledResult<{ data?: T |
   return result.value.data ?? null;
 }
 
+/** PostgREST answers at most 1,000 rows, with no sign that it left some out. */
+const MESSAGE_PAGE = 1000;
+
+/** Every chat's messages, oldest first. Null when any part of them could not be read. */
+async function loadMessages(): Promise<SupabaseMessageRow[] | null> {
+  const rows: SupabaseMessageRow[] = [];
+  for (;;) {
+    const [result] = await Promise.allSettled([
+      supabase.from('messages').select('*').order('created_at', { ascending: true }).order('id').range(rows.length, rows.length + MESSAGE_PAGE - 1),
+    ]);
+    const page = settledData<SupabaseMessageRow[]>('messages', result);
+    if (!page) return null;
+    rows.push(...page);
+    if (page.length < MESSAGE_PAGE) return rows;
+  }
+}
+
+/** The lists a load from the server replaces. */
+export const SERVER_LISTS = [
+  'savedCases', 'savedAttacks', 'savedBrainstorms', 'savedFactoids', 'savedChats', 'savedFlowcharts', 'savedCrossfires', 'sourceLibrary',
+] as const;
+
 function normalizeFolder(folder?: string | null) {
   const trimmed = folder?.trim();
   return trimmed || 'General';
@@ -1149,7 +1171,7 @@ export const useSessionStore = create<SessionState>()(
           debateId: saved.debate_id ?? null,
           side: saved.side ?? null,
         };
-        set((state) => ({ savedFlowcharts: [savedItem, ...state.savedFlowcharts] }));
+        set((state) => ({ savedFlowcharts: [savedItem, ...state.savedFlowcharts.filter((chart) => chart.id !== savedItem.id)] }));
         markDebateActivity(debateId);
       },
 
@@ -1165,7 +1187,8 @@ export const useSessionStore = create<SessionState>()(
         if (!data) throw new Error(`[SessionStore] Failed to save ${kind}: No record returned`);
         const item = savedFromRow(data as SupabaseSavedRow<unknown>);
         const list = RESULT_LISTS[kind];
-        set((state) => ({ [list]: [item, ...(state[list] as SavedItem<unknown>[])] }) as Partial<SessionState>);
+        // A load from the server while this saved may already list the row.
+        set((state) => ({ [list]: [item, ...(state[list] as SavedItem<unknown>[]).filter((saved) => saved.id !== item.id)] }) as Partial<SessionState>);
         markDebateActivity(debateId);
         return item.id;
       },
@@ -1234,6 +1257,7 @@ export const useSessionStore = create<SessionState>()(
         const hydrateSeq = sourceWriteSeq;
         // A switch write already running may land after this read; keep its value too.
         const writesInFlight = new Set(sourceToggles.keys());
+        const before = get();
         const results = await Promise.allSettled([
           supabase.from('cases').select('*').order('created_at', { ascending: false }),
           supabase.from('attacks').select('*').order('created_at', { ascending: false }),
@@ -1269,12 +1293,13 @@ export const useSessionStore = create<SessionState>()(
         const crossfiresData = settledData<SupabaseSavedRow<unknown>[]>('crossfires', crossfiresRes);
 
         const chatRows = chatsData || [];
-        const chatIds = chatRows.map((c) => c.id);
-        const messagesRes = chatIds.length
-          ? settledData<SupabaseMessageRow[]>('messages', await Promise.allSettled([
-            supabase.from('messages').select('*').in('chat_id', chatIds).order('created_at', { ascending: true })
-          ]).then(([result]) => result))
-          : [];
+        const messageRows = chatRows.length ? await loadMessages() : [];
+
+        // Something was saved, changed or deleted while this loaded, so this
+        // snapshot is older than the screen. Read again rather than undo it.
+        const now = get();
+        if (now.ownerUserId !== before.ownerUserId) return;
+        if (SERVER_LISTS.some((list) => now[list] !== before[list])) return get().hydrateFromServer();
 
         const flowchartRows = flowchartsData || [];
         const serverFlowcharts = flowchartRows.map((row) => ({
@@ -1287,8 +1312,7 @@ export const useSessionStore = create<SessionState>()(
         }));
 
         const messageMap = new Map<string, Message[]>();
-        const messageRows = messagesRes || [];
-        messageRows.forEach((row) => {
+        messageRows?.forEach((row) => {
           const list = messageMap.get(row.chat_id) || [];
           list.push({
             id: row.id,
@@ -1300,11 +1324,13 @@ export const useSessionStore = create<SessionState>()(
           messageMap.set(row.chat_id, list);
         });
 
+        // A chat whose messages could not be read keeps the ones already here.
+        const knownChats = new Map(now.savedChats.map((chat) => [chat.id, chat.data]));
         const serverChats = chatRows.map((row) => ({
           id: row.id,
           title: row.title,
           createdAt: toTimestamp(row.created_at),
-          data: messageMap.get(row.id) || [],
+          data: (messageRows ? messageMap.get(row.id) : knownChats.get(row.id)) || [],
           debateId: row.debate_id ?? null,
           side: row.side ?? null,
         }));
@@ -1347,7 +1373,7 @@ export const useSessionStore = create<SessionState>()(
               }),
             ]
             : state.sourceLibrary,
-          serverHydration: casesData && attacksData && brainstormsData && factoidsData && chatsData && crossfiresData ? 'complete' : 'partial',
+          serverHydration: casesData && attacksData && brainstormsData && factoidsData && chatsData && messageRows && crossfiresData ? 'complete' : 'partial',
         }));
       },
 
