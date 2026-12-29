@@ -17,11 +17,10 @@
       },
       {
         "name": "tap",
-        "summary": "tap button \"Load\" in \"Saved Cases\"",
+        "summary": "tap button \"Open This House would replace school exams with continuous assessment\"",
         "target": {
           "role": "button",
-          "name": "Load",
-          "within": "Saved Cases"
+          "name": "Open This House would replace school exams with continuous assessment"
         }
       }
     ],

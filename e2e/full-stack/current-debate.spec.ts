@@ -107,10 +107,8 @@ test("two debates keep their motions, sources, and results apart", async ({ sign
   await expect(page.getByRole("switch", { name: "Toggle Homework study" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Toggle Zoo study" })).toHaveCount(0);
   await page.goto("/app/history");
-  await page.getByRole("tab", { name: /Brainstorms/ }).click();
-  await expect(page.getByRole("tabpanel").getByText(HOMEWORK)).toBeVisible();
-  await page.getByRole("tab", { name: /Cases/ }).click();
-  await expect(page.getByRole("tabpanel").getByText("No saved cases yet")).toBeVisible();
+  await expect(page.getByTestId("history-item").filter({ hasText: "Brainstorm" })).toHaveCount(1);
+  await expect(page.getByTestId("history-item").filter({ hasText: "Case" })).toHaveCount(0);
   await snap(page, "5-history-back-in-homework");
 
   // The database agrees: every row sits in exactly the debate it came from.

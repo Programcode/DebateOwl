@@ -64,7 +64,7 @@ test("Crossfire answers a question and produces a debrief", async ({ signedIn: p
   }).toEqual([{ title: "Resolved: cities should ban private cars downtown.", debates: { motion: "Resolved: cities should ban private cars downtown." } }]);
 });
 
-test("one-off work can be saved", async ({ signedIn: page, user }) => {
+test("one-off work can be saved, opened again and deleted", async ({ signedIn: page, user }) => {
   const userId = await user.userId();
   await page.goto("/app/attack");
   await page.locator("#caseText").fill("Free transit cuts congestion because more people ride the bus.");
@@ -88,6 +88,16 @@ test("one-off work can be saved", async ({ signedIn: page, user }) => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("result-saved")).toBeVisible();
   await expect.poll(async () => (await admin.from("crossfires").select("debate_id").eq("user_id", userId)).data).toEqual([{ debate_id: null }]);
+
+  await page.goto("/app/history");
+  const row = (kind: string) => page.getByTestId("history-item").filter({ hasText: kind });
+  await row("Crossfire").getByRole("button", { name: /^Open/ }).click();
+  await expect(page.getByTestId("saved-crossfire")).toContainText("What evidence supports the safety mechanism?");
+  await page.keyboard.press("Escape");
+  await row("Attack").getByRole("button", { name: /^Delete/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(row("Attack")).toHaveCount(0);
+  expect((await admin.from("attacks").select("id").eq("user_id", userId)).data).toEqual([]);
 });
 
 test("a flowchart is kept while the student works elsewhere, and saving it again does not copy it", async ({ signedIn: page, user }) => {
