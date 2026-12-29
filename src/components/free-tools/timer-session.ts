@@ -24,12 +24,12 @@ export function localizedFormat(format: RoundFormat, t: TFunction<'tools'>): Rou
   if (format.id !== 'school') return format;
   return {
     ...format,
-    name: t('timer.school.name'),
-    sideNames: [t('timer.school.a'), t('timer.school.b')],
+    name: t('tools:timer.school.name'),
+    sideNames: [t('tools:timer.school.a'), t('tools:timer.school.b')],
     segments: format.segments.map((segment) => ({
       ...segment,
-      short: t(`timer.school.${segment.id}.short`),
-      label: t(`timer.school.${segment.id}.label`),
+      short: t(`tools:timer.school.${segment.id}.short`),
+      label: t(`tools:timer.school.${segment.id}.label`),
     })),
   };
 }
