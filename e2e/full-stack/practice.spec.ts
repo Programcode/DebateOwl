@@ -1,4 +1,4 @@
-import { admin, chooseForMotion, expect, MARK, providerCall, stackReady, test } from "./stack";
+import { admin, chooseForMotion, expect, expectResult, MARK, providerCall, stackReady, startDebate, test } from "./stack";
 
 test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
@@ -62,4 +62,62 @@ test("Crossfire answers a question and produces a debrief", async ({ signedIn: p
     const { data } = await admin.from("crossfires").select("title,debates(motion)").eq("user_id", await user.userId());
     return data;
   }).toEqual([{ title: "Resolved: cities should ban private cars downtown.", debates: { motion: "Resolved: cities should ban private cars downtown." } }]);
+});
+
+test("one-off work can be saved, and a finished round opens again from History", async ({ signedIn: page, user }) => {
+  const userId = await user.userId();
+  await page.goto("/app/attack");
+  await page.locator("#caseText").fill("Free transit cuts congestion because more people ride the bus.");
+  await page.getByRole("button", { name: "Find weaknesses" }).click();
+  await expectResult(page, `${MARK} attack summary`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("result-saved")).toBeVisible();
+  await expect.poll(async () => (await admin.from("attacks").select("debate_id").eq("user_id", userId)).data).toEqual([{ debate_id: null }]);
+
+  await page.goto("/app/crossfire");
+  await page.getByTestId("crossfire-resolution").fill("Resolved: cities should ban private cars downtown.");
+  await page.getByTestId("crossfire-argument").fill("Private cars create congestion and unsafe streets.");
+  await page.getByTestId("mode-question-ai").click();
+  await page.getByTestId("start-crossfire").click();
+  await chooseForMotion(page, "once");
+  await page.getByTestId("crossfire-input").fill("What evidence supports the safety mechanism?");
+  await page.getByTestId("submit-turn").click();
+  await expect(page.getByText(`${MARK} crossfire answer`)).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("end-crossfire").click();
+  await expect(page.getByTestId("crossfire-debrief")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("result-saved")).toBeVisible();
+  await expect.poll(async () => (await admin.from("crossfires").select("debate_id").eq("user_id", userId)).data).toEqual([{ debate_id: null }]);
+});
+
+test("a flowchart is kept while the student works elsewhere, and saving it again does not copy it", async ({ signedIn: page, user }) => {
+  const charts = async () => (await admin.from("flowcharts").select("title,nodes").eq("user_id", await user.userId())).data!
+    .map((chart) => ({ title: chart.title, nodes: chart.nodes.length }));
+  const addNode = async (label: string) => {
+    await page.getByRole("button", { name: "Add node" }).click();
+    await page.getByRole("dialog").getByLabel("Label").fill(label);
+    await page.getByRole("dialog").getByRole("button", { name: "Add node" }).click();
+    await expect(page.locator(".react-flow__node").getByText(label)).toBeVisible();
+  };
+  await startDebate(page, "This House would ban homework");
+  await page.goto("/app/flowchart");
+  await addNode("Sleep comes first");
+  await page.getByRole("link", { name: "Library" }).first().click();
+  await expect(page).toHaveURL(/library/);
+  await page.goto("/app/flowchart");
+  await expect(page.locator(".react-flow__node").getByText("Sleep comes first")).toBeVisible();
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Homework map");
+  await page.getByRole("dialog").getByRole("button", { name: "Save flowchart" }).click();
+  await expect.poll(async () => (await charts()).length).toBe(1);
+  const [{ nodes }] = await charts();
+  await addNode("Families without help");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(charts).toEqual([{ title: "Homework map", nodes: nodes + 1 }]);
+
+  // A chart stays with its debate.
+  await startDebate(page, "This House would abolish zoos");
+  await expect(page.locator(".react-flow__node").getByText("Sleep comes first")).toHaveCount(0);
 });

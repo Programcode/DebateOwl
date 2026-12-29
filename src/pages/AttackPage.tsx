@@ -10,7 +10,8 @@ import { AttackResults } from '@/components/features/attack/AttackResults';
 import { attackCase, type DiscoveredSource } from '@/lib/ai/client';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
 import { DailyUsage, SubscriptionErrorModals } from '@/components/features/subscription';
-import type { AttackInput } from '@/lib/ai/schemas/attack';
+import type { AttackInput, AttackOutput } from '@/lib/ai/schemas/attack';
+import { markResultSaved, useSaveResult } from '@/components/features/tools/result-actions';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -24,6 +25,8 @@ import { workspaceRouteState } from '@/lib/workspace/tool-context';
 import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
 import { activeDebateId } from '@/lib/stores/debate-store';
+
+const critiqueTitle = (critique: AttackOutput, text: string) => (critique.overallAssessment?.summary || text || 'Attack').slice(0, 80);
 
 export default function AttackPage() {
   const workspace = useWorkspaceToolScope('attack');
@@ -49,6 +52,7 @@ export default function AttackPage() {
   // The critique that a later run, for different text, failed or was refused to replace.
   const [staleCritique, setStaleCritique] = useState<object | null>(null);
   // Only that exact critique is labelled; one reopened from History is not.
+  const { saved, saving, save } = useSaveResult('attack', attackResult);
   const critiqueIsStale = staleCritique !== null && staleCritique === attackResult;
 
   const handleSubmit = async (data: AttackInput) => {
@@ -61,13 +65,13 @@ export default function AttackPage() {
       const { result, discoveredSources } = await attackCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      const title = result.overallAssessment?.summary?.slice(0, 80) || data.caseText.slice(0, 80);
-      await publishResult('attack', { title, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+      const recorded = await publishResult('attack', { title: critiqueTitle(result, data.caseText), input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
         setDiscoveredSources(discoveredSources);
         setAttackResult(result);
         critiquedText.current = data.caseText;
         setStaleCritique(null);
       });
+      if (recorded) markResultSaved(result);
       await workspace.attach(data, result);
       results.reveal();
     } catch (error) {
@@ -136,6 +140,9 @@ export default function AttackPage() {
                   result={attackResult}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
+                  onSave={() => void save(critiqueTitle(attackResult, attackForm?.caseText ?? ''), workspace.context ? null : activeDebateId())}
+                  saved={saved}
+                  saving={saving}
                   onPracticeCrossfire={handlePracticeCrossfire}
                 />
               </div>

@@ -18,7 +18,7 @@ import { ToolRunErrorPanel, isCanceled, toolRunError, useRevealResults, useToolR
 import { LiveToolRun } from '@/components/features/tools/live-draft';
 import { factoidsDraftSections } from '@/components/features/tools/live-sections';
 import { factoidsDiscussPrompt, openDiscussion } from '@/components/features/tools/discuss';
-import { markResultSaved, useResultSaved } from '@/components/features/tools/result-actions';
+import { markResultSaved, useSaveResult } from '@/components/features/tools/result-actions';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
 import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
@@ -27,7 +27,7 @@ import { DebateRequiredError } from '@/lib/stores/session-store';
 
 export default function FactoidsPage() {
   const workspace = useWorkspaceToolScope('factoids');
-  const { factoidsResult, factoidsLoading, factoidsForm, setFactoidsResult, setFactoidsLoading, addSource, setFactoidsForm, saveCurrentFactoids } = useSessionStore(useShallow((state) => ({
+  const { factoidsResult, factoidsLoading, factoidsForm, setFactoidsResult, setFactoidsLoading, addSource, setFactoidsForm } = useSessionStore(useShallow((state) => ({
     factoidsResult: state.factoidsResult,
     factoidsLoading: state.factoidsLoading,
     factoidsForm: state.factoidsForm,
@@ -35,7 +35,6 @@ export default function FactoidsPage() {
     setFactoidsLoading: state.setFactoidsLoading,
     addSource: state.addSource,
     setFactoidsForm: state.setFactoidsForm,
-    saveCurrentFactoids: state.saveCurrentFactoids,
   })));
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('factoids');
@@ -47,8 +46,7 @@ export default function FactoidsPage() {
   const subError = useSubscriptionError('factoids');
   const { t } = useTranslation();
   const [discoveredSources, setDiscoveredSources] = useState<DiscoveredSource[]>([]);
-  const resultSaved = useResultSaved(factoidsResult);
-  const [saving, setSaving] = useState(false);
+  const { saved, saving, save } = useSaveResult('factoids', factoidsResult);
 
   const handleSubmit = async (data: FactoidsInput) => {
     lastInput.current = data;
@@ -61,11 +59,11 @@ export default function FactoidsPage() {
       const { result, discoveredSources: sources } = await factoids(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      const saved = await publishResult('factoids', { title: data.claim, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+      const recorded = await publishResult('factoids', { title: data.claim, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
         setDiscoveredSources(sources);
         setFactoidsResult(result);
       });
-      if (saved) markResultSaved(result);
+      if (recorded) markResultSaved(result);
       await workspace.attach(data, result);
       results.reveal();
     } catch (error) {
@@ -105,23 +103,6 @@ export default function FactoidsPage() {
     }
   };
 
-  // Results outside a debate are not saved automatically; Save puts them in History.
-  const handleSave = async () => {
-    const result = factoidsResult;
-    if (!result || saving) return;
-    setSaving(true);
-    try {
-      await saveCurrentFactoids((lastInput.current?.claim || factoidsForm?.claim || t('generatedArtifacts.factoidsTitle')).slice(0, 300));
-      markResultSaved(result);
-      toast({ title: t('resultActions.savedToHistory', 'Saved to history') });
-    } catch (error) {
-      console.error('Failed to save factoids:', error);
-      toast({ title: t('resultActions.saveFailed', 'Could not save. Try again.'), variant: 'destructive' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleDiscuss = () => {
     if (factoidsResult) openDiscussion(navigate, factoidsDiscussPrompt(factoidsResult, t));
   };
@@ -156,8 +137,8 @@ export default function FactoidsPage() {
                   result={factoidsResult}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
-                  onSave={() => void handleSave()}
-                  saved={resultSaved}
+                  onSave={() => void save(lastInput.current?.claim || factoidsForm?.claim || t('generatedArtifacts.factoidsTitle'), workspace.context ? null : activeDebateId())}
+                  saved={saved}
                   saving={saving}
                   onSaveSource={handleSaveToLibrary}
                   onUseSuggestion={handleUseSuggestion}

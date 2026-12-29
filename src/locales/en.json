@@ -345,8 +345,6 @@
     "timeout": "Request timed out",
     "timeoutDesc": "The AI took too long to respond. Please try again.",
     "authRequired": "Sign-in required",
-    "flowchartImported": "Case imported",
-    "flowchartImportedDesc": "Your case has been imported to Flowcharts.",
     "flowchartImportFailed": "Import failed",
     "flowchartImportFailedDesc": "Could not build flowchart from case data.",
     "flowchartNoData": "No valid case data to import.",
@@ -1517,6 +1515,7 @@
     "exportPng": "Export PNG",
     "saveChanges": "Save changes",
     "saveFlowchart": "Save flowchart",
+    "saveAsNew": "Save as a new chart",
     "savedFlowcharts": "Saved flowcharts",
     "savedFlowchartsDesc": "Load a previously saved flowchart",
     "saveFlowchartDialog": "Save flowchart",
@@ -1595,8 +1594,7 @@
       "argument": "Argument {{n}}",
       "attack": "Attack {{n}}",
       "rebuttal": "Rebuttal {{n}}"
-    },
-    "resetForDebate": "You switched debates, so the flowchart went back to the template. Unsaved changes were not kept."
+    }
   },
   "historyPage": {
     "title": "History",

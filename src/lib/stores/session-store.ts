@@ -134,6 +134,12 @@ export interface FlowchartData {
   edges: Edge[];
 }
 
+export interface FlowchartDraft {
+  data: FlowchartData;
+  /** The saved chart this one came from; Save changes it. */
+  saved: { id: string; title: string } | null;
+}
+
 export interface SessionState {
   /** Account these persisted drafts belong to. Null until sign-in binds them. */
   ownerUserId: string | null;
@@ -200,12 +206,10 @@ export interface SessionState {
 
   setBrainstormResult: (result: BrainstormOutput | null) => void;
   setBrainstormLoading: (loading: boolean) => void;
-  saveCurrentBrainstorm: (title: string) => Promise<void>;
   loadSavedBrainstorm: (id: string) => void;
 
   setFactoidsResult: (result: FactoidsOutput | null) => void;
   setFactoidsLoading: (loading: boolean) => void;
-  saveCurrentFactoids: (title: string) => Promise<void>;
   loadSavedFactoids: (id: string) => void;
 
   /** Pass the streaming bubble's id so the stored reply keeps its identity and doesn't remount. */
@@ -218,7 +222,11 @@ export interface SessionState {
   saveCurrentChat: (title: string, debateId: string | null) => Promise<void>;
   loadSavedChat: (id: string) => void;
 
-  saveFlowchart: (title: string, data: FlowchartData, debateId?: string | null) => Promise<void>;
+  /** Saves a chart as a new row, or over the row `id` names. Returns the row's id. */
+  saveFlowchart: (title: string, data: FlowchartData, debateId?: string | null, id?: string) => Promise<string>;
+  /** The chart being worked on in each debate ('' is one-off), so leaving the page keeps it. */
+  flowchartDrafts: Record<string, FlowchartDraft>;
+  setFlowchartDraft: (scope: string | null, draft: FlowchartDraft | null) => void;
 
   recordResult: (kind: ResultKind, input: RecordResultInput) => Promise<string>;
   updateRecordedResult: (kind: ResultKind, id: string, output: unknown) => Promise<void>;
@@ -260,8 +268,9 @@ export interface SessionState {
   prepareForUser: (userId: string) => void;
   clearSession: () => void;
 
-  pendingFlowchartData: FlowchartData | null;
-  setPendingFlowchartData: (data: FlowchartData | null) => void;
+  /** A chart another page hands to Flowchart. */
+  pendingFlowchartData: FlowchartDraft | null;
+  setPendingFlowchartData: (chart: FlowchartDraft | null) => void;
 }
 
 const generateId = () => Math.random().toString(36).substring(2, 9);
@@ -354,6 +363,7 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
     askMessages: [],
     askStreamingAssistant: null,
     pendingFlowchartData: null,
+    flowchartDrafts: {},
     generateForm: {},
     generateResultCaseId: null,
     generateResultDebateId: undefined,
@@ -663,7 +673,7 @@ export const useSessionStore = create<SessionState>()(
       setBrainstormForm: (data) => set((state) => ({ brainstormForm: mergeFormState(state.brainstormForm, data) })),
       setFactoidsForm: (data) => set((state) => ({ factoidsForm: mergeFormState(state.factoidsForm, data) })),
 
-      pendingFlowchartData: null as FlowchartData | null,
+      pendingFlowchartData: null as FlowchartDraft | null,
       serverHydration: 'pending',
       setPendingFlowchartData: (data) => set({ pendingFlowchartData: data }),
 
@@ -1104,10 +1114,6 @@ export const useSessionStore = create<SessionState>()(
 
       setBrainstormResult: (result) => set({ brainstormResult: result }),
       setBrainstormLoading: (loading) => set({ brainstormLoading: loading }),
-      saveCurrentBrainstorm: async (title) => {
-        const output = get().brainstormResult;
-        if (output) await get().recordResult('brainstorm', { title, input: {}, output, debateId: null, side: null });
-      },
       loadSavedBrainstorm: (id) => {
         const item = get().savedBrainstorms.find((c) => c.id === id);
         if (item) set({ brainstormResult: item.data });
@@ -1115,10 +1121,6 @@ export const useSessionStore = create<SessionState>()(
 
       setFactoidsResult: (result) => set({ factoidsResult: result }),
       setFactoidsLoading: (loading) => set({ factoidsLoading: loading }),
-      saveCurrentFactoids: async (title) => {
-        const output = get().factoidsResult;
-        if (output) await get().recordResult('factoids', { title, input: {}, output, debateId: null, side: null });
-      },
       loadSavedFactoids: (id) => {
         const item = get().savedFactoids.find((c) => c.id === id);
         if (item) set({ factoidsResult: item.data });
@@ -1146,9 +1148,29 @@ export const useSessionStore = create<SessionState>()(
         if (item) set({ askMessages: item.data, askChatId: item.id, askChatDebateId: item.debateId ?? null, askPersistedCount: item.data.length });
       },
 
-      saveFlowchart: async (title, data, debateId = activeDebateId()) => {
+      flowchartDrafts: {} as Record<string, FlowchartDraft>,
+      setFlowchartDraft: (scope, draft) => set((state) => {
+        // The page unmounts after a sign-out has already cleared this browser.
+        if (!state.ownerUserId) return {};
+        const { [scope ?? '']: _replaced, ...others } = state.flowchartDrafts;
+        return { flowchartDrafts: draft ? { ...others, [scope ?? '']: draft } : others };
+      }),
+
+      saveFlowchart: async (title, data, debateId = activeDebateId(), id) => {
         const userId = await getUserId();
         if (!userId) throw signInRequired('save this flowchart');
+        if (id) {
+          const { data: updated, error } = await ownRow(
+            supabase.from('flowcharts').update({ title, nodes: data.nodes, edges: data.edges }), userId, id,
+          ).select('id');
+          throwOnWriteError({ error }, 'update flowchart');
+          // Deleted meanwhile, here or on another device: save it as a new chart instead.
+          if (updated?.length) {
+            set((state) => ({ savedFlowcharts: state.savedFlowcharts.map((chart) => chart.id === id ? { ...chart, title, data } : chart) }));
+            markDebateActivity(debateId);
+            return id;
+          }
+        }
         const { data: saved, error } = await supabase
           .from('flowcharts')
           .insert({
@@ -1173,6 +1195,7 @@ export const useSessionStore = create<SessionState>()(
         };
         set((state) => ({ savedFlowcharts: [savedItem, ...state.savedFlowcharts.filter((chart) => chart.id !== savedItem.id)] }));
         markDebateActivity(debateId);
+        return savedItem.id;
       },
 
       recordResult: async (kind, { title, input, output, debateId, side }) => {
@@ -1401,6 +1424,7 @@ export const useSessionStore = create<SessionState>()(
           askChatId: null,
           askChatDebateId: null,
           askPersistedCount: 0,
+          flowchartDrafts: {},
         });
       },
       resetLocalData: () => set(sessionWorkForAccount(null)),
@@ -1554,6 +1578,7 @@ useDebateStore.subscribe((state, previous) => {
       savedChats: keep(current.savedChats),
       savedFlowcharts: keep(current.savedFlowcharts),
       savedCrossfires: keep(current.savedCrossfires),
+      flowchartDrafts: Object.fromEntries(Object.entries(current.flowchartDrafts).filter(([scope]) => !removed.has(scope))),
       sourceLibrary: keep(current.sourceLibrary),
     } : {}),
     ...(leftAskScope ? { askMessages: [], askStreamingAssistant: null, askLoading: false, askChatId: null, askChatDebateId: null, askPersistedCount: 0 } : {}),

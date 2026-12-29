@@ -10,6 +10,7 @@ import type { AttackOutput, Weakness } from '@/lib/ai/schemas/attack';
 import { cn } from '@/lib/utils';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
+import { SaveResultAction } from '@/components/features/tools/result-actions';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
 import type { DiscoveredSource } from '@/lib/ai/client';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,9 @@ interface AttackResultsProps {
   result: AttackOutput;
   discoveredSources?: DiscoveredSource[];
   onDiscuss?: () => void;
+  onSave?: () => void;
+  saved?: boolean;
+  saving?: boolean;
   onPracticeCrossfire?: () => void;
 }
 
@@ -81,7 +85,7 @@ function WeaknessCard({ weakness }: { weakness: Weakness }) {
   );
 }
 
-export function AttackResults({ result, discoveredSources, onDiscuss, onPracticeCrossfire }: AttackResultsProps) {
+export function AttackResults({ result, discoveredSources, onDiscuss, onSave, saved = false, saving = false, onPracticeCrossfire }: AttackResultsProps) {
   const { t } = useTranslation();
 
   // Guard against malformed/legacy persisted results so navigating back to
@@ -108,11 +112,16 @@ export function AttackResults({ result, discoveredSources, onDiscuss, onPractice
             googleDocs={async () => (await import('@/lib/export-utils')).exportAttackToGoogleDocs(result)}
             onDiscuss={onDiscuss}
             discussLabel={t('attackResults.discuss')}
-            secondaryActions={onPracticeCrossfire ? (
-              <Button variant="outline" size="sm" onClick={onPracticeCrossfire}>
-                <Flame className="mr-2 h-4 w-4" />
-                {t('crossfire.openFromResult', 'Open in Crossfire')}
-              </Button>
+            secondaryActions={(onSave || saved || onPracticeCrossfire) ? (
+              <>
+                <SaveResultAction saved={saved} onSave={onSave} disabled={saving} />
+                {onPracticeCrossfire && (
+                  <Button variant="outline" size="sm" onClick={onPracticeCrossfire}>
+                    <Flame className="mr-2 h-4 w-4" />
+                    {t('crossfire.openFromResult', 'Open in Crossfire')}
+                  </Button>
+                )}
+              </>
             ) : undefined}
           />
         )}
