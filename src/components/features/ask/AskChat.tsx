@@ -475,14 +475,6 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
 
   return (
     <div className="space-y-3 max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
-      <div className="flex items-center justify-between gap-2 lg:hidden">
-        <Button variant="outline" size="sm" onClick={() => setMobileSidebarOpen(true)}>
-          <PanelLeftOpen className="mr-2 h-4 w-4" />
-          {t('askChat.savedChats', 'Saved chats')}
-        </Button>
-        <span className="text-xs text-muted-foreground">{t('askChat.savedCount', '{{count}} saved', { count: savedChats.length })}</span>
-      </div>
-
       <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
         <SheetContent side="left" className="w-[86vw] p-4">
           <SheetHeader>
@@ -533,10 +525,14 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
         </aside>
 
     <Card className="flex h-[calc(100dvh-14rem)] min-h-[400px] max-h-[800px] flex-col border-primary/20 max-md:h-auto max-md:max-h-none max-md:min-h-0 max-md:flex-1">
-      <CardHeader className="shrink-0 border-b-2 border-border bg-brand-tint/50 pb-4">
-        {/* Wraps on a phone: the Hungarian title and two buttons do not fit one 375 px row. */}
+      <CardHeader className="shrink-0 border-b-2 border-border bg-brand-tint/50 pb-4 max-md:p-2">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 items-center gap-3">
+          <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setMobileSidebarOpen(true)}>
+            <PanelLeftOpen className="mr-2 h-4 w-4" />
+            {t('askChat.savedChats', 'Saved chats')}
+            <span className="ml-1.5 tabular-nums text-muted-foreground">{savedChats.length}</span>
+          </Button>
+          <div className="flex min-w-0 items-center gap-3 max-lg:order-first max-md:hidden">
             <OwlAvatar pose="coach" size={44} blink label={t('askChat.coachAvatarAlt', 'The owl, your debate coach')} />
             <div className="min-w-0">
               <CardTitle>{t('askChat.title')}</CardTitle>
@@ -559,11 +555,11 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
       </CardHeader>
 
       {/* Messages */}
-      <CardContent className="relative flex-1 overflow-hidden p-0">
+      <CardContent className="relative min-h-0 flex-1 overflow-hidden p-0">
         <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain p-4">
           {messages.length === 0 && !streamingMessage ? (
-            <div className="flex flex-col items-center justify-center h-full text-center p-6 motion-safe:animate-in fade-in-0 duration-300">
-              <Owl pose="point" size={112} className="mb-3" priority />
+            <div className="flex min-h-full flex-col items-center justify-center text-center md:p-6 motion-safe:animate-in fade-in-0 duration-300">
+              <Owl pose="point" size={112} className="mb-3 [@media(max-height:700px)]:hidden" priority />
               <h3 className="font-display text-xl font-[600] text-heading mb-1">{t('askChat.startConversation')}</h3>
               <p className="text-sm text-muted-foreground max-w-sm">
                 {t('askChat.startDesc')}
@@ -604,7 +600,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
         )}
       </CardContent>
 
-      <div className="shrink-0 border-t border-border p-4 space-y-2">
+      <div className="shrink-0 border-t border-border p-4 space-y-2 max-md:p-2.5">
         {/* Options share the mode row, so only one row of controls sits above the message box.
             On a phone it shows its icon only: the Hungarian label does not fit beside both modes. */}
         <div className="flex items-center gap-2">
@@ -676,7 +672,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
                 <span className="max-w-[100px] truncate">{file.name}</span>
                 <button
                   onClick={() => removeFile(index)}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="-my-1 -mr-2 rounded-md p-2 text-muted-foreground hover:text-foreground"
                   aria-label={t('askChat.removeFile', 'Remove {{name}}', { name: file.name })}
                 >
                   <X className="h-3 w-3" />
