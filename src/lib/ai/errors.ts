@@ -386,8 +386,9 @@ function mapAIErrorPayload(
   if (!statusCode) {
     return new AIUnknownError(i18n.t('aiErrors.unexpected'), { requestId, causeType: privacySafeCauseType(error) });
   }
-  // A known code reads in the interface language; anything else keeps the server's text.
-  const serviceMessage = serverErrorMessage(errorCode, i18n.t('serverErrors.aiService', { message }));
+  // A known code has its own words. The server's text is English and written for us, so it is only logged.
+  if (payloadMessage) console.warn('[AI] Request failed:', payloadMessage);
+  const serviceMessage = serverErrorMessage(errorCode, i18n.t('aiErrors.unexpected'));
   if (statusCode >= 500) {
     return new AIServerError(serviceMessage, { statusCode, requestId });
   }

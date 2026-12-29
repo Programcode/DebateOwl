@@ -58,7 +58,8 @@ export function DebateForm({ initial, submitLabel, pendingLabel, onSubmit, onCan
     try {
       await onSubmit({ motion: motion.trim(), settings: { format, role }, instructions: instructions.trim() });
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : t('debate.saveFailed', 'Could not save the debate.'));
+      console.error('Failed to save the debate:', submitError);
+      setError(t('debate.saveFailed', 'Could not save the debate.'));
     } finally {
       savingRef.current = false;
       setSaving(false);

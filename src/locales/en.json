@@ -1566,6 +1566,13 @@
     "crossfireNoDebrief": "This round has no debrief."
   },
   "libraryPage": {
+    "importError": {
+      "tooSlow": "The page took too long to answer. Try again, or paste its text.",
+      "notText": "Only web pages and plain text can be imported from a link. For a PDF, download it and import the file.",
+      "tooShort": "This page has too little readable text. Paste the text yourself.",
+      "dailyLimit": "You have imported as many links as you can today. Paste the text, or try again tomorrow.",
+      "refused": "The website did not let us read this page. Paste its text instead."
+    },
     "title": "Library",
     "addSource": "Add source",
     "cancel": "Cancel",
@@ -2195,6 +2202,8 @@
     "usageExplanation_other": "Used in {{count}} saved cases. Importance: {{importance}}. Evidence strength: {{strength}}."
   },
   "debate": {
+    "noDebates": "You have no debates yet.",
+    "loadFailed": "Your debates could not be loaded.",
     "motion": "Motion",
     "motionPlaceholder": "This House would…",
     "motionRequired": "Enter the motion you are preparing.",
@@ -2259,7 +2268,7 @@
     "outsideDebates": "One-off and unsorted work",
     "unsortedDesc": "These results are not in any debate. Nothing moves until you confirm.",
     "unsortedEmpty": "Nothing outside your debates",
-    "unsortedEmptyDesc": "One-off results and older unsorted work appear here.",
+    "unsortedEmptyDesc": "One-off results you save, and older work without a debate, appear here.",
     "attachTo": "Add to debate",
     "chooseDebate": "Choose a debate",
     "attachConfirm": "Add to debate",
@@ -2410,11 +2419,13 @@
     }
   },
   "aiErrors": {
+    "rateLimited": "Too many requests at once. Wait a minute and try again.",
+    "timeout": "This took too long. Please try again.",
     "genericProvider": "AI provider",
     "unavailable": "{{provider}} is temporarily unavailable. Try again in a minute.",
     "unexpectedProvider": "The AI provider returned an unexpected error. Try again in a minute.",
-    "invalidOutput": "The AI's answer came back malformed. Please try again.",
-    "unexpected": "An unexpected error occurred",
+    "invalidOutput": "The answer came back incomplete. Please try again.",
+    "unexpected": "Something went wrong. Please try again.",
     "offline": "Check your connection and try again.",
     "notCharged": "You were not charged for this request.",
     "signInAgain": "Sign in again"
@@ -2526,7 +2537,6 @@
     "messageTooLarge": "Message is too large. Shorten it before sending.",
     "usageCheckFailed": "Unable to verify your quota. Please try again.",
     "accessCheckFailed": "Unable to verify your account access. Please try again.",
-    "aiService": "AI service error: {{message}}. Please try again.",
     "portalFailed": "Could not open the billing portal. Please try again.",
     "alreadySubscribed": "You already have a subscription. Manage it from Settings.",
     "promoExpired": "This promo code has expired",

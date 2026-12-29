@@ -51,7 +51,7 @@ export function DebatePicker({ onPicked, excludeCurrent = false }: { onPicked: (
   const visible = excludeCurrent ? debates.filter((debate) => debate.id !== currentDebateId) : debates;
 
   if (visible.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t('debate.noOtherDebates', 'You have no other debates yet.')}</p>;
+    return <p className="text-sm text-muted-foreground">{debates.length === 0 ? t('debate.noDebates') : t('debate.noOtherDebates', 'You have no other debates yet.')}</p>;
   }
 
   const pick = async (debate: Debate) => {

@@ -1,4 +1,4 @@
-import { admin, expect, expectResult, MARK, stackReady, startDebate, test, type DemoUser } from "./stack";
+import { admin, expect, expectResult, MARK, signIn, stackReady, startDebate, test, type DemoUser } from "./stack";
 
 test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
@@ -106,4 +106,23 @@ test("two open tabs do not keep saving each other's work, and a signed-out one d
   await page.getByRole("button", { name: "Load", exact: true }).click();
   await expect(page.getByRole("dialog").getByText("Seen in both tabs")).toBeVisible();
   await other.close();
+});
+
+test("a debate that could not be loaded is not called missing, and Retry brings it back", async ({ signedIn: page, user }) => {
+  await startDebate(page, MOTION);
+  // Another computer, with nothing stored yet.
+  const fresh = await page.context().browser()!.newContext();
+  const other = await fresh.newPage();
+  await other.addInitScript(() => localStorage.setItem("debate-trainer-onboarding", JSON.stringify({ state: { hasCompletedOnboarding: true, isTourRunning: false }, version: 0 })));
+  await signIn(other, user);
+  await other.evaluate(() => localStorage.removeItem("debatelab-current-debate"));
+  await other.route("**/rest/v1/debates*", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await other.goto("/app/debate");
+  const main = other.getByRole("main");
+  await expect(main.getByText("Your debates could not be loaded.")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText("No current debate")).toHaveCount(0);
+  await other.unroute("**/rest/v1/debates*");
+  await main.getByRole("button", { name: "Retry" }).click();
+  await expect(other.getByTestId("current-debate-motion")).toHaveText(MOTION);
+  await fresh.close();
 });

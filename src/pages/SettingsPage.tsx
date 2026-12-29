@@ -173,7 +173,7 @@ export default function SettingsPage() {
     } catch (error) {
       toast({
         title: t('settings.downloadDataFailed'),
-        description: error instanceof Error ? error.message : undefined,
+        description: t('aiErrors.unexpected'),
         variant: 'destructive',
       });
     } finally {
@@ -190,7 +190,7 @@ export default function SettingsPage() {
       setDeletingAccount(false);
       toast({
         title: t('settings.deleteAccountFailed'),
-        description: error instanceof Error ? error.message : undefined,
+        description: t('aiErrors.unexpected'),
         variant: 'destructive',
       });
       return;
