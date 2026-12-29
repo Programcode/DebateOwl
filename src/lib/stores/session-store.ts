@@ -120,6 +120,15 @@ export interface RecordResultInput {
   side: DebateSide | null;
 }
 
+/** A case on screen, with the row it is saved in. */
+export interface OpenCase {
+  result: GenerateOutput;
+  /** Its row in History; null while nothing has saved it. */
+  caseId: string | null;
+  /** Null is one-off work; undefined is a case restored before this was recorded. */
+  debateId: string | null | undefined;
+}
+
 export interface FlowchartData {
   nodes: Node[]; // Keeping any for now to avoid ReactFlow dependency here, but could be stricter
   edges: Edge[];
@@ -158,7 +167,6 @@ export interface SessionState {
   savedChats: SavedItem<Message[]>[];
   savedFlowcharts: SavedItem<FlowchartData>[];
   savedCrossfires: SavedItem<unknown>[];
-  autosavedCases: SavedItem<GenerateOutput>[];
   sourceFolders: string[];
   sourceLibrary: Source[];
 
@@ -173,13 +181,13 @@ export interface SessionState {
   setBrainstormForm: (data: Partial<BrainstormInput>) => void;
   setFactoidsForm: (data: Partial<FactoidsInput>) => void;
 
-  setGenerateResult: (result: GenerateOutput | null) => void;
-  /**
-   * Debate the current Generate result belongs to. Null is one-off work.
-   * Undefined means a result restored before this was recorded.
-   */
-  generateResultDebateId: string | null | undefined;
-  setGenerateResultDebateId: (debateId: string | null) => void;
+  generateResultCaseId: OpenCase['caseId'];
+  generateResultDebateId: OpenCase['debateId'];
+  /** The case the one on screen replaced, for Undo. */
+  previousCase: OpenCase | null;
+  showCase: (next: OpenCase) => void;
+  /** Notes the row a case went into, unless another case is on screen by then. */
+  setCaseId: (result: GenerateOutput, caseId: string | null) => void;
   setGenerateLoading: (loading: boolean) => void;
   setGenerateRegeneratingSection: (section: string | null) => void;
   saveCurrentCase: (title: string) => Promise<void>;
@@ -312,7 +320,6 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
     savedChats: [],
     savedFlowcharts: [],
     savedCrossfires: [],
-    autosavedCases: [],
     askChatId: null,
     askChatDebateId: null,
     askPersistedCount: 0,
@@ -326,7 +333,9 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
     askStreamingAssistant: null,
     pendingFlowchartData: null,
     generateForm: {},
+    generateResultCaseId: null,
     generateResultDebateId: undefined,
+    previousCase: null,
     attackForm: {},
     brainstormForm: {},
     factoidsForm: {},
@@ -339,7 +348,7 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
  */
 function withoutOldLists(persistedState: unknown): Partial<SessionState> {
   const saved: Record<string, unknown> = isRecord(persistedState) ? { ...persistedState } : {};
-  for (const key of ['autosavedAttacks', 'autosavedBrainstorms', 'autosavedFactoids']) delete saved[key];
+  for (const key of ['autosavedCases', 'autosavedAttacks', 'autosavedBrainstorms', 'autosavedFactoids']) delete saved[key];
   return saved;
 }
 
@@ -616,18 +625,18 @@ export const useSessionStore = create<SessionState>()(
       savedChats: [] as SavedItem<Message[]>[],
       savedFlowcharts: [] as SavedItem<FlowchartData>[],
       savedCrossfires: [] as SavedItem<unknown>[],
-      autosavedCases: [] as SavedItem<GenerateOutput>[],
       sourceFolders: ['General'] as string[],
       sourceLibrary: [] as Source[],
 
       generateForm: {},
+      generateResultCaseId: null as string | null,
       generateResultDebateId: undefined as string | null | undefined,
+      previousCase: null as OpenCase | null,
       attackForm: {},
       brainstormForm: {},
       factoidsForm: {},
 
       setGenerateForm: (data) => set((state) => ({ generateForm: mergeFormState(state.generateForm, data) })),
-      setGenerateResultDebateId: (debateId) => set({ generateResultDebateId: debateId }),
       setAttackForm: (data) => set((state) => ({ attackForm: mergeFormState(state.attackForm, data) })),
       setBrainstormForm: (data) => set((state) => ({ brainstormForm: mergeFormState(state.brainstormForm, data) })),
       setFactoidsForm: (data) => set((state) => ({ factoidsForm: mergeFormState(state.factoidsForm, data) })),
@@ -1008,23 +1017,29 @@ export const useSessionStore = create<SessionState>()(
         set((state) => ({ sourceLibrary: state.sourceLibrary.filter((source) => source.debateId !== debateId) }));
       },
 
-      setGenerateResult: (result) => {
-        set({ generateResult: result });
-        if (result) {
-          const motion = get().generateForm?.motion || result.caseStructure?.thesis?.slice(0, 80) || 'Untitled';
-          const item: SavedItem<GenerateOutput> = { id: generateId(), data: result, createdAt: Date.now(), title: motion };
-          set((state) => ({ autosavedCases: [item, ...state.autosavedCases].slice(0, 3) }));
-        }
-      },
+      showCase: ({ result, caseId, debateId }) => set((state) => ({
+        previousCase: state.generateResult
+          ? { result: state.generateResult, caseId: state.generateResultCaseId, debateId: state.generateResultDebateId }
+          : null,
+        generateResult: result,
+        generateResultCaseId: caseId,
+        generateResultDebateId: debateId,
+      })),
+      setCaseId: (result, caseId) => set((state) => state.generateResult === result ? { generateResultCaseId: caseId } : {}),
       setGenerateLoading: (loading) => set({ generateLoading: loading }),
       setGenerateRegeneratingSection: (section) => set({ generateRegeneratingSection: section }),
       saveCurrentCase: async (title) => {
-        const output = get().generateResult;
-        if (output) await get().recordResult('case', { title, input: {}, output, debateId: null, side: null });
+        // The case on screen when Save was confirmed is the one saved, even if a regenerate lands meanwhile.
+        const { generateResult: output, generateResultDebateId, recordResult, setCaseId } = get();
+        if (!output) return;
+        const debateId = generateResultDebateId ?? null;
+        const side = debateId ? output.metadata?.side ?? null : null;
+        setCaseId(output, await recordResult('case', { title, input: {}, output, debateId, side }));
       },
       deleteSavedCase: async (id) => {
         const previous = get().savedCases;
-        set({ savedCases: previous.filter((item) => item.id !== id) });
+        const openCaseId = get().generateResultCaseId;
+        set({ savedCases: previous.filter((item) => item.id !== id), ...(openCaseId === id ? { generateResultCaseId: null } : {}) });
         try {
           const userId = await getUserId();
           // A missing session must not report success for a row the server still has.
@@ -1034,7 +1049,7 @@ export const useSessionStore = create<SessionState>()(
             'delete case',
           );
         } catch (error) {
-          set({ savedCases: previous });
+          set({ savedCases: previous, ...(openCaseId === id ? { generateResultCaseId: id } : {}) });
           throw error;
         }
       },
@@ -1045,6 +1060,8 @@ export const useSessionStore = create<SessionState>()(
         const side = item.data.metadata?.side;
         set({
           generateResult: item.data,
+          generateResultCaseId: item.id,
+          previousCase: null,
           // Null means this case is one-off, so a later regenerate does not
           // borrow whichever debate happens to be open.
           generateResultDebateId: item.debateId ?? null,
@@ -1353,7 +1370,6 @@ export const useSessionStore = create<SessionState>()(
           savedChats: [],
           savedFlowcharts: [],
           savedCrossfires: [],
-          autosavedCases: [],
           sourceFolders: ['General'],
           sourceLibrary: [],
           askChatId: null,
@@ -1379,7 +1395,9 @@ export const useSessionStore = create<SessionState>()(
         askPersistedCount: 0,
         pendingFlowchartData: null,
         generateForm: {},
+        generateResultCaseId: null,
         generateResultDebateId: undefined,
+        previousCase: null,
         attackForm: {},
         brainstormForm: {},
         factoidsForm: {},
@@ -1397,7 +1415,7 @@ export const useSessionStore = create<SessionState>()(
         const state = { ...(persistedState as Record<string, unknown>) };
         for (const key of [
           'savedCases', 'savedAttacks', 'savedBrainstorms', 'savedFactoids', 'savedChats', 'savedFlowcharts',
-          'autosavedCases', 'sourceLibrary', 'sourceFolders',
+          'sourceLibrary', 'sourceFolders',
           // An open pre-upgrade conversation would otherwise be copied into the first debate.
           'askMessages',
         ]) delete state[key];

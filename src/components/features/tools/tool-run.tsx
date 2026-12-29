@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle, X } from 'lucide-react';
 import { Button, ThinkingDots } from '@/components/ui/button';
 import type { LiveGeneration, LivePhase } from '@/lib/ai/client';
+import { activeDebateId, useDebateStore } from '@/lib/stores/debate-store';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
 import { aiFailureRecovery, type AIFailureRecovery } from '@/lib/ai/failure-reason';
 import { SignInAgainButton } from '@/components/auth/SignInAgainButton';
@@ -29,17 +30,27 @@ const controllers = new Map<string, AbortController>();
 export interface LiveRunState {
   phase?: LivePhase;
   draft?: Record<string, unknown>;
+  /** The debate open when the run started, null for one-off work. */
+  startedIn?: string | null;
 }
 
 // The draft lives beside the request, so coming back to the page mid-run
-// shows the answer as far as it has got.
+// shows the answer as far as it has got. So does the error, for a run that
+// failed while the student was on another page.
 const liveStates = new Map<string, LiveRunState>();
+const runErrors = new Map<string, ToolRunError & { startedIn: string | null }>();
 const liveListeners = new Set<() => void>();
 const EMPTY_LIVE: LiveRunState = {};
 
 function setLiveState(tool: string, state: LiveRunState | null): void {
   if (state) liveStates.set(tool, state);
   else liveStates.delete(tool);
+  liveListeners.forEach((listener) => listener());
+}
+
+function setRunError(tool: string, error: ToolRunError | null): void {
+  if (error) runErrors.set(tool, { ...error, startedIn: liveStates.get(tool)?.startedIn ?? null });
+  else runErrors.delete(tool);
   liveListeners.forEach((listener) => listener());
 }
 
@@ -57,21 +68,27 @@ export function abortToolRuns(): void {
   controllers.forEach((controller) => controller.abort());
   controllers.clear();
   liveStates.clear();
+  runErrors.clear();
   liveListeners.forEach((listener) => listener());
 }
 
 /** One run of a form tool: a cancellable request, its live draft, and the error it ended with. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useToolRun(tool: string) {
-  const [error, setError] = useState<ToolRunError | null>(null);
+  const scope = useDebateStore((state) => state.oneOff ? null : state.currentDebateId);
+  const lastError = useSyncExternalStore(subscribeLive, () => runErrors.get(tool) ?? null);
+  // A failure belongs to the debate it happened in.
+  const error = lastError && lastError.startedIn === scope ? lastError : null;
+  const setError = useCallback((next: ToolRunError) => setRunError(tool, next), [tool]);
+  const clearError = useCallback(() => setRunError(tool, null), [tool]);
   const liveState = useSyncExternalStore(subscribeLive, () => liveStates.get(tool) ?? EMPTY_LIVE);
 
   const start = useCallback(() => {
     controllers.get(tool)?.abort();
     const controller = new AbortController();
     controllers.set(tool, controller);
-    setLiveState(tool, null);
-    setError(null);
+    setLiveState(tool, { startedIn: activeDebateId() });
+    setRunError(tool, null);
     return controller.signal;
   }, [tool]);
 
@@ -95,7 +112,7 @@ export function useToolRun(tool: string) {
     setLiveState(tool, null);
   }, [tool]);
 
-  return { start, live, liveState, cancel, error, setError, clearError: () => setError(null) };
+  return { start, live, liveState, cancel, error, setError, clearError };
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

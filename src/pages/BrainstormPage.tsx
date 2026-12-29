@@ -21,19 +21,19 @@ import { brainstormDiscussPrompt, openDiscussion } from '@/components/features/t
 import { markResultSaved, useResultSaved } from '@/components/features/tools/result-actions';
 import { useToast } from '@/hooks/use-toast';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
-import { recordInDebate } from '@/lib/debate/record';
+import { publishResult } from '@/lib/debate/record';
+import { activeDebateId } from '@/lib/stores/debate-store';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
 import { useDebateMotionGate } from '@/components/features/debate/DebateMotionGate';
 
 export default function BrainstormPage() {
   const workspace = useWorkspaceToolScope('brainstorm');
-  const { brainstormResult, brainstormLoading, brainstormForm, setBrainstormResult, setBrainstormLoading, recordResult, saveCurrentBrainstorm } = useSessionStore(useShallow((state) => ({
+  const { brainstormResult, brainstormLoading, brainstormForm, setBrainstormResult, setBrainstormLoading, saveCurrentBrainstorm } = useSessionStore(useShallow((state) => ({
     brainstormResult: state.brainstormResult,
     brainstormLoading: state.brainstormLoading,
     brainstormForm: state.brainstormForm,
     setBrainstormResult: state.setBrainstormResult,
     setBrainstormLoading: state.setBrainstormLoading,
-    recordResult: state.recordResult,
     saveCurrentBrainstorm: state.saveCurrentBrainstorm,
   })));
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
@@ -54,18 +54,19 @@ export default function BrainstormPage() {
 
   const submitBrainstorm = async (data: BrainstormInput, debateId: string | null) => {
     lastRun.current = { data, debateId };
+    const startedIn = workspace.context ? undefined : activeDebateId();
     const signal = run.start();
     setBrainstormLoading(true);
     try {
       const { result, discoveredSources } = await brainstorm(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      setDiscoveredSources(discoveredSources);
-      setBrainstormResult(result);
+      const saved = await publishResult('brainstorm', { title: data.motion, input: data, output: result, debateId, side: data.side }, startedIn, () => {
+        setDiscoveredSources(discoveredSources);
+        setBrainstormResult(result);
+      });
+      if (saved) markResultSaved(result);
       await workspace.attach(data, result);
-      if (debateId) {
-        if (await recordInDebate(() => recordResult('brainstorm', { title: data.motion, input: data, output: result, debateId, side: data.side }))) markResultSaved(result);
-      }
       results.reveal();
     } catch (error) {
       if (isCanceled(error, signal)) return;

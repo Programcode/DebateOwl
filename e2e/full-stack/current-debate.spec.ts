@@ -128,3 +128,23 @@ test("two debates keep their motions, sources, and results apart", async ({ sign
   const { data: current } = await admin.from("current_debates").select("debate_id").eq("user_id", userId).single();
   expect(current?.debate_id).toBe(idFor(HOMEWORK));
 });
+
+test("a result that finishes after switching debate is saved where it started, not shown in the new one", async ({ signedIn: page, user }) => {
+  await startDebate(page, ZOOS);
+  await startDebate(page, HOMEWORK);
+  await page.goto("/app/generate");
+  await expect(page.getByRole("textbox", { name: "Motion / topic *" })).toHaveValue(HOMEWORK);
+  await fake.streamDelay(60);
+  await page.getByRole("button", { name: "Generate debate case" }).click();
+  await expect(page.getByTestId("live-draft")).toBeVisible({ timeout: 30_000 });
+
+  await switchDebate(page, ZOOS);
+  await expect(page.getByTestId("live-draft")).toHaveCount(0);
+  await expect(page.getByText(`Still working on “${HOMEWORK}”`)).toBeVisible();
+
+  await expect(page.getByText("Saved in the debate you started it in")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Generate debate case" })).toBeEnabled();
+  await expect(page.getByText(MARK)).toHaveCount(0);
+  const { data: rows } = await admin.from("cases").select("debates(motion)").eq("user_id", await user.userId());
+  expect(rows).toEqual([{ debates: { motion: HOMEWORK } }]);
+});

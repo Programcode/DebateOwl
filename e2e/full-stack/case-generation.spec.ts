@@ -90,6 +90,39 @@ test("a saved one-off case persists to the account and reloads from History", as
   await fresh.close();
 });
 
+test("regenerating a section of a reopened case keeps its speaker and updates the saved case", async ({ signedIn: page, user }) => {
+  const userId = await user.userId();
+  await startDebate(page, motion);
+  await page.goto("/app/generate");
+  await page.getByLabel("Speaker role").click();
+  await page.getByRole("option", { name: /Conclusor/ }).click();
+  await page.getByRole("button", { name: "Generate debate case" }).click();
+  await expectResult(page, `${MARK} case thesis`);
+  const saved = async () => (await admin.from("cases").select("id,output").eq("user_id", userId)).data!;
+  await expect.poll(async () => (await saved()).length).toBe(1);
+  // Cases saved before the role was kept do not name it.
+  const [{ id, output }] = await saved();
+  await admin.from("cases").update({ output: { ...output, whyWeWin: ["OLD reason one", "OLD reason two"], metadata: { ...output.metadata, role: undefined } } }).eq("id", id);
+
+  // The form now asks for another speaker, as it does after preparing a teammate's speech.
+  await page.getByLabel("Speaker role").click();
+  await page.getByRole("option", { name: /First speaker|R1/ }).click();
+  await page.goto("/app/history");
+  await page.getByRole("button", { name: "Load", exact: true }).first().click();
+  await expect(page.getByText("OLD reason one")).toBeVisible();
+  await page.getByRole("button", { name: "Regenerate Why we win" }).click();
+
+  await expect(page.getByText("Only our side showed who actually gets to work")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("OLD reason one")).toHaveCount(0);
+  await expect.poll(async () => (await saved()).map((row) => ({ id: row.id, reasons: row.output.whyWeWin.length, role: row.output.metadata.role })))
+    .toEqual([{ id, reasons: 3, role: "conc" }]);
+
+  // Undo brings the replaced section back, on screen and in the saved case.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("OLD reason one")).toBeVisible();
+  await expect.poll(async () => (await saved())[0].output.whyWeWin[0]).toBe("OLD reason one");
+});
+
 test("a generated case exports to PDF and DOCX files", async ({ signedIn: page }) => {
   await startDebate(page, motion);
   await page.goto("/app/generate");
