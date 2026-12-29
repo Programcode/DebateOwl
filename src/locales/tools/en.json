@@ -72,7 +72,44 @@
     "pausePrep": "Stop prep",
     "prepUsed": "Prep used up",
     "resetPrep": "Reset both prep banks",
-    "keyboardHint": "Click the timer, then use Space to start or pause, R to reset a paused speech, and the arrow keys to change speech."
+    "keyboardHint": "Click the timer, then use Space to start or pause, R to reset a paused speech, and the arrow keys to change speech.",
+    "school": {
+      "name": "School 4-6-6-3",
+      "a": "Pro",
+      "b": "Con",
+      "pi": {
+        "short": "Pro Intro",
+        "label": "Pro introductor"
+      },
+      "ci": {
+        "short": "Con Intro",
+        "label": "Con introductor"
+      },
+      "pr1": {
+        "short": "Pro R1",
+        "label": "Pro first rebuttal"
+      },
+      "cr1": {
+        "short": "Con R1",
+        "label": "Con first rebuttal"
+      },
+      "pr2": {
+        "short": "Pro R2",
+        "label": "Pro second rebuttal"
+      },
+      "cr2": {
+        "short": "Con R2",
+        "label": "Con second rebuttal"
+      },
+      "pc": {
+        "short": "Pro Concl",
+        "label": "Pro conclusor"
+      },
+      "cc": {
+        "short": "Con Concl",
+        "label": "Con conclusor"
+      }
+    }
   },
   "custom": {
     "open": "Build a custom format",

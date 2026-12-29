@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Maximize, Minimize, Pause, Play, RotateCcw, 
 import { Button } from '@/components/ui/button';
 import { ClockAnnouncer, CLOCK_TONE_TEXT, clockTone } from '@/components/features/practice/RoundClock';
 import { useScreenWakeLock } from '@/hooks/use-screen-wake-lock';
+import { timerShortcutBlocked } from '@/lib/timer-shortcuts';
 import { playSignal } from '@/lib/timer-signals';
 import { BUILT_IN_FORMATS, formatDuration, isBuiltInFormatId, type RoundSegment } from '@/lib/free-tools/formats';
 import {
@@ -24,7 +25,7 @@ import {
   type PrepSide,
 } from '@/lib/free-tools/round-timer';
 import { cn } from '@/lib/utils';
-import { formatFor, initialSession, searchForChoice, storeSession, type FormatChoice, type TimerSession } from './timer-session';
+import { formatFor, initialSession, localizedFormat, searchForChoice, storeSession, type FormatChoice, type TimerSession } from './timer-session';
 
 const SIDE_TONE: Record<RoundSegment['side'], string> = {
   a: 'bg-sky-600 dark:bg-sky-400',
@@ -41,14 +42,6 @@ const chipColumns = (count: number) => ({
   '--chips-sm': balancedColumns(count, 6),
   '--chips-md': balancedColumns(count, 8),
 }) as CSSProperties;
-
-function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-}
-
-function isActivatable(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && ['BUTTON', 'A', 'SUMMARY'].includes(target.tagName);
-}
 
 /** The protected and open stretches of a speech, with a marker for where the speaker is. */
 function PoiStrip({ segment, elapsed }: { segment: RoundSegment; elapsed: number }) {
@@ -76,17 +69,21 @@ function PoiStrip({ segment, elapsed }: { segment: RoundSegment; elapsed: number
 interface DebateTimerProps {
   /** localStorage key for the round, so the tool page and an embed keep separate rounds. */
   storageKey: string;
-  /** A chrome-less timer for iframes: no format picker, no share link. */
-  embedded?: boolean;
+  /**
+   * `page`: inside a long public article. `app`: the signed-in timer page, which opens on the school format.
+   * `embed`: a chrome-less timer for iframes, with no format picker and no share link.
+   */
+  variant?: 'page' | 'app' | 'embed';
   /** Called once, the first time a speech starts. */
   onFirstStart?: (formatId: string) => void;
   /** Extra controls under the clock (the custom format editor's toggle, say). */
   footer?: (session: TimerSession, setChoice: (choice: FormatChoice) => void) => ReactNode;
 }
 
-export function DebateTimer({ storageKey, embedded = false, onFirstStart, footer }: DebateTimerProps) {
+export function DebateTimer({ storageKey, variant = 'page', onFirstStart, footer }: DebateTimerProps) {
   const { t } = useTranslation('tools');
-  const [session, setSession] = useState<TimerSession>(() => initialSession(storageKey));
+  const embedded = variant === 'embed';
+  const [session, setSession] = useState<TimerSession>(() => initialSession(storageKey, variant === 'app' ? 'school' : 'pf'));
   const [now, setNow] = useState(() => Date.now());
   const [fullscreen, setFullscreen] = useState(false);
   const [poiMessage, setPoiMessage] = useState('');
@@ -95,7 +92,7 @@ export function DebateTimer({ storageKey, embedded = false, onFirstStart, footer
   const sectionRef = useRef<HTMLElement>(null);
   const startedOnce = useRef(false);
 
-  const format = formatFor(session.choice);
+  const format = localizedFormat(formatFor(session.choice), t);
   const { round, muted } = session;
   const segment = format.segments[round.segmentIndex] ?? format.segments[0];
   const speechRunning = isSpeechRunning(round);
@@ -176,32 +173,30 @@ export function DebateTimer({ storageKey, embedded = false, onFirstStart, footer
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+      if (timerShortcutBlocked(event)) return;
       // On the tool page the timer sits in a long article: keys act only once the timer has focus,
-      // so Space still scrolls the page. The embed is nothing but the timer.
-      if (!embedded && !(event.target instanceof Node && sectionRef.current?.contains(event.target))) return;
+      // so Space still scrolls the page. Elsewhere the page is nothing but the timer.
+      if (variant === 'page' && !(event.target instanceof Node && sectionRef.current?.contains(event.target))) return;
+      // A stray key never wipes a running speech; pause first.
       switch (event.code) {
         case 'Space':
-          // A focused button answers Space itself.
-          if (isActivatable(event.target)) return;
           event.preventDefault();
           toggle();
           break;
         case 'KeyR':
-          // A stray key never wipes a running speech; pause first.
           if (!speechRunning) reset();
           break;
         case 'ArrowRight':
-          go(1);
+          if (!speechRunning) go(1);
           break;
         case 'ArrowLeft':
-          go(-1);
+          if (!speechRunning) go(-1);
           break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggle, reset, go, speechRunning, embedded]);
+  }, [toggle, reset, go, speechRunning, variant]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -209,7 +204,7 @@ export function DebateTimer({ storageKey, embedded = false, onFirstStart, footer
   };
 
   const copyLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}${searchForChoice(session.choice)}`;
+    const url = `${window.location.origin}${variant === 'app' ? '/tools/debate-timer' : window.location.pathname}${searchForChoice(session.choice)}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -244,7 +239,7 @@ export function DebateTimer({ storageKey, embedded = false, onFirstStart, footer
                 if (isBuiltInFormatId(value)) setChoice({ id: value });
               }}
             >
-              {BUILT_IN_FORMATS.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              {BUILT_IN_FORMATS.map((entry) => <option key={entry.id} value={entry.id}>{localizedFormat(entry, t).name}</option>)}
               {session.choice.id === 'custom' && <option value="custom">{format.name}</option>}
             </select>
           </label>
