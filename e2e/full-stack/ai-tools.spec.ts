@@ -1,4 +1,4 @@
-import { admin, chooseForMotion, expect, expectResult, fake, MARK, providerCall, stackReady, test } from "./stack";
+import { admin, chooseForMotion, expect, expectResult, fake, MARK, providerCall, stackReady, startDebate, switchDebate, test } from "./stack";
 
 test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
@@ -62,4 +62,35 @@ test("Ask with citations uses the structured endpoint", async ({ signedIn: page 
 
   await expect(page.getByText(`${MARK} answer`)).toBeVisible({ timeout: 30_000 });
   expect((await providerCall("ask")).user).toContain("Which evidence supports fare-free transit?");
+});
+
+test("a half-written answer is saved to its debate when the student leaves Ask and switches", async ({ signedIn: page, user }) => {
+  await startDebate(page, "This House would abolish zoos");
+  await startDebate(page, "This House would ban homework");
+  await page.goto("/app/ask");
+  await fake.streamDelay(3000);
+  await page.getByPlaceholder("Ask your debate coach…").fill("How do I weigh access against cost?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText(MARK)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Library" }).first().click();
+  await switchDebate(page, "This House would abolish zoos");
+
+  await expect.poll(async () => (await admin.from("chats").select("debates(motion),messages(role,content)").eq("user_id", await user.userId()).order("created_at", { referencedTable: "messages" })).data)
+    .toEqual([{ debates: { motion: "This House would ban homework" }, messages: [
+      { role: "user", content: "How do I weigh access against cost?" },
+      { role: "assistant", content: expect.stringMatching(/^FAKE-PROVIDER streamed answer:( weigh access)?$/) },
+    ] }]);
+});
+
+test("an answer that could not be saved is saved when the connection returns", async ({ signedIn: page, user }) => {
+  await startDebate(page, "This House would ban homework");
+  await page.goto("/app/ask");
+  await page.route("**/rest/v1/chats*", (route) => route.request().method() === "POST" ? route.abort() : route.continue());
+  await page.getByPlaceholder("Ask your debate coach…").fill("How do I weigh access against cost?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Could not save this result to the debate")).toBeVisible({ timeout: 30_000 });
+  await page.unroute("**/rest/v1/chats*");
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await expect.poll(async () => (await admin.from("chats").select("messages(role)").eq("user_id", await user.userId())).data?.[0]?.messages.length).toBe(2);
 });

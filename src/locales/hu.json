@@ -1284,6 +1284,7 @@
     "verifiedCount_other": "{{count}} ellenőrzött"
   },
   "askChat": {
+    "conversation": "Beszélgetés",
     "title": "Kérdezd az edződet",
     "coachAvatarAlt": "A bagoly, a vitaedződ",
     "subtitle": "Kapj válaszokat vitakérdésekre",

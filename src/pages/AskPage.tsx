@@ -4,12 +4,13 @@ import { useSessionStore } from '@/lib/stores/session-store';
 import { useAuth } from '@/lib/supabase/AuthProvider';
 import { useSettingsStore } from '@/lib/stores/settings-store';
 import { AskChat } from '@/components/features/ask/AskChat';
-import { askChat, isAIModelRestrictionError, isAIProviderError, isAISubscriptionError, isAskMessageWithinBudget, isTimeoutError } from '@/lib/ai/client';
+import { AIError, askChat, isAIModelRestrictionError, isAIProviderError, isAISubscriptionError, isAskMessageWithinBudget, isTimeoutError } from '@/lib/ai/client';
 import { isAskStreamingSupported, streamAskChat } from '@/lib/ai/streaming';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
 import { aiFailureRecovery } from '@/lib/ai/failure-reason';
 import { DailyUsage, SubscriptionErrorModals } from '@/components/features/subscription';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { useToast } from '@/hooks/use-toast';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -91,6 +92,8 @@ export default function AskPage() {
   // stuck on Typing with the composer disabled. A partial answer is kept.
   const stoppedNoteRef = useRef('');
   stoppedNoteRef.current = t('ask.stopped', 'You stopped this answer before it finished.');
+  const inWorkspaceRef = useRef(false);
+  inWorkspaceRef.current = Boolean(workspace.context);
   useEffect(() => () => {
     const partial = useSessionStore.getState().askStreamingAssistant;
     abortActiveRequest();
@@ -104,7 +107,9 @@ export default function AskPage() {
       content: kept,
       output: { response: kept, followUpQuestions: [], uncertainties: [stoppedNoteRef.current] },
     });
-  }, [abortActiveRequest, addAskMessage, setAskLoading, setAskStreamingAssistant]);
+    // Recorded now: once the student switches debate, this conversation is gone from the page.
+    if (!inWorkspaceRef.current) void syncAskChat(activeDebateId()).catch((error: unknown) => console.error('Failed to record chat in debate:', error));
+  }, [abortActiveRequest, addAskMessage, setAskLoading, setAskStreamingAssistant, syncAskChat]);
 
   // A reply still in flight belongs to the scope it was asked in; a new debate
   // or one-off mode starts a fresh conversation, so drop the late answer.
@@ -126,9 +131,11 @@ export default function AskPage() {
 
   // Each finished exchange is recorded into the Current Debate automatically,
   // including conversations started from another tool's Discuss button.
+  // Offline they wait, and are saved when the connection returns.
+  const online = useOnlineStatus();
   const lastRole = askMessages[askMessages.length - 1]?.role;
   useEffect(() => {
-    if (workspace.context || askLoading || lastRole !== 'assistant' || askPersistedCount >= askMessages.length) return;
+    if (!online || workspace.context || askLoading || lastRole !== 'assistant' || askPersistedCount >= askMessages.length) return;
     // A loaded chat keeps recording where it lives; a new one needs a Current Debate.
     const debateId = activeDebateId();
     if (!askChatId && !debateId) return;
@@ -136,7 +143,7 @@ export default function AskPage() {
       console.error('Failed to record chat in debate:', error);
       toast({ title: t('debate.recordFailed', 'Could not save this result to the debate'), variant: 'destructive' });
     });
-  }, [askChatId, askLoading, askMessages.length, askPersistedCount, lastRole, syncAskChat, t, toast, workspace.context]);
+  }, [askChatId, askLoading, askMessages.length, askPersistedCount, lastRole, online, syncAskChat, t, toast, workspace.context]);
 
   // The latest handleSend, for Retry and Discuss, which outlive the render that made them.
   const sendRef = useRef<(...args: Parameters<typeof handleSend>) => ReturnType<typeof handleSend>>(async () => false);
@@ -287,11 +294,12 @@ export default function AskPage() {
             };
           } else if (
             (isAIProviderError(streamError) && streamError.details?.code === 'provider_unavailable') ||
-            isAISubscriptionError(streamError) || isAIModelRestrictionError(streamError)
+            isAISubscriptionError(streamError) || isAIModelRestrictionError(streamError) || isTimeoutError(streamError) ||
+            (streamError instanceof AIError && streamError.statusCode === 429)
           ) {
-            // The model's provider is down or the account may not send this,
-            // not the stream: asking again through the plain endpoint would
-            // only fail the same way.
+            // The model's provider is down or slow, or the account may not send
+            // this, not the stream: asking again through the plain endpoint
+            // would only fail the same way, or make the student wait twice.
             throw streamError;
           } else {
             result = await askChat(fullMessage, history, mode, config, options);
@@ -427,6 +435,8 @@ export default function AskPage() {
 
   const handleLoadChat = (id: string) => {
     invalidateActiveRequest();
+    // The error, and its Retry, belong to the chat being left.
+    setChatError(null);
     loadSavedChat(id);
   };
 

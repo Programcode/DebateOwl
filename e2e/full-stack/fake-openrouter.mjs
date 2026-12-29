@@ -359,11 +359,12 @@ function json(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
-function stream(res, finishReason = "stop") {
+async function stream(res, finishReason = "stop") {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
   const chunks = [`${MARK} streamed answer: `, "weigh access ", "against cost."];
   for (const content of chunks) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+    if (streamDelayMs) await new Promise((resolve) => setTimeout(resolve, streamDelayMs));
   }
   res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: finishReason }] })}\n\n`);
   res.write(`data: ${JSON.stringify({ choices: [], usage })}\n\n`);
