@@ -105,7 +105,7 @@ export default function BrainstormPage() {
               <LiveToolRun label={t('brainstorm.working', 'Finding angles…')} live={run.liveState} sections={run.liveState.draft ? brainstormDraftSections(run.liveState.draft, t) : []} onCancel={run.cancel} />
             ) : brainstormResult ? (
               <div key="brainstorm-results">
-                <BrainstormResults result={brainstormResult} discoveredSources={discoveredSources} onDiscuss={handleDiscuss} onSave={() => void save(lastRun.current?.data.motion || brainstormForm?.motion || t('generatedArtifacts.brainstormTitle'), lastRun.current?.debateId ?? null)} saved={saved} saving={saving} />
+                <BrainstormResults result={brainstormResult} motion={lastRun.current?.data.motion || brainstormForm?.motion} discoveredSources={discoveredSources} onDiscuss={handleDiscuss} onSave={() => void save(lastRun.current?.data.motion || brainstormForm?.motion || t('generatedArtifacts.brainstormTitle'), lastRun.current?.debateId ?? null)} saved={saved} saving={saving} />
               </div>
             ) : (
               <EmptyState size="compact-below-lg" icon={Lightbulb} title={t('brainstorm.emptyTitle')} description={t('brainstorm.emptyDesc')} />

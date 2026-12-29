@@ -9,6 +9,7 @@ import { Markdown } from '@/components/ui/markdown';
 import type { AttackOutput, Weakness } from '@/lib/ai/schemas/attack';
 import { cn } from '@/lib/utils';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
+import { attackDocument } from '@/lib/export/document';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
 import { SaveResultAction } from '@/components/features/tools/result-actions';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
@@ -18,6 +19,8 @@ import { Button } from '@/components/ui/button';
 
 interface AttackResultsProps {
   result: AttackOutput;
+  /** The motion or claim it is about, for the exported file. */
+  motion?: string;
   discoveredSources?: DiscoveredSource[];
   onDiscuss?: () => void;
   onSave?: () => void;
@@ -85,7 +88,7 @@ function WeaknessCard({ weakness }: { weakness: Weakness }) {
   );
 }
 
-export function AttackResults({ result, discoveredSources, onDiscuss, onSave, saved = false, saving = false, onPracticeCrossfire }: AttackResultsProps) {
+export function AttackResults({ result, motion, discoveredSources, onDiscuss, onSave, saved = false, saving = false, onPracticeCrossfire }: AttackResultsProps) {
   const { t } = useTranslation();
 
   // Guard against malformed/legacy persisted results so navigating back to
@@ -107,9 +110,9 @@ export function AttackResults({ result, discoveredSources, onDiscuss, onSave, sa
         title={t('attackResults.resultTitle', 'Critique')}
         actions={(
           <ExportToolbar
-            pdf={async () => (await import('@/lib/pdf-export-utils')).exportAttackToPdf(result)}
-            docx={async () => (await import('@/lib/export-utils')).exportAttackToDocx(result)}
-            googleDocs={async () => (await import('@/lib/export-utils')).exportAttackToGoogleDocs(result)}
+            tool="attack"
+            result={result}
+            document={() => attackDocument(result, motion)}
             onDiscuss={onDiscuss}
             discussLabel={t('attackResults.discuss')}
             secondaryActions={(onSave || saved || onPracticeCrossfire) ? (

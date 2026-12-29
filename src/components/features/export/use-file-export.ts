@@ -1,11 +1,25 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import type { ExportDocument } from '@/lib/export/document';
 
-/** Runs a file export and says how it ended. The exporters resolve to false when they fail. */
+export type FileFormat = 'PDF' | 'DOCX';
+
+/** Saves a result as a file and says how it ended. `exporting` is the format being made now. */
 export function useFileExport() {
   const { t } = useTranslation();
-  return async (format: 'PDF' | 'DOCX', run: () => Promise<boolean>): Promise<void> => {
-    if (await run().catch(() => false)) toast.success(t('export.done', { format }));
-    else toast.error(t('export.failed', { format }));
+  const [exporting, setExporting] = useState<FileFormat | null>(null);
+  const exportFile = async (format: FileFormat, build: () => ExportDocument): Promise<void> => {
+    setExporting(format);
+    try {
+      await (await import('@/lib/export/files')).saveDocument(format, build());
+      toast.success(t('export.done', { format }));
+    } catch (error) {
+      console.error(`Failed to export to ${format}:`, error);
+      toast.error(t('export.failed', { format }));
+    } finally {
+      setExporting(null);
+    }
   };
+  return { exportFile, exporting };
 }
