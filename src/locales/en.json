@@ -1566,6 +1566,8 @@
     "crossfireNoDebrief": "This round has no debrief."
   },
   "libraryPage": {
+    "unsavedTitle": "Save your changes?",
+    "discardChanges": "Discard",
     "importError": {
       "tooSlow": "The page took too long to answer. Try again, or paste its text.",
       "notText": "Only web pages and plain text can be imported from a link. For a PDF, download it and import the file.",
@@ -1938,7 +1940,7 @@
       "startRound": "Start round",
       "checkingQuota": "Checking your AI uses for today…",
       "startFailed": "Could not open the round. Try again.",
-      "draftNotice": "Your draft is saved in this tab as you type. You can pause without losing your place.",
+      "draftNotice": "Your draft is saved on this device as you type. You can pause without losing your place.",
       "offlineCannotStart": "Reconnect to start a round. Your setup is kept while you are offline.",
       "speakingOrder": "Speaking order",
       "aboutMinutes_one": "About {{count}} minute",
@@ -1958,7 +1960,7 @@
       "judgeOffline": "Reconnect to score this round. Your transcript is safe.",
       "backToWorkspace": "Back to workspace",
       "backToTools": "Back to Tools",
-      "draftSavedNotice": "Drafts save in this tab",
+      "draftSavedNotice": "Drafts save on this device",
       "connected": "Connected",
       "offlineDraft": "Offline. Draft saved locally.",
       "complete": "Round complete",

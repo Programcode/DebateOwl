@@ -147,3 +147,41 @@ test("the timer survives a reload, and a stray key never skips a running speech"
   await expect(clock).toHaveText(/^3:[345]/);
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });
+
+test("a sparring draft is still there after the tab was closed", async ({ signedIn: page }) => {
+  await page.goto("/app/sparring");
+  await page.getByLabel("Motion").fill("This House would make public transport free at the point of use.");
+  await page.getByRole("button", { name: "Start round" }).click();
+  await chooseForMotion(page, "once");
+  const draft = "Free transport removes the price barrier for every trip.";
+  await page.getByRole("textbox", { name: /^Draft for/ }).fill(draft);
+  // Closing a tab runs its pagehide handlers; a new one has its own empty session storage.
+  const other = await page.context().newPage();
+  await page.goto("about:blank");
+  await other.goto("/app/sparring");
+  await expect(other.getByRole("textbox", { name: /^Draft for/ })).toHaveValue(draft);
+  await other.close();
+});
+
+test("waiting for a Crossfire opponent does not use the student's time, and a typed answer counts when time runs out", async ({ signedIn: page, user }) => {
+  await page.goto("/app/crossfire");
+  await page.getByTestId("crossfire-resolution").fill("Resolved: cities should ban private cars downtown.");
+  await page.getByTestId("crossfire-argument").fill("Private cars create congestion and unsafe streets.");
+  await page.getByTestId("mode-question-ai").click();
+  await page.clock.install();
+  await page.getByTestId("start-crossfire").click();
+  await chooseForMotion(page, "create");
+  await page.route("**/functions/v1/ai", async (route) => { await page.clock.fastForward(40_000); await route.continue(); }, { times: 1 });
+  const clock = page.getByRole("timer");
+  const before = await clock.textContent();
+  await page.getByTestId("crossfire-input").fill("What evidence supports the safety mechanism?");
+  await page.getByTestId("submit-turn").click();
+  await expect(page.getByText(`${MARK} crossfire answer`)).toBeVisible({ timeout: 30_000 });
+  const seconds = (text: string | null) => { const [minutes, rest] = (text ?? "").trim().split(":").map(Number); return minutes * 60 + rest; };
+  expect(seconds(before) - seconds(await clock.textContent())).toBeLessThan(25);
+
+  await page.getByTestId("crossfire-input").fill("Typed but not sent yet");
+  await page.clock.fastForward(10 * 60_000);
+  await expect(page.getByTestId("crossfire-debrief")).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => JSON.stringify((await admin.from("crossfires").select("output").eq("user_id", await user.userId())).data)).toContain("Typed but not sent yet");
+});

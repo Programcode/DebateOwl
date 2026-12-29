@@ -21,7 +21,7 @@ import { captureProductEvent } from '@/lib/observability';
 import type { SpeechDelivery } from '@/lib/voice/delivery';
 import { useDebateStore } from './debate-store';
 import { useDebateContextStore } from './debate-context-store';
-import { resilientLocalStorage } from './resilient-local-storage';
+import { resilientLocalStorage, resilientSetItem } from './resilient-local-storage';
 
 export type SparringPhase = 'round' | 'judging' | 'complete';
 
@@ -267,6 +267,13 @@ function parseSavedRows(value: unknown): SparringSession[] {
   });
 }
 
+// Rounds from before January 2027 were kept per tab. Bring this tab's along once.
+if (typeof window !== 'undefined') {
+  const perTab = sessionStorage.getItem('debate-sparring-storage');
+  if (perTab !== null && localStorage.getItem('debate-sparring-storage') === null) resilientSetItem(localStorage, 'debate-sparring-storage', perTab);
+  sessionStorage.removeItem('debate-sparring-storage');
+}
+
 export const useSparringStore = create<SparringStoreState>()(
   persist(
     (set, get) => ({
@@ -489,7 +496,7 @@ export const useSparringStore = create<SparringStoreState>()(
     {
       name: 'debate-sparring-storage',
       // A letter or a clock second changes only the round that is open, not the saved ones.
-      storage: resilientLocalStorage(['currentSession'] satisfies Array<keyof PersistedSparringState>, () => sessionStorage),
+      storage: resilientLocalStorage(['currentSession'] satisfies Array<keyof PersistedSparringState>),
       version: 4,
       migrate: (persistedState) => migratePersistedSparringState(persistedState),
       merge: (persistedState, currentState) => ({

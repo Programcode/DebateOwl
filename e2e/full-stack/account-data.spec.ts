@@ -126,3 +126,16 @@ test("a link that cannot be imported is explained in the student's language", as
   await page.getByRole("button", { name: "URL importálása" }).click();
   await expect(page.getByText("Ezen az oldalon túl kevés olvasható szöveg van. Illeszd be a szöveget kézzel.").first()).toBeVisible();
 });
+
+test("closing an edited source asks before dropping the edits", async ({ signedIn: page, user }) => {
+  await startDebate(page, "This House would ban homework");
+  const { data: debate } = await admin.from("debates").select("id").eq("user_id", await user.userId()).single();
+  await admin.from("sources").insert({ user_id: await user.userId(), debate_id: debate!.id, title: "Homework study", content: "Original text.", type: "text", is_active: true });
+  await page.goto("/app/library");
+  await page.getByText("Homework study").first().click();
+  await page.getByRole("dialog").getByText("Original text.").fill("Corrected text.");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect.poll(async () => (await admin.from("sources").select("content").eq("user_id", await user.userId())).data).toEqual([{ content: "Corrected text." }]);
+});

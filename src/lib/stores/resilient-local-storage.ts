@@ -12,6 +12,7 @@ const BULKY_LISTS = [
   'savedChats',
   'savedFlowcharts',
   'savedCrossfires',
+  'savedSessions',
 ];
 
 function isQuotaError(error: unknown): boolean {
