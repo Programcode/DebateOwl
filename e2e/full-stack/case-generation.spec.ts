@@ -86,7 +86,7 @@ test("a saved one-off case persists to the account and reloads from History", as
   await other.addInitScript(() => localStorage.setItem("debate-trainer-onboarding", JSON.stringify({ state: { hasCompletedOnboarding: true, isTourRunning: false }, version: 0 })));
   await signIn(other, user);
   await other.goto("/app/history");
-  await expect(other.getByText(title)).toBeVisible();
+  await expect(other.getByTestId("history-item")).toContainText(title);
   await fresh.close();
 });
 

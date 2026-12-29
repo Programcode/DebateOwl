@@ -120,7 +120,8 @@ test("a link that cannot be imported is explained in the student's language", as
   await page.route("**/functions/v1/import-source", (route) => route.fulfill({ status: 422, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: JSON.stringify({ error: "This page did not contain enough readable text to import." }) }));
   await page.goto("/app/library");
   await page.getByRole("button", { name: "Language" }).click();
-  await page.getByRole("menuitemradio", { name: "Magyar" }).or(page.getByRole("menuitem", { name: "Magyar" })).click();
+  await page.getByRole("radiogroup", { name: "Interface language" }).getByRole("radio", { name: "Magyar" }).click();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Forrás hozzáadása" }).click();
   await page.getByPlaceholder("https://example.com/cikk").fill("https://example.org/story");
   await page.getByRole("button", { name: "URL importálása" }).click();
