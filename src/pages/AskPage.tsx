@@ -444,7 +444,9 @@ export default function AskPage() {
     }
   };
 
-  const handleSaveToLibrary = (title: string, content: string) => {
+  // One function between renders: a new one would redraw every old message on each streamed word.
+  // It names no debate, so addSource files the source under the one that is current at the click.
+  const handleSaveToLibrary = useCallback((title: string, content: string) => {
       addSource({ title, content, type: 'text', folder: 'Ask' })
         .then(() => toast({ title: t('ask.saved'), description: t('ask.savedDesc') }))
         .catch((error: unknown) => toast({
@@ -454,8 +456,7 @@ export default function AskPage() {
             : t('ask.sourceSaveFailedDesc', 'The source could not be saved. Please try again.'),
           variant: 'destructive',
         }));
-  };
-
+  }, [addSource, t, toast]);
 
   return (
     <div className="container px-4 py-8 max-md:flex max-md:h-[calc(100dvh-var(--app-main-top,7.25rem)-var(--phone-tab-reserve,4.5rem))] max-md:flex-col max-md:overflow-hidden max-md:py-4">
