@@ -3,6 +3,7 @@ import { mergeNormalizedUsage } from "../../_shared/cost.ts";
 import { callAI } from "../provider.ts";
 import { writePlannedCase } from "../planned-case.ts";
 import { writeR2Case } from "../r2-case.ts";
+import { writePlannedR2Case } from "../r2-planned-case.ts";
 import { isRecord } from "../request.ts";
 import { cleanGeneratedText } from "../text.ts";
 import { buildUserPrompt } from "../prompt-builder.ts";
@@ -88,11 +89,11 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   const searchContext = buildResearchContext(research);
 
   const writeCase = async () => {
-    // R2 has a plan of its own, and the Conclusor's speech is short enough for one call.
-    if (role !== "r2" && role !== "conc" && canPlanCase(model, reasoningEffort)) {
+    // The Conclusor's speech is short enough for one call.
+    if (role !== "conc" && canPlanCase(model, reasoningEffort)) {
       const [planSystemPrompt, writerSystemPrompt] = await Promise.all([CASE_PLAN_PROMPT, CASE_WRITER_PROMPT]
         .map((task) => buildSystemPromptFor(feature, research, sources, task)));
-      return await writePlannedCase({
+      return await (role === "r2" ? writePlannedR2Case : writePlannedCase)({
         callAI, model, searchContext,
         planSystemPrompt,
         writerSystemPrompt,
@@ -103,7 +104,7 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
     }
     const systemPrompt = await buildSystemPromptFor(feature, research);
     const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
-    // R2 is the longest reply by far, so it is planned and written in parts at
+    // R2 is the longest reply by far, so on every other model it is planned and written in parts at
     // the same time to finish well inside the request budget (see r2-case.ts).
     if (role === "r2") return await writeR2Case({ callAI, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
     return await callAI(model, systemPrompt, [{ role: "user", content: userPrompt }], reasoningEffort, "generate", workSignal, ctx.stream);

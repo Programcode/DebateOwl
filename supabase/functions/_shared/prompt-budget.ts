@@ -16,23 +16,24 @@ export const MAX_ASK_HISTORY_MESSAGE_CHARS = 6_000;
 /** Characters of pasted-page and research context a non-streamed Ask request may carry. */
 export const MAX_ASK_CONTEXT_CHARS = 32_000;
 
-type ChatMessage = { role: string; content: string };
+/** `cache` marks a long message that more calls send again within a few minutes. */
+export type ChatMessage = { role: string; content: string; cache?: true };
 type CacheableMessage = ChatMessage | {
   role: string;
   content: Array<{ type: "text"; text: string; cache_control: { type: "ephemeral" } }>;
 };
 
 /**
- * Mark the system prompt cacheable for Anthropic models; other models get the
- * messages unchanged. OpenRouter passes the breakpoint to Anthropic, which
+ * Mark the system prompt, and any message that asks for it, cacheable for
+ * Anthropic models; other models get the text unchanged. OpenRouter passes the breakpoint to Anthropic, which
  * bills a repeat of the same prefix within five minutes at a tenth of the input
  * price. Prompts below the model's minimum cacheable length are sent uncached
  * at the normal price.
  */
 export function withPromptCaching(model: string, messages: ChatMessage[]): CacheableMessage[] {
-  if (!model.startsWith("anthropic/")) return messages;
-  return messages.map((message) => message.role === "system"
-    ? { role: "system", content: [{ type: "text", text: message.content, cache_control: { type: "ephemeral" } }] }
+  const claude = model.startsWith("anthropic/");
+  return messages.map(({ cache, ...message }) => claude && (cache || message.role === "system")
+    ? { role: message.role, content: [{ type: "text", text: message.content, cache_control: { type: "ephemeral" } }] }
     : message);
 }
 

@@ -434,3 +434,66 @@ contentions stays an empty array. sources lists every source this part names.`
 Write only "If they say..." answers: return a JSON object with only "counters" and "sources". Write ${answers}
 No opening, reinforce, whyWeWin or closingLine: another part writes them. sources lists every source this part names.`;
 }
+
+// === R2 planned like the other roles (ai/r2-planned-case.ts) ===
+// Three short plans instead of one. Asked for all 12 answers at once, the
+// planner sometimes reasoned for 12-23 s first; asked for six, it does not.
+
+/** What every R2 plan starts with, so the second and third read it from the prompt cache. */
+export function buildR2PlanContext(input: Record<string, unknown>, searchContext: string): string {
+  return `Motion: ${asString(input.motion)}
+${sidesInstruction(input.side)}
+${outputLanguageInstruction(asString(input.language, "en"))}
+
+${searchContext}`;
+}
+
+const R2_ROWS = `on one line. Each entry is an array of four strings: ["heading", "point", "fact", "source"].`;
+const R2_FACTS = `- fact: the one fact that backs our point, in one full sentence that keeps its figure, whose result it is, where and when, and any limit the source gives. Use a different fact each time where the research allows. Only when the research states nothing that fits, leave fact and source empty.
+- source: "Organisation, year".`;
+
+/** The two arguments the second speaker goes back to. */
+export const R2_POINTS_PLAN = `=== YOUR PLAN: our two arguments ===
+Return ONLY {"points": [["heading", "point", "fact", "source"]]} ${R2_ROWS}
+- points: exactly 2 arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. heading is a title of a few words, point is the argument in one sentence. Choose arguments the research can back: each needs a fact of its own.
+${R2_FACTS}`;
+
+/** Half of the claims to answer: the other side's own case, or their attacks on ours. */
+export function r2ClaimsPlan(points: PlannedClaim[], half: "theirs" | "ours", count: number): string {
+  return `=== YOUR PLAN: ${half === "theirs" ? "the other side's own case" : "their attacks on our arguments"} ===
+Our side makes these two arguments:
+${planLines(points, "Our argument")}
+Return ONLY {"answers": [["heading", "point", "fact", "source"]]} ${R2_ROWS}
+- answers: exactly ${count} claims THE OTHER SIDE will make${half === "theirs"
+    ? " for their own side: first their 2-3 main arguments, then the points that support them. Leave out their attacks on our two arguments: another planner has those."
+    : " against our two arguments above, about half against each, the first argument first. Leave out their own arguments: another planner has those."} No two make the same point. heading is their claim in one sentence, the way they would put it. point is our reply in one sentence: why that claim is wrong or does not count, never that it is partly right.
+${R2_FACTS}`;
+}
+
+/** The speech itself: opening, backing up our case, closing line. */
+export function r2SpeechInstruction(points: PlannedClaim[], input: Record<string, unknown>): string {
+  return `=== YOUR PART: the second speaker's (R2) opening, backing up our case, and the closing line ===
+The team already made these two arguments. Go back to them and make them stronger, with no new arguments:
+${planLines(points, "Our argument")}
+Return ONLY {"opening": {"hook": ""}, "caseStructure": {"thesis": ""}, "closingLine": "", "reinforce": [{"argument": "", "text": ""}], ${SOURCES_FIELD}}. reinforce has exactly 2 entries, in this order.
+- opening.hook: one or two sentences that turn the motion around, at most 35 words. caseStructure.thesis: who is speaking and what they will prove, like "I'm the R2 of my team, and I'm here to show that...", at most 35 words.
+- reinforce: argument is which argument this returns to ("Our first argument: ..."). text is one spoken paragraph of about 100-120 words: name the argument, give the fact with its source and year, say what it means in plain words, add another fact if the research states one, and tie it back to the motion.
+- closingLine: one sentence of at most 25 words that sums up and ends the speech.
+${partRules(input)}`;
+}
+
+/** The answers one R2 writer takes. */
+export function r2AnswersInstruction(answers: PlannedClaim[], points: PlannedClaim[], input: Record<string, unknown>): string {
+  return `=== YOUR PART: ${answers.length} of the second speaker's (R2) "If they say..." answers ===
+Write exactly ${answers.length} counters, in this order:
+${planLines(answers, "Our reply")}
+Return ONLY {"counters": [{"targetArgument": "what they will say", "counterpoint": "", "source": "Organisation, year"}], ${SOURCES_FIELD}}.
+counterpoint is our full spoken answer of ${r2AnswerWords(asString(input.length, "standard"))} words, complete enough to say word for word:
+a) the first sentence says why their point is wrong or misses the motion. Never open by granting it or a part of it: no "That is real, but...", "X matters, but...", "We agree...", "They are right that...";
+b) give the fact, naming its source and year in the sentence, and a second fact when the attached research states one that fits;
+c) say in plain words what that means for real people;
+d) ask a pointed question that turns their point around;
+e) tie it to our own case by name ("This is exactly our second argument: ..."). Vary how you do it from one answer to the next.
+An answer without a fact leaves source empty. Our arguments, in this order (call them "our first argument" and "our second argument"): ${points.map((point) => `${point.heading} (${point.point})`).join("; ")}
+${partRules(input)}`;
+}
