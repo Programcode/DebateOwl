@@ -220,7 +220,8 @@ export default function AdminPage() {
                         <AdminUsageTab stats={stats} />
                     </TabsContent>
 
-                    <TabsContent value="users" className="space-y-6">
+                    {/* Stays mounted: what is typed or loaded here outlives a look at another tab. */}
+                    <TabsContent value="users" forceMount className="space-y-6 data-[state=inactive]:hidden">
                         <AdminUsersTab users={users} initialPage={usersPage} initialHasMore={usersHasMore} onUsersChange={setUsers} />
                     </TabsContent>
 
@@ -238,7 +239,8 @@ export default function AdminPage() {
                         />
                     </TabsContent>
 
-                    <TabsContent value="promo-codes" className="space-y-6">
+                    {/* Stays mounted: what is typed or loaded here outlives a look at another tab. */}
+                    <TabsContent value="promo-codes" forceMount className="space-y-6 data-[state=inactive]:hidden">
                         <AdminPromoCodesTab promoCodes={promoCodes} onChange={setPromoCodes} />
                     </TabsContent>
 
