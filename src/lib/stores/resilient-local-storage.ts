@@ -137,6 +137,8 @@ export function resilientLocalStorage<S extends object>(drafts: readonly string[
     try {
       localStorage.setItem(draftsKey(name), copy);
     } catch {
+      // No room. The copy there is older than this text, so a full save that fits removes it.
+      draftsCopy = localStorage.getItem(draftsKey(name));
       return false;
     }
     draftsCopy = copy;
@@ -163,7 +165,8 @@ export function resilientLocalStorage<S extends object>(drafts: readonly string[
   };
 
   const flush = () => {
-    if (behind && saved) saveAll(behind, saved);
+    // Only while the small copy is still this tab's. Without it another tab has saved something newer.
+    if (behind && saved && localStorage.getItem(draftsKey(behind)) === draftsCopy) saveAll(behind, saved);
   };
   if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', flush);
@@ -176,18 +179,24 @@ export function resilientLocalStorage<S extends object>(drafts: readonly string[
       const value = storage.getItem(name) as StorageValue<S> | null;
       const copy = localStorage.getItem(draftsKey(name));
       const newer = copy === null ? null : readState(copy)?.state;
+      // Kept to see what the first save changes.
+      saved = value;
       if (!value || !newer || newer.ownerUserId !== field(value.state, 'ownerUserId')) return value;
       draftsCopy = copy;
-      return { ...value, state: { ...value.state, ...Object.fromEntries(drafts.flatMap((key) => key in newer ? [[key, newer[key]]] : [])) } };
+      saved = { ...value, state: { ...value.state, ...Object.fromEntries(drafts.flatMap((key) => key in newer ? [[key, newer[key]]] : [])) } };
+      return saved;
     },
     setItem: (name, value) => {
       const last = saved?.version === value.version ? saved.state : null;
       if (last && shallow(last, value.state)) return;
       saved = value;
       if (receiving) return;
-      const draftsOnly = last !== null && Object.keys(value.state)
-        .every((key) => drafts.includes(key) || Object.is(field(last, key), field(value.state, key)));
-      if (draftsOnly && saveDrafts(name, value)) return;
+      const changed = Object.keys(value.state).filter((key) => !last || !Object.is(field(last, key), field(value.state, key)));
+      // Form text changed here is newer than any small copy, also one from another tab, so it replaces
+      // that copy first. Without such a change the copy may hold another tab's last letters, and stays.
+      const draftsSaved = changed.some((key) => drafts.includes(key)) && saveDrafts(name, value);
+      // The small copy counts only next to a full one, which clearing all data removes.
+      if (draftsSaved && name in localStorage && changed.every((key) => drafts.includes(key))) return;
       saveAll(name, value);
     },
     removeItem: (name) => {
