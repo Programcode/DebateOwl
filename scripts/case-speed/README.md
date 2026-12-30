@@ -48,17 +48,20 @@ Learned on the way:
 
 ## R2, December 2026
 
-The same benchmark on 12 made-up R2 requests ("Zoos should be closed" for and against), one run each, `r2-case.ts` against `r2-planned-case.ts` (three short Sonnet plans, Haiku writers). Times are median seconds with the range in brackets. "Judges" is blind votes won, two Claude Sonnet 5.6 judges a pair.
+`r2-case.ts` against `r2-planned-case.ts` (three short Sonnet plans, Haiku writers) on made-up R2 requests, one run each. Times are median seconds with the range in brackets. "Judges" is blind votes won, two Claude Sonnet 5.6 judges a pair. The second round had its rule fixed before it ran: a language needs all 6 votes, at least half of them for the new way, and no more serious errors.
 
-| Language | First text | Finished | Cost | Judges | Serious errors | |
-| --- | --- | --- | --- | --- | --- | --- |
-| Hungarian, 3 motions | 48.5 to 10.5 | 62.4 to 31.7 | $0.026 to $0.090 | 6 of 6 | 30 to 12 | Shipped |
-| Spanish, 3 motions | 36.0 to 8.5 | 67.6 to 25.9 | $0.025 to $0.080 | 4 of 6 | 21 to 15 | Shipped |
-| **Both, 6 motions** | **42.3 (32.8-59.7) to 9.9 (7.8-13.1)** | **65.0 (49.3-74.6) to 29.6 (23.4-35.9)** | **$0.025 to $0.085** | **10 of 12** | **51 to 27** | |
-| English, 6 motions | 41.4 (32.4-78.6) to 9.4 (8.0-10.8) | 48.6 (39.1-119.7) to 23.7 (21.4-27.2) | $0.020 to $0.068 | 4 of 12 | 32 to 32 | Stays on `r2-case.ts` |
+| Language | Round | First text | Finished | Cost | Judges | Serious errors | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Spanish | 1, 3 motions | 36.0 to 8.5 | 67.6 to 25.9 | $0.025 to $0.080 | 4 of 6 | 21 to 15 | |
+| | 2, 3 new motions | 45.9 to 11.0 | 54.3 to 28.9 | $0.023 to $0.085 | 4 of 6 | 11 to 8 | Passed, shipped |
+| | **both** | **41.1 (35.2-67.5) to 9.2 (7.8-12.0)** | **61.0 (47.0-126.6) to 26.8 (23.4-31.1)** | **$0.025 to $0.083** | **8 of 12** | **32 to 23** | |
+| Hungarian | 1, 3 motions | 48.5 to 10.5 | 62.4 to 31.7 | $0.026 to $0.090 | 6 of 6 | 30 to 12 | |
+| | 2, 3 new motions | see below | | | 1 of 2 | 7 to 8 | Not proven, stays on `r2-case.ts` |
+| English | 1, 6 motions | 41.4 to 9.4 | 48.6 to 23.7 | $0.020 to $0.068 | 4 of 12 | 32 to 32 | Lost, stays on `r2-case.ts` |
 
-English lost because its answers repeat points and cover fewer of the other side's arguments. The languages were chosen after seeing these results, on three motions each, so judge again before leaning on them. `PLANNED_R2_LANGUAGES` in `ai/features/generate.ts` holds the choice.
-
+- Hungarian's second round had one real pair. On another motion the first plan came back unreadable and the case was handed over to `r2-case.ts` (72.6 s, against 58.3 s), so that pair compared two cases written the same way: 2 votes to 0 and 9 errors to 3, which shows how much one pair can swing by chance. On the third, `r2-case.ts` itself ran out of its 130 s.
+- English lost because its answers repeat points and cover fewer of the other side's arguments.
+- In 3 of 18 runs a part of `r2-case.ts` hit its cap and was written again: 120 s, 127 s and one failure.
 - One Sonnet plan with all 12 answers was tried first: 24-33 s on three motions, 37-38 s on the fourth, where the planner reasoned for 16-23 s first in 3 of 3 runs.
 - Whether Sonnet 5.5 reasons before it plans depends on how much one call asks for. On the same motion and research, a plan with 12 answers took 12-23 s to its first character, whatever the wording. Two arguments, or six answers, took under 1 s.
 - A streamed Haiku reply without reasoning broke its JSON in 6 of 32 speeches, always where a paragraph's object ended without the `source` its neighbours have. With that field it was 0 of 32. The same prompts sent without streaming never broke, so test a shape the way production sends it.

@@ -29,8 +29,8 @@ import {
 } from "../../_shared/source-decisions.ts";
 import type { FeatureContext } from "./types.ts";
 
-// English is left out: judges preferred its older cases (scripts/case-speed/README.md).
-const PLANNED_R2_LANGUAGES = ["hu", "es"];
+// Only where blind judges found these cases at least as good (scripts/case-speed/README.md).
+const PLANNED_R2_LANGUAGES = ["es"];
 
 // GENERATE: Use deep research for evidence-backed arguments
 export async function handleGenerate(ctx: FeatureContext): Promise<Response> {

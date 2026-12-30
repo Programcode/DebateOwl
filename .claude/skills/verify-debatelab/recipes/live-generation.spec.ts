@@ -98,7 +98,7 @@ test("live-planned: without Pro, one Sonnet call plans the case and four Haiku c
   }
 });
 
-for (const { language, sonnet, refused } of [{ language: "Magyar", sonnet: 3 }, { language: "Magyar", sonnet: 1, refused: true }, { language: "English", sonnet: 0 }]) {
+for (const { language, sonnet, refused } of [{ language: "Español", sonnet: 3 }, { language: "Español", sonnet: 1, refused: true }, { language: "English", sonnet: 0 }]) {
   test(`live-planned-r2: without Pro, a second speaker's case in ${language}${refused ? ", its plan refused," : ""} has all 12 answers`, async ({ signedIn: page, user, evidence }) => {
     await withoutPro(await user.userId());
     await fake.streamDelay(80);

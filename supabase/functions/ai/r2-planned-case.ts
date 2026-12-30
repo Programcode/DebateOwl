@@ -16,9 +16,9 @@ import { type PlannedCaseRequest, plannedClaims } from "./planned-case.ts";
 import { type AIResult, AIResponseValidationError, type GenerationStream } from "./provider.ts";
 import { type CasePart, line, record, writeCaseParts } from "./r2-case.ts";
 
-// The slowest of 23 runs took 8 s for the first plan and 32 s in all. Giving up
-// here leaves r2-case.ts at least 75 s of the request's 130 s after research,
-// and its slowest Hungarian or Spanish case took 71 s.
+// The slowest of 28 finished runs took 9 s for the first plan and 32 s in all. Giving up
+// here leaves r2-case.ts about 85 s of the request's 130 s, enough unless one of
+// its parts hits its cap and is written again (3 of 18 runs, 116 s and more).
 export const FIRST_PLAN_MS = 10_000;
 const WHOLE_CASE_MS = 40_000;
 
