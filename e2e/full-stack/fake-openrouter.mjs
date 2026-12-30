@@ -114,6 +114,9 @@ const casePlan = (user) => {
     "Comparable cities gained riders after removing fares.",
     "UITP, 2024",
   ]);
+  const [first, second] = rows("points");
+  // R2's first plan names our two arguments and theirs; its other plans ask for answers only.
+  if (user.includes('"first": [')) return { first, second, theirs: ["Free transit costs the city too much"] };
   return { points: rows("points"), answers: rows("answers") };
 };
 const casePart = (user) => {

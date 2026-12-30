@@ -29,7 +29,10 @@ function request(call: Call, stream?: GenerationStream) {
 
 /** What a healthy provider answers: a cent for a writer, four for a plan. */
 function reply(prompt: string): AIResult {
-  if (prompt.includes("- points: exactly 2")) return { output: { points: rows("argument", 2) }, usage: usage(0.04) };
+  if (prompt.includes("our two arguments ===")) {
+    const [first, second] = rows("argument", 2);
+    return { output: { first, second, theirs: ["cost"] }, usage: usage(0.04) };
+  }
   if (prompt.includes("=== YOUR PLAN")) return { output: { answers: rows(prompt.includes("attacks on our arguments ===") ? "attack" : "claim", 6) }, usage: usage(0.04) };
   const sources = [{ org: "KSH", year: "2026", url: "https://ksh.hu/a" }];
   const mine = [...prompt.matchAll(/^\d+\. ((?:claim|attack) \d)$/gm)].map((match) => match[1]);
@@ -71,15 +74,15 @@ Deno.test("a planner that never answers or a refused call does not fail the case
     if (prompt.includes("our two arguments ===") && model === CASE_PLAN_MODEL) {
       await new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))));
     }
-    // One plan and one writer are turned away once each.
-    if (prompt.includes("own case ===") && model === CASE_PLAN_MODEL) throw new ClaudeProviderUnavailableError(429);
+    // One writer is turned away once.
     if (prompt.includes("1. attack 4") && refusals++ === 0) throw new ClaudeProviderUnavailableError(429);
     return reply(prompt);
   }));
   // Past the planner's silence, then past the refused writer's pause.
   for (const ms of [PLANNER_QUIET_MS, 1_000, 1_000]) await time.tickAsync(ms);
   assertEquals(claimsOf(await writing), inOrder);
-  assertEquals([planners.filter((model) => model === HAIKU).length, refusals], [2, 2]);
+  // The silent planner is not asked again for the other two plans.
+  assertEquals([planners, refusals], [[CASE_PLAN_MODEL, HAIKU, HAIKU, HAIKU], 2]);
 });
 
 Deno.test("a writer that fails for good stops the others and bills every call", async () => {

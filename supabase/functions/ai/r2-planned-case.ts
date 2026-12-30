@@ -2,8 +2,10 @@
 // reasoning (canPlanCase); every other model keeps r2-case.ts. CASE_PLAN_MODEL
 // first picks our two arguments and names the other side's main ones. Then the
 // speech is written while two more plans pick the claims to answer: the other
-// side's own case, and their attacks on ours. Two writers share the answers of each. At most four calls
-// run at the same time. scripts/case-speed/README.md has the measurements.
+// side's own case, and their attacks on ours. Two writers share the answers of
+// each. Usually four calls at most run at the same time, five while a slow
+// speech is still being written. scripts/case-speed/README.md has the
+// measurements.
 
 import { mergeNormalizedUsage, type NormalizedUsage } from "../_shared/cost.ts";
 import { CASE_PLAN_MODEL } from "../_shared/model-catalog.ts";
@@ -25,7 +27,7 @@ export async function writePlannedR2Case(request: PlannedCaseRequest): Promise<A
   const { model, input, searchContext, signal } = request;
   request.stream?.phase("writing");
 
-  const points = await plan(request, R2_POINTS_PLAN, "points", 2, signal);
+  const points = await plan(request, CASE_PLAN_MODEL, R2_POINTS_PLAN, "points", 2, signal);
   const write = (part: string, partSignal: AbortSignal, stream?: GenerationStream) => retryRefusal(partSignal, () =>
     request.callAI(model, request.writerSystemPrompt, [{ role: "user", content: buildCaseWriterUserPrompt(input, searchContext, part) }], "none", "caseWriterPart", partSignal, stream));
 
@@ -33,7 +35,7 @@ export async function writePlannedR2Case(request: PlannedCaseRequest): Promise<A
   const theirs = (Array.isArray(points.output.theirs) ? points.output.theirs : []).map((claim) => line(claim, 400)).filter(Boolean).slice(0, 3);
   const count = r2CounterCount(String(input.length)) / 2;
   const answers = (half: "theirs" | "ours"): CasePart => async (partSignal) => {
-    const { claims, usage } = await plan(request, r2ClaimsPlan(points.claims, theirs, half, count), "answers", count, partSignal);
+    const { claims, usage } = await plan(request, points.planner, r2ClaimsPlan(points.claims, theirs, half, count), "answers", count, partSignal);
     const middle = Math.ceil(claims.length / 2);
     const writers = [claims.slice(0, middle), claims.slice(middle)].map((mine): CasePart => (writerSignal) => write(r2AnswersInstruction(mine, points.claims, input), writerSignal));
     return await writeCaseParts(writers, partSignal, undefined, usage);
@@ -44,8 +46,16 @@ export async function writePlannedR2Case(request: PlannedCaseRequest): Promise<A
   return { ...written, output: { ...record(written.output), contentions: [], metadata: {} } };
 }
 
+interface Plan {
+  output: Record<string, unknown>;
+  claims: PlannedClaim[];
+  /** The model that wrote it, so the next plans do not wait for a planner that is down. */
+  planner: string;
+  usage?: NormalizedUsage;
+}
+
 /** One short plan. The planner gets PLANNER_QUIET_MS to start; when it stays silent or is refused, the writers' model plans. */
-async function plan(request: PlannedCaseRequest, instruction: string, key: "points" | "answers", count: number, signal: AbortSignal): Promise<{ output: Record<string, unknown>; claims: PlannedClaim[]; usage?: NormalizedUsage }> {
+async function plan(request: PlannedCaseRequest, planner: string, instruction: string, key: "points" | "answers", count: number, signal: AbortSignal): Promise<Plan> {
   const messages: ChatMessage[] = [
     { role: "user", content: buildR2PlanContext(request.input, request.searchContext), cache: true },
     { role: "user", content: instruction },
@@ -53,24 +63,26 @@ async function plan(request: PlannedCaseRequest, instruction: string, key: "poin
   const ask = (model: string, askSignal: AbortSignal, stream?: GenerationStream) => request.callAI(model, request.planSystemPrompt, messages, "low", "casePlan", askSignal, stream);
 
   const quiet = new AbortController();
-  const timer = setTimeout(() => quiet.abort(), PLANNER_QUIET_MS);
+  const timer = planner === request.model ? undefined : setTimeout(() => quiet.abort(), PLANNER_QUIET_MS);
   let result: AIResult;
   try {
-    result = await ask(CASE_PLAN_MODEL, AbortSignal.any([signal, quiet.signal]), { delta: () => clearTimeout(timer), reset: () => {}, phase: () => {} });
+    result = await ask(planner, AbortSignal.any([signal, quiet.signal]), { delta: () => clearTimeout(timer), reset: () => {}, phase: () => {} });
   } catch (error) {
     if (signal.aborted || !(quiet.signal.aborted || refused(error))) throw error;
     console.warn(`[R2] The planner ${quiet.signal.aborted ? "stayed silent" : "was refused"}; ${request.model} plans instead`);
+    // A silent planner was still paid for its reading; a refused one was not.
     const silentUsage = quiet.signal.aborted ? (error as { usage?: NormalizedUsage }).usage : undefined;
-    const second = await retryRefusal(signal, () => ask(request.model, signal));
+    planner = request.model;
+    const second = await retryRefusal(signal, () => ask(planner, signal));
     result = { ...second, usage: mergeNormalizedUsage([silentUsage, second.usage]) };
   } finally {
     clearTimeout(timer);
   }
   const output = record(result.output) ?? {};
-  const claims = plannedClaims(output[key]).slice(0, count);
+  const claims = plannedClaims(key === "points" ? [output.first, output.second] : output.answers).slice(0, count);
   // The speech needs both arguments; one answer short still makes a usable half.
   if (claims.length < (key === "points" ? count : count - 1)) throw new AIResponseValidationError(`plan.${key}`, result.usage);
-  return { output, claims, usage: result.usage };
+  return { output, claims, planner, usage: result.usage };
 }
 
 /** Claude turned the call away before writing anything (too many calls, or briefly down), which costs nothing. */
