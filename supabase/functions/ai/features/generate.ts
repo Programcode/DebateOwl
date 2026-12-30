@@ -29,6 +29,9 @@ import {
 } from "../../_shared/source-decisions.ts";
 import type { FeatureContext } from "./types.ts";
 
+// English is left out: judges preferred its older cases (scripts/case-speed/README.md).
+const PLANNED_R2_LANGUAGES = ["hu", "es"];
+
 // GENERATE: Use deep research for evidence-backed arguments
 export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   const feature = "generate" as const;
@@ -90,7 +93,8 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
 
   const writeCase = async () => {
     // The Conclusor's speech is short enough for one call.
-    if (role !== "conc" && canPlanCase(model, reasoningEffort)) {
+    const planned = role === "r2" ? PLANNED_R2_LANGUAGES.includes(language) : role !== "conc";
+    if (planned && canPlanCase(model, reasoningEffort)) {
       const [planSystemPrompt, writerSystemPrompt] = await Promise.all([CASE_PLAN_PROMPT, CASE_WRITER_PROMPT]
         .map((task) => buildSystemPromptFor(feature, research, sources, task)));
       return await (role === "r2" ? writePlannedR2Case : writePlannedCase)({
@@ -104,7 +108,7 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
     }
     const systemPrompt = await buildSystemPromptFor(feature, research);
     const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
-    // R2 is the longest reply by far, so on every other model it is planned and
+    // R2 is the longest reply by far, so every other R2 case is planned and
     // written in parts at the same time to finish well inside the request
     // budget (see r2-case.ts).
     if (role === "r2") return await writeR2Case({ callAI, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });

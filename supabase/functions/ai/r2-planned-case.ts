@@ -1,11 +1,11 @@
 // An R2 case written from plans, for a model that can write without hidden
-// reasoning (canPlanCase); every other model keeps r2-case.ts. CASE_PLAN_MODEL
-// first picks our two arguments and names the other side's main ones. Then the
-// speech is written while two more plans pick the claims to answer: the other
-// side's own case, and their attacks on ours. Two writers share the answers of
-// each. Usually four calls at most run at the same time, five while a slow
-// speech is still being written. scripts/case-speed/README.md has the
-// measurements.
+// reasoning (canPlanCase), in the languages features/generate.ts names; every
+// other R2 case keeps r2-case.ts. CASE_PLAN_MODEL first picks our two arguments
+// and names the other side's main ones. Then the speech is written while two
+// more plans pick the claims to answer: the other side's own case, and their
+// attacks on ours. Two writers share the answers of each. Usually four calls at
+// most run at the same time, five while a slow speech is still being written.
+// scripts/case-speed/README.md has the measurements.
 
 import { mergeNormalizedUsage, type NormalizedUsage } from "../_shared/cost.ts";
 import { CASE_PLAN_MODEL } from "../_shared/model-catalog.ts";

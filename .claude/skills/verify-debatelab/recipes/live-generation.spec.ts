@@ -98,28 +98,34 @@ test("live-planned: without Pro, one Sonnet call plans the case and four Haiku c
   }
 });
 
-test("live-planned-r2: without Pro, three short Sonnet plans and five Haiku calls write a second speaker's case", async ({ signedIn: page, user, evidence }) => {
-  await withoutPro(await user.userId());
-  await fake.streamDelay(80);
-  await startDebate(page, motion);
-  await page.goto("/app/generate");
-  await page.getByRole("combobox", { name: "Speaker Role" }).click();
-  await page.getByRole("option", { name: "R2 - Rebuttal/Build (6 min)" }).click();
-  const request = aiRequest(page, "generate");
-  await page.getByRole("button", { name: "Generate debate case" }).click();
+for (const { language, plans, writers } of [{ language: "Magyar", plans: 3, writers: 5 }, { language: "English", plans: 0, writers: 5 }]) {
+  test(`live-planned-r2: without Pro, a second speaker's case in ${language} has all 12 answers`, async ({ signedIn: page, user, evidence }) => {
+    await withoutPro(await user.userId());
+    await fake.streamDelay(80);
+    await page.getByRole("button", { name: "Language", exact: true }).first().click();
+    await page.getByRole("radiogroup", { name: "AI output language" }).getByRole("radio", { name: language }).click();
+    await page.keyboard.press("Escape");
+    await startDebate(page, motion);
+    await page.goto("/app/generate");
+    await page.getByRole("combobox", { name: "Speaker Role" }).click();
+    await page.getByRole("option", { name: "R2 - Rebuttal/Build (6 min)" }).click();
+    const request = aiRequest(page, "generate");
+    await page.getByRole("button", { name: "Generate debate case" }).click();
 
-  const draft = page.getByTestId("live-draft");
-  await expect(draft.getByRole("region", { name: "Opening" })).toBeVisible({ timeout: AI_TIMEOUT });
-  await evidence.shot("01-writing-live");
+    const draft = page.getByTestId("live-draft");
+    await expect(draft.getByRole("region", { name: "Opening" })).toBeVisible({ timeout: AI_TIMEOUT });
+    await evidence.shot("01-writing-live");
 
-  const { body } = await expectLiveStream(await request);
-  const output = body.output as { caseStructure: { thesis: string }; contentions: unknown[]; reinforce: unknown[]; counters: unknown[] };
-  expect([output.contentions.length, output.reinforce.length, output.counters.length]).toEqual([0, 2, 12]);
-  await expect(draft).toHaveCount(0);
-  await expect(page.getByText(output.caseStructure.thesis).first()).toBeVisible();
-  await evidence.shot("02-finished-case");
-  if (!LIVE) {
-    const models = (await providerCalls()).filter((call) => call.feature === "generate").map((call) => call.model).sort();
-    expect(models).toEqual([...Array<string>(5).fill("anthropic/claude-haiku-5.5"), ...Array<string>(3).fill("anthropic/claude-sonnet-5.5")]);
-  }
-});
+    const { body } = await expectLiveStream(await request);
+    const output = body.output as { caseStructure: { thesis: string }; contentions: unknown[]; reinforce: unknown[]; counters: unknown[] };
+    expect([output.contentions.length, output.reinforce.length, output.counters.length]).toEqual([0, 2, 12]);
+    await expect(draft).toHaveCount(0);
+    await expect(page.getByText(output.caseStructure.thesis).first()).toBeVisible();
+    await evidence.shot("02-finished-case");
+    if (!LIVE) {
+      // Only the planned path calls Sonnet; in English Haiku writes its own plan.
+      const models = (await providerCalls()).filter((call) => call.feature === "generate").map((call) => call.model).sort();
+      expect(models).toEqual([...Array<string>(writers).fill("anthropic/claude-haiku-5.5"), ...Array<string>(plans).fill("anthropic/claude-sonnet-5.5")]);
+    }
+  });
+}
