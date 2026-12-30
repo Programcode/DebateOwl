@@ -448,25 +448,27 @@ ${outputLanguageInstruction(asString(input.language, "en"))}
 ${searchContext}`;
 }
 
-const R2_ROWS = `on one line. Each entry is an array of four strings: ["heading", "point", "fact", "source"].`;
 const R2_FACTS = `- fact: the one fact that backs our point, in one full sentence that keeps its figure, whose result it is, where and when, and any limit the source gives. Use a different fact each time where the research allows. Only when the research states nothing that fits, leave fact and source empty.
 - source: "Organisation, year".`;
 
-/** The two arguments the second speaker goes back to. */
+/** The two arguments the second speaker goes back to, and what the other side mainly argues. */
 export const R2_POINTS_PLAN = `=== YOUR PLAN: our two arguments ===
-Return ONLY {"points": [["heading", "point", "fact", "source"]]} ${R2_ROWS}
-- points: exactly 2 arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. heading is a title of a few words, point is the argument in one sentence. Choose arguments the research can back: each needs a fact of its own.
-${R2_FACTS}`;
+Return ONLY {"points": [["heading", "point", "fact", "source"]], "theirs": ["", "", ""]} on one line. Each entry of points is an array of those four strings.
+- points: exactly 2 arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. Otherwise choose two different reasons of our own, not answers to the other side, that the research can back: each needs a fact of its own. heading is a title of a few words, point is the argument in one sentence.
+${R2_FACTS}
+- theirs: the 3 main arguments THE OTHER SIDE will make, each different, in one sentence the way they would put it.`;
 
 /** Half of the claims to answer: the other side's own case, or their attacks on ours. */
-export function r2ClaimsPlan(points: PlannedClaim[], half: "theirs" | "ours", count: number): string {
+export function r2ClaimsPlan(points: PlannedClaim[], theirs: string[], half: "theirs" | "ours", count: number): string {
   return `=== YOUR PLAN: ${half === "theirs" ? "the other side's own case" : "their attacks on our arguments"} ===
 Our side makes these two arguments:
 ${planLines(points, "Our argument")}
-Return ONLY {"answers": [["heading", "point", "fact", "source"]]} ${R2_ROWS}
-- answers: exactly ${count} claims THE OTHER SIDE will make${half === "theirs"
-    ? " for their own side: first their 2-3 main arguments, then the points that support them. Leave out their attacks on our two arguments: another planner has those."
-    : " against our two arguments above, about half against each, the first argument first. Leave out their own arguments: another planner has those."} No two make the same point. heading is their claim in one sentence, the way they would put it. point is our reply in one sentence: why that claim is wrong or does not count, never that it is partly right.
+The other side's main arguments:
+${theirs.map((claim) => `- ${claim}`).join("\n")}
+Return ONLY {"answers": [["heading", "point", "fact", "source"]]} on one line. Each entry is an array of those four strings.
+- answers: exactly ${count} claims THE OTHER SIDE will make. ${half === "theirs"
+    ? "First their main arguments above, in that order, then the points they will use to support them. Leave out what they say against our two arguments: another planner has that."
+    : "All of them are attacks on our two arguments above: why a reason or a fact of ours does not hold or does not matter. About half against each, the first argument first. Leave out their main arguments above, also in other words: another planner has those."} No two make the same point. heading is their claim in one sentence, the way they would put it. point is our reply in one sentence: it says straight away why the claim is wrong or does not count, and never starts from what is right about it.
 ${R2_FACTS}`;
 }
 
@@ -489,7 +491,7 @@ Write exactly ${answers.length} counters, in this order:
 ${planLines(answers, "Our reply")}
 Return ONLY {"counters": [{"targetArgument": "what they will say", "counterpoint": "", "source": "Organisation, year"}], ${SOURCES_FIELD}}.
 counterpoint is our full spoken answer of ${r2AnswerWords(asString(input.length, "standard"))} words, complete enough to say word for word:
-a) the first sentence says why their point is wrong or misses the motion. Never open by granting it or a part of it: no "That is real, but...", "X matters, but...", "We agree...", "They are right that...";
+a) open with "Our reply" above, said out loud in one or two sentences. It already pushes back, so put nothing before it that grants their point or a part of it (no "That is a real problem, but...", "X matters, but...", "They are right that...");
 b) give the fact, naming its source and year in the sentence, and a second fact when the attached research states one that fits;
 c) say in plain words what that means for real people;
 d) ask a pointed question that turns their point around;
