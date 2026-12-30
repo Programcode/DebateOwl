@@ -74,28 +74,127 @@ export function resilientSetItem(storage: Pick<Storage, 'setItem'>, key: string,
 
 const resilientStorage: StateStorage = {
   getItem: (name) => localStorage.getItem(name),
-  setItem: (name, value) => resilientSetItem(localStorage, name, value),
+  setItem: (name, value) => {
+    // Almost every save fits. Only one that does not needs the smaller copies.
+    try {
+      localStorage.setItem(name, value);
+    } catch {
+      resilientSetItem(localStorage, name, value);
+    }
+  },
   removeItem: (name) => localStorage.removeItem(name),
 };
+
+/** Where form text is saved between full saves of the store called `name`. */
+const draftsKey = (name: string) => `${name}:drafts`;
+
+let receiving = false;
+
+/**
+ * Take in what another tab saved. It is in storage already, so this tab does
+ * not save it again: two tabs did that to each other without end, and each
+ * save could put older text back over the last letters.
+ */
+export function receiveSaved(apply: () => void): void {
+  receiving = true;
+  try {
+    apply();
+  } finally {
+    receiving = false;
+  }
+}
+
+/** A full copy another tab saved, without form text this account has a newer small copy of. */
+export function withoutOlderDrafts<S extends object>(name: string, full: S): Partial<S> {
+  const newer = readState(localStorage.getItem(draftsKey(name)) ?? '')?.state;
+  if (!newer || !('ownerUserId' in full) || newer.ownerUserId !== full.ownerUserId) return full;
+  return Object.fromEntries(Object.entries(full).filter(([key]) => !(key in newer))) as Partial<S>;
+}
 
 /**
  * Zustand saves after every change to the store, also one to a field that is
  * never saved. A streamed answer changes such a field 30 times a second, and
  * each save wrote out the whole Library and every saved result, so a save with
  * nothing new in it is skipped.
+ *
+ * Form text changes on every letter, so a change to only the `drafts` fields is
+ * saved under its own small key, at once. The next full save holds that text
+ * too, and hiding or closing the page makes one, so the full copy is what any
+ * other version of the app needs. Until then the small copy is the newer one.
  */
-export function resilientLocalStorage<S extends object>(): PersistStorage<S> {
+export function resilientLocalStorage<S extends object>(drafts: readonly string[]): PersistStorage<S> {
   const storage = createJSONStorage<S>(() => resilientStorage)!;
   let saved: StorageValue<S> | null = null;
+  /** The drafts copy this tab wrote or read last. Another tab's newer one is not ours to remove. */
+  let draftsCopy: string | null = null;
+  /** The store whose full copy is behind its drafts copy. */
+  let behind: string | null = null;
+
+  const field = (state: object, key: string) => (state as Record<string, unknown>)[key];
+
+  const saveDrafts = (name: string, { state, version }: StorageValue<S>): boolean => {
+    const copy = JSON.stringify({ state: Object.fromEntries(['ownerUserId', ...drafts].map((key) => [key, field(state, key)])), version });
+    try {
+      localStorage.setItem(draftsKey(name), copy);
+    } catch {
+      return false;
+    }
+    draftsCopy = copy;
+    behind = name;
+    return true;
+  };
+
+  const saveAll = (name: string, value: StorageValue<S>): void => {
+    const before = localStorage.getItem(draftsKey(name)) === null ? null : localStorage.getItem(name);
+    void storage.setItem(name, value);
+    behind = null;
+    const copy = localStorage.getItem(draftsKey(name));
+    if (copy === null) return;
+    if (readState(copy)?.state.ownerUserId === field(value.state, 'ownerUserId')) {
+      if (copy !== draftsCopy) return;
+      // Not even the smallest full copy fit, so the drafts copy stays, up to date.
+      if (localStorage.getItem(name) === before) {
+        saveDrafts(name, value);
+        return;
+      }
+    }
+    localStorage.removeItem(draftsKey(name));
+    draftsCopy = null;
+  };
+
+  const flush = () => {
+    if (behind && saved) saveAll(behind, saved);
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flush);
+    // Phones often end a hidden page without another event.
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  }
+
   return {
-    getItem: storage.getItem,
+    getItem: (name) => {
+      const value = storage.getItem(name) as StorageValue<S> | null;
+      const copy = localStorage.getItem(draftsKey(name));
+      const newer = copy === null ? null : readState(copy)?.state;
+      if (!value || !newer || newer.ownerUserId !== field(value.state, 'ownerUserId')) return value;
+      draftsCopy = copy;
+      return { ...value, state: { ...value.state, ...Object.fromEntries(drafts.flatMap((key) => key in newer ? [[key, newer[key]]] : [])) } };
+    },
     setItem: (name, value) => {
-      if (saved && saved.version === value.version && shallow(saved.state, value.state)) return;
-      void storage.setItem(name, value);
+      const last = saved?.version === value.version ? saved.state : null;
+      if (last && shallow(last, value.state)) return;
       saved = value;
+      if (receiving) return;
+      const draftsOnly = last !== null && Object.keys(value.state)
+        .every((key) => drafts.includes(key) || Object.is(field(last, key), field(value.state, key)));
+      if (draftsOnly && saveDrafts(name, value)) return;
+      saveAll(name, value);
     },
     removeItem: (name) => {
       saved = null;
+      draftsCopy = null;
+      behind = null;
+      localStorage.removeItem(draftsKey(name));
       void storage.removeItem(name);
     },
   };
