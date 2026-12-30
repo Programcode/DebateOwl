@@ -49,7 +49,7 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
   await expect(daily).toHaveCount(0);
 
   await selector.click();
-  await page.getByRole("option", { name: /Claude Haiku 5\.5/ }).click();
+  await page.getByRole("option", { name: /^Claude Haiku 5\.5/ }).click();
   const response = aiResponse(page, "generate");
   await page.getByRole("button", { name: "Generate debate case" }).click();
   await response;
@@ -98,7 +98,7 @@ test("usage-session-sparring: with one request left, a whole Sparring round (eve
   await page.getByRole("combobox", { name: "Round format" }).click();
   await page.getByRole("option", { name: /Lincoln-Douglas · 5 speeches/ }).click();
   await page.getByRole("combobox", { name: "Select AI model for sparring" }).click();
-  await page.getByRole("option", { name: /Claude Haiku 5\.5/ }).click();
+  await page.getByRole("option", { name: /^Claude Haiku 5\.5/ }).click();
   const cost = page.getByTestId("session-cost");
   await expect(cost).toHaveText("This round costs 1 AI use, however many turns it takes. You have 1 left today.", { timeout: AI_TIMEOUT });
   await evidence.shot("01-sparring-cost-before-start");
