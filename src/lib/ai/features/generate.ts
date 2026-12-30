@@ -1,10 +1,11 @@
+import { readCase } from '@debatelab/core/ai/case-view';
 import type { ProviderConfig } from '../providers/types';
 import { GenerateOutputSchema, type GenerateInput, type GenerateOutput } from '../schemas/generate';
 import type { WorkspaceToolContext } from '@/lib/workspace/tool-context';
 import { AIResponseError } from '../errors';
 import { callSupabaseAI, withOutputLanguage } from '../request';
 import type { LiveGeneration } from '../live';
-import { autosaveDiscoveredSources, parseDiscoveredSources, type ResultWithSources } from '../sources';
+import { autosaveDiscoveredSources, parseDiscoveredSources, type DiscoveredSource, type ResultWithSources } from '../sources';
 import { cleanGeneratedOutput } from '../text';
 
 /**
@@ -112,8 +113,21 @@ function expectedContentionCount(length: GenerateInput['length']): number {
   }
 }
 
-export async function generateCase(input: GenerateInput, config: ProviderConfig, workspaceContext?: WorkspaceToolContext, debateId?: string | null, signal?: AbortSignal, live?: LiveGeneration): Promise<ResultWithSources<GenerateOutput>> {
-  const inputWithLanguage = withOutputLanguage(input as unknown as Record<string, unknown>);
+/** The section to write again, in the case the student has. */
+export interface SectionRequest {
+  section: string;
+  current: GenerateOutput;
+  discoveredSources: DiscoveredSource[];
+}
+
+/**
+ * Generates a case. For `only` an opening or a closing line, the server writes
+ * just that section to fit the current case and leaves the others empty. Any
+ * other section, and any server that cannot do it, gives a whole new case.
+ */
+export async function generateCase(input: GenerateInput, config: ProviderConfig, workspaceContext?: WorkspaceToolContext, debateId?: string | null, signal?: AbortSignal, live?: LiveGeneration, only?: SectionRequest): Promise<ResultWithSources<GenerateOutput>> {
+  const short = only?.section === 'opening' || only?.section === 'closing' ? only : undefined;
+  const inputWithLanguage = withOutputLanguage({ ...input, ...(short && { section: short.section, currentCase: readCase(short.current) }) });
   const response = await callSupabaseAI<ResultWithSources<GenerateOutput>>('generate', inputWithLanguage, config, {
     workspaceContext,
     debateId,
@@ -128,7 +142,8 @@ export async function generateCase(input: GenerateInput, config: ProviderConfig,
       // the usual argument count.
       const noNewArguments = (input.role === 'r2' && Boolean(result.reinforce?.length))
         || (input.role === 'conc' && Boolean(result.whyWeWin?.length));
-      if (!noNewArguments && result.contentions.length !== expectedCount) {
+      const sectionAlone = Boolean(short) && result.contentions.length === 0;
+      if (!noNewArguments && !sectionAlone && result.contentions.length !== expectedCount) {
         throw new AIResponseError('AI response did not contain the expected number of contentions.', {
           details: { expectedCount, actualCount: result.contentions.length },
         });
@@ -137,5 +152,7 @@ export async function generateCase(input: GenerateInput, config: ProviderConfig,
     },
   });
   await autosaveDiscoveredSources(response.discoveredSources, 'generate', workspaceContext ? null : debateId);
+  // A section written alone brings no sources; the case keeps the ones it has.
+  if (short && response.discoveredSources.length === 0) return { ...response, discoveredSources: short.discoveredSources };
   return response;
 }

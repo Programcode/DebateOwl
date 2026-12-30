@@ -3,12 +3,12 @@
 import { asString, outputLanguageInstruction } from "./common.ts";
 
 /** How a case uses its research, and what never reaches the audience. */
-const RESEARCH_USE = `If WEB RESEARCH RESULTS are attached below, treat them as the primary source for current real-world data, statistics, and sources. Prefer sources from the last two years before the current date; use an older one only when nothing recent covers the point, and then the newest one that does. When the case is in Hungarian or Spanish, prefer sources from Hungary or Spain when the research has them (statistics offices, ministries, universities, national press), and use international sources for what they do not cover. If no research is attached, do not claim that current sources were checked: set needsSource to true where evidence is missing.
+export const RESEARCH_USE = `If WEB RESEARCH RESULTS are attached below, treat them as the primary source for current real-world data, statistics, and sources. Prefer sources from the last two years before the current date; use an older one only when nothing recent covers the point, and then the newest one that does. When the case is in Hungarian or Spanish, prefer sources from Hungary or Spain when the research has them (statistics offices, ministries, universities, national press), and use international sources for what they do not cover. If no research is attached, do not claim that current sources were checked: set needsSource to true where evidence is missing.
 
 The research is for you, the writer, not for the audience. Everything the speaker says out loud must sound like a debater who knows the facts, so no spoken field may mention the research, "our research", "the sources", what the research or a source does or does not cover, missing data, missing evidence, an undated source, or that a number is unknown. When there is no number for a point, make the point with reasoning or a concrete example and say nothing about the missing number. A note on missing evidence belongs only in sourceQuery with needsSource set to true. This overrides every other line in this prompt that asks you to say evidence is unavailable, weak or limited, including the product identity, the research block and the research citation rules: in a case, that note goes only in sourceQuery.`;
 
 /** Rules for every sentence the speaker says out loud. */
-const SPOKEN_TEXT_RULES = `=== SPOKEN TEXT RULES (every speaker) ===
+export const SPOKEN_TEXT_RULES = `=== SPOKEN TEXT RULES (every speaker) ===
 
 These rules hold for every role, in every field the speaker says out loud: the opening, the thesis line, the arguments, the "If they say..." answers, the backing-up paragraphs, the reasons why we win and the closing line.
 - Never concede. No "We accept...", "That is a fair worry", "we agree", "we do not deny", "that cost is real", "It is true that..." or any other line that grants the other side's point. Push back straight away and say why their point does not hold.
@@ -17,7 +17,7 @@ These rules hold for every role, in every field the speaker says out loud: the o
 - Never mention the research or what it does not cover (see above).`;
 
 /** How a case sounds. */
-const WRITING_STYLE = `=== WRITING STYLE, Sound like a REAL debater ===
+export const WRITING_STYLE = `=== WRITING STYLE, Sound like a REAL debater ===
 
 DO:
 - Match the requested audience, length, and tone. Use familiar words for beginners and keep brief cases compact.
@@ -305,7 +305,7 @@ export function planCounts(input: Record<string, unknown>): { points: number; an
 }
 
 /** Spelled out, because a plan for the con side otherwise answered its own team's claims. */
-const sidesInstruction = (side: unknown) => side === "con"
+export const sidesInstruction = (side: unknown) => side === "con"
   ? "OUR SIDE is con: we argue AGAINST the motion. THE OTHER SIDE argues FOR it. Everything we say is a reason to vote the motion down."
   : "OUR SIDE is pro: we argue FOR the motion. THE OTHER SIDE argues AGAINST it. Everything we say is a reason to vote the motion through.";
 
@@ -331,7 +331,7 @@ const planLines = (claims: PlannedClaim[], ours: string) => claims.map((claim, i
 
 const FACTS_AS_PLANNED = "State each fact as the plan gives it, naming the source and year in the sentence: same figure, same people and place, no stronger. Do not add a cause, a result or a group of people it does not give. Add another fact only when the attached research states the result itself. sources lists every source you name, with its link from the research.";
 
-const WRITTEN_IN: Record<string, string> = {
+export const WRITTEN_IN: Record<string, string> = {
   hu: `Write every field in Hungarian from its first word, the opening too, whatever language the research and this request are in. The motion is "az indítvány".`,
   es: `Write every field in Spanish from its first word, the opening too, whatever language the research and this request are in. The motion is "la moción".`,
 };
