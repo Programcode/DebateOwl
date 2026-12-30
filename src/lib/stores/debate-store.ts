@@ -186,14 +186,15 @@ export const useDebateStore = create<DebateState>()(
           .single();
         if (error || !data) throw new Error(error?.message ?? 'Could not create debate');
         const debate = fromRow(data as DebateRow);
-        await setCurrentPointer(userId, debate.id);
         debateWrites += 1;
+        // Listed before it is made current: if that fails, trying again must not start a second one.
         set((state) => ({
           ownerUserId: userId,
           debates: sortDebates([debate, ...state.debates.filter((item) => item.id !== debate.id)]),
-          currentDebateId: debate.id,
-          oneOff: false,
         }));
+        await setCurrentPointer(userId, debate.id);
+        debateWrites += 1;
+        set({ currentDebateId: debate.id, oneOff: false });
         return debate;
       },
 
