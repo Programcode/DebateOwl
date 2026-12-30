@@ -352,6 +352,44 @@ export async function exaGetContents(
   }
 }
 
+/**
+ * Reads the pages a case already cites again, in one call, so a new section can
+ * use their text. The links come from the browser, so only a page Exa returns
+ * counts as verified. A slow or failed read returns nothing, and the caller
+ * searches instead.
+ */
+export async function rereadPages(claim: string, urls: string[], deps: Pick<ResearchDeps, "signal" | "onExaUsage">, locale?: ResearchLocale): Promise<ResearchContext> {
+  const context = emptyResearchContext();
+  const apiKey = Deno.env.get("EXA_API_KEY");
+  if (!apiKey || urls.length === 0) return context;
+  const usage = exaUsageReporter("contents", deps.onExaUsage);
+  try {
+    throwIfAborted(deps.signal);
+    usage.sent();
+    const { response, data } = await fetchJsonWithTimeout<{ results?: unknown }>("https://api.exa.ai/contents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": apiKey },
+      body: JSON.stringify({ urls, text: { maxCharacters: MAX_FETCHED_PAGE_CHARS } }),
+    }, 5_000, deps.signal);
+    usage.response(response.ok, data);
+    const results = response.ok && Array.isArray(data?.results) ? data.results as Array<{ title?: string; url?: string; text?: string; publishedDate?: string }> : [];
+    const pages = results
+      .filter((page) => typeof page?.url === "string" && typeof page.text === "string" && page.text.trim())
+      .map((page) => ({ title: page.title, url: page.url, content: page.text, publishedDate: page.publishedDate }));
+    context.rankedResults = rankSearchResults(pages, claim, "any", locale);
+    for (const result of context.rankedResults) {
+      const url = result.url!;
+      context.readContent.push({ url, title: result.title || sourceTitleFromUrl(url), content: result.content!, result });
+      context.verifiedUrls.add(url);
+    }
+  } catch (err) {
+    usage.unsettled();
+    if (deps.signal?.aborted) throw err;
+    console.warn(`[EXA] Page read failed urlCount=${urls.length}`);
+  }
+  return context;
+}
+
 // ============== DEEP RESEARCH ==============
 
 const QUERY_GENERATION_PROMPT = `You are a research assistant. Based on the initial claim and search results so far, generate 2-3 follow-up search queries to find more specific evidence.

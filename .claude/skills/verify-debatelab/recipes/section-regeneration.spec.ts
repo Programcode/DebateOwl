@@ -48,3 +48,23 @@ test("section-short: an opening or a closing line is written alone, and a failed
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByText(`${MARK} new closing line`)).toBeVisible();
 });
+
+test("section-sourced: why we win and backing up are written alone, in as many parts as before", async ({ signedIn: page, evidence }) => {
+  test.skip(LIVE, "Asserts on the fake provider's text");
+  await startDebate(page, "This House would make public transport free at the point of use");
+  await page.goto("/app/generate");
+  const generateCalls = async () => (await providerCalls()).filter((call) => call.feature === "generate").length;
+  for (const [role, section, text] of [[/R2/, "Backing up our case", "new backing up"], [/Conclusor/, "Why we win", "new reason"]] as const) {
+    await page.getByRole("combobox", { name: "Speaker role" }).click();
+    await page.getByRole("option", { name: role }).click();
+    await page.getByRole("button", { name: "Generate debate case" }).click();
+    const regenerate = page.getByRole("button", { name: `Regenerate ${section}`, exact: true });
+    await expect(regenerate).toBeEnabled({ timeout: AI_TIMEOUT });
+    const before = await generateCalls();
+    await regenerate.click();
+    await expect(page.getByText(`${MARK} ${text} 1`)).toBeVisible({ timeout: AI_TIMEOUT });
+    await expect(page.getByText(`${MARK} ${text} 2`)).toBeVisible();
+    expect(await generateCalls() - before, `calls for ${section}`).toBe(1);
+    await evidence.shot(`new-${section.toLowerCase().replaceAll(" ", "-")}`);
+  }
+});

@@ -1,9 +1,9 @@
-// "Regenerate" on an opening or a closing line: only that section is written,
+// "Regenerate" on a short section: only that section is written,
 // and whatever goes wrong ends in the whole case the student got before.
 
 for (const [key, value] of Object.entries({ SUPABASE_URL: "https://supabase.test", SUPABASE_ANON_KEY: "test", SUPABASE_SERVICE_ROLE_KEY: "test", SPARRING_INTEGRITY_SECRET: "test", OPENROUTER_API_KEY: "test", EXA_API_KEY: "test" })) Deno.env.set(key, value);
 const { handleRequest } = await import("./index.ts");
-const { readCaseSection } = await import("./case-section.ts");
+const { readCaseSection, shapeSection } = await import("./case-section.ts");
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -30,7 +30,8 @@ async function send(requestInput: Record<string, unknown>, reply: Record<string,
     const url = new URL(target instanceof Request ? target.url : String(target));
     if (url.hostname === "api.exa.ai") {
       seen.exa++;
-      return json({ results: [], costDollars: { total: 0.003 } });
+      const { urls = [] } = JSON.parse(String(init?.body)) as { urls?: string[] };
+      return json({ results: urls.map((page) => ({ url: page, title: "Public transport study", text: "Free public transport raised ridership by 14 percent in 2025." })), costDollars: { total: 0.003 } });
     }
     if (url.hostname === "openrouter.ai") {
       const body = String(init?.body);
@@ -78,6 +79,8 @@ Deno.test("a failed, empty or unusable section gives the whole case as before, f
     ["provider down", input("closing"), 400, 1],
     ["empty line", input("closing"), { closingLine: "  " }, 1],
     ["opening without a roadmap", input("opening"), { opening: { hook: "Only a hook" } }, 1],
+    ["a reason missing", input("whyWeWin"), { whyWeWin: [] }, 1],
+    ["nothing to back up", input("reinforce"), {}, 0],
     ["unknown section", input("everything"), {}, 0],
     ["no case", input("closing", null), {}, 0],
     ["case too long", input("closing", { ...CASE, closingLine: "x".repeat(40_001) }), {}, 0],
@@ -89,6 +92,23 @@ Deno.test("a failed, empty or unusable section gives the whole case as before, f
     assert(!wholes[0].includes("Old reason."), `${what}: the kept case reached the whole case's prompt`);
     assert(rows.length === sectionCalls + 1, `${what}: ${rows.length} usage rows`);
   }
+});
+
+Deno.test("why we win cites only pages that were read, and the case's own pages are read again", async () => {
+  const { status, body, quota, sections, wholes } = await send(input("whyWeWin", { ...CASE, pages: ["https://a.test/1", "file:///etc/passwd"] }), {
+    whyWeWin: ["New reason."],
+    sources: [{ org: "UITP", year: "2025", claim: "ridership", url: "https://a.test/1" }, { org: "Made up", claim: "x", url: "https://invented.test/x" }],
+  });
+  assert(status === 200 && quota === 1 && sections.length === 1 && wholes.length === 0, `not one call: ${status} ${sections.length} ${wholes.length}`);
+  assert(body.output.whyWeWin[0] === "New reason." && body.output.sources.length === 1 && body.output.sources[0].url === "https://a.test/1", `an unread page was cited: ${JSON.stringify(body.output)}`);
+  assert(sections[0].includes("raised ridership by 14 percent") && !sections[0].includes("/etc/passwd"), "the case's page was not read, or an unread link reached the prompt");
+});
+
+Deno.test("backing up keeps the names the answers point at", () => {
+  const request = readCaseSection(input("reinforce", { ...CASE, reinforce: [{ argument: "Our first argument: fares", text: "old" }] }));
+  assert(request?.count === 1, "the size is not the case's");
+  const shaped = shapeSection({ reinforce: [{ argument: "Our first argument: parks", text: "new" }] }, request) as { reinforce: Array<{ argument: string }> };
+  assert(shaped.reinforce[0].argument === "Our first argument: fares", "the argument was renamed");
 });
 
 Deno.test("the kept case decides the speaker, and its text cannot close its block", async () => {
