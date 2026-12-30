@@ -1387,7 +1387,7 @@ export const useSessionStore = create<SessionState>()(
     }),
     {
       name: 'debate-trainer-storage',
-      storage: resilientLocalStorage(),
+      storage: resilientLocalStorage(['generateForm', 'attackForm', 'brainstormForm', 'factoidsForm'] satisfies Array<keyof SessionState>),
       // v1 scopes saved work and sources to debates. Drop lists persisted by
       // older clients: the server replaces them on hydrate, and keeping them
       // would resurrect purged legacy rows and debate-less sources.
