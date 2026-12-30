@@ -24,7 +24,7 @@ import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features
 import { workspaceRouteState } from '@/lib/workspace/tool-context';
 import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
-import { activeDebateId } from '@/lib/stores/debate-store';
+import { activeDebateId, useDebateStore } from '@/lib/stores/debate-store';
 
 const critiqueTitle = (critique: AttackOutput, text: string) => (critique.overallAssessment?.summary || text || 'Attack').slice(0, 80);
 
@@ -52,6 +52,7 @@ export default function AttackPage() {
   // The critique that a later run, for different text, failed or was refused to replace.
   const [staleCritique, setStaleCritique] = useState<object | null>(null);
   // Only that exact critique is labelled; one reopened from History is not.
+  const motion = useDebateStore((state) => state.oneOff ? undefined : state.debates.find((debate) => debate.id === state.currentDebateId)?.motion);
   const { saved, saving, save } = useSaveResult('attack', attackResult);
   const critiqueIsStale = staleCritique !== null && staleCritique === attackResult;
 
@@ -138,6 +139,7 @@ export default function AttackPage() {
                 )}
                 <AttackResults
                   result={attackResult}
+                  motion={motion}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
                   onSave={() => void save(critiqueTitle(attackResult, attackForm?.caseText ?? ''), workspace.context ? null : activeDebateId())}

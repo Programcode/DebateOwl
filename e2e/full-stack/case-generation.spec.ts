@@ -123,6 +123,47 @@ test("regenerating a section of a reopened case keeps its speaker and updates th
   await expect.poll(async () => (await saved())[0].output.whyWeWin[0]).toBe("OLD reason one");
 });
 
+test("a long case prints in full: every word is inside the page and the file is named after the motion", async ({ signedIn: page, user }) => {
+  const longMotion = "This House would replace every written school exam with continuous assessment by teachers the pupils already know: homework, projects and oral presentations";
+  await startDebate(page, longMotion);
+  const words = (name: string, count: number) => Array.from({ length: count }, (_, index) => `${name}${index + 1}`).join(" ");
+  await admin.from("cases").insert({
+    user_id: await user.userId(),
+    debate_id: (await admin.from("debates").select("id").eq("user_id", await user.userId()).single()).data!.id,
+    side: "pro",
+    title: longMotion,
+    input: {},
+    output: {
+      opening: { hook: "Hook." },
+      caseStructure: { thesis: "Roadmap." },
+      contentions: [{ id: "1", title: "Long", claim: "Point.", reasoning: words("explain", 900), evidence: "Evidence.", impact: "Impact." }],
+      counters: [{ targetArgument: words("claim", 40), counterpoint: "Answer." }],
+      metadata: { side: "pro", format: "custom", motion: longMotion, generatedAt: new Date().toISOString() },
+    },
+  });
+  await page.goto("/app/history");
+  await page.getByRole("button", { name: /^Open/ }).first().click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^This House would replace every written school exam.* - Case, In favor\.pdf$/);
+
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdf = await getDocument({ data: new Uint8Array(await readFile((await file.path())!)) }).promise;
+  const inside: string[] = [];
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const sheet = await pdf.getPage(number);
+    const { width } = sheet.getViewport({ scale: 1 });
+    for (const item of (await sheet.getTextContent()).items) {
+      if ("str" in item && item.transform[4] >= 0 && item.transform[4] + item.width <= width && item.transform[5] >= 0) inside.push(item.str);
+    }
+  }
+  const text = inside.join(" ").replace(/\s+/g, " ");
+  expect(text).toContain("explain900");
+  expect(text).toContain("claim40");
+  expect(text).toContain("projects and oral presentations");
+});
+
 test("a generated case exports to PDF and DOCX files", async ({ signedIn: page }) => {
   await startDebate(page, motion);
   await page.goto("/app/generate");

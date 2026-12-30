@@ -7,23 +7,22 @@ import { Button } from '@/components/ui/button';
 import { GoogleDriveAuthModal } from '@/components/features/export/GoogleDriveAuthModal';
 import { useFileExport } from '@/components/features/export/use-file-export';
 import GoogleDocsIcon from '@/components/icons/GoogleDocsIcon';
-import type { GoogleDocsExportResult } from '@/lib/export-utils';
+import { CopyResultButton } from '@/components/features/tools/result-actions';
+import { documentText, type ExportDocument, type ExportTool } from '@/lib/export/document';
 import { openExternalUrl } from '@/lib/native';
 import { cn } from '@/lib/utils';
 
 interface ExportToolbarProps {
-  /** Builds and saves the file; false means it failed. */
-  pdf: () => Promise<boolean>;
-  docx: () => Promise<boolean>;
-  googleDocs: () => Promise<GoogleDocsExportResult>;
+  tool: Exclude<ExportTool, 'sparring'>;
+  result: object;
+  /** The result as a document, for the clipboard, PDF and Word. */
+  document: () => ExportDocument;
   onDiscuss?: () => void;
   discussLabel?: string;
-  /** Buttons that appear on the export row, between the EXPORT tag and PDF/DOCX/Google Docs (e.g. Clipboard). */
-  extraExports?: ReactNode;
   /** Buttons that appear on the top row (Save, Discuss, Flowcharts, Undo, etc.). */
   secondaryActions?: ReactNode;
   /**
-   * Rows that wrap fill evenly. On a phone both rows stretch into pairs and the EXPORT tag takes its
+   * Rows that wrap fill evenly. On a phone both rows stretch into pairs and the export label takes its
    * own line; wider, a row that needs two lines splits its buttons evenly (3+2, 3+3) and stretches them.
    */
   evenRows?: boolean;
@@ -63,7 +62,7 @@ function balancedSplit(widths: number[], room: number, gap: number): number[][] 
 
 // From 640px up, a row that fits stays one natural line. One that wraps is cut into balanced lines,
 // and each line's items grow in proportion to their labels until the line is full. An item marked
-// data-row-fixed (the EXPORT tag) keeps its own width. Phones keep the CSS pairs above.
+// data-row-fixed (the export label) keeps its own width. Phones keep the CSS pairs above.
 function useBalancedRow(ref: RefObject<HTMLDivElement>, enabled: boolean) {
   useLayoutEffect(() => {
     const row = ref.current;
@@ -100,7 +99,7 @@ function useBalancedRow(ref: RefObject<HTMLDivElement>, enabled: boolean) {
     const observer = new ResizeObserver(layout);
     observer.observe(row);
     wide.addEventListener('change', layout);
-    void document.fonts?.ready.then(layout);
+    void window.document.fonts?.ready.then(layout);
     return () => { live = false; observer.disconnect(); wide.removeEventListener('change', layout); reset(); };
   });
 }
@@ -108,20 +107,19 @@ function useBalancedRow(ref: RefObject<HTMLDivElement>, enabled: boolean) {
 // Unified export bar used by every feature's results view.
 // Two explicit rows, both left-aligned:
 //   Row 1 (top):    secondary actions — Save, Discuss, Flowcharts, Undo
-//   Row 2 (bottom): EXPORT tag, extra export buttons (e.g. Clipboard), PDF, DOCX, Google Docs
+//   Row 2 (bottom): export label, Clipboard, PDF, DOCX, Google Docs
 // Layout chosen by user 2026-05-27; see feedback-exports memory.
 export function ExportToolbar({
-  pdf,
-  docx,
-  googleDocs,
+  tool,
+  result,
+  document: buildDocument,
   onDiscuss,
   discussLabel,
-  extraExports,
   secondaryActions,
   evenRows = false,
 }: ExportToolbarProps) {
   const { t } = useTranslation();
-  const exportFile = useFileExport();
+  const { exportFile, exporting } = useFileExport();
   const [isExportingGDocs, setIsExportingGDocs] = useState(false);
   const [showDriveAuth, setShowDriveAuth] = useState(false);
   const topRow = useRef<HTMLDivElement>(null);
@@ -129,23 +127,22 @@ export function ExportToolbar({
   useBalancedRow(topRow, evenRows);
   useBalancedRow(exportRow, evenRows);
 
-  const exportToGoogleDocs = async () => {
+  const saveToGoogleDocs = async () => {
     const failed = () => toast.error(t('export.failed', { format: 'Google Docs' }));
     setIsExportingGDocs(true);
     try {
-      const { success, documentUrl, requiresReauth, error } = await googleDocs();
-      if (success && documentUrl) {
+      const { exportToGoogleDocs, DriveAccessError } = await import('@/lib/export/google-docs');
+      try {
+        const documentUrl = await exportToGoogleDocs(tool, result);
         const openDocument = (): void => void openExternalUrl(documentUrl, { newWindow: true }).catch(failed);
         toast.success(t('export.done', { format: 'Google Docs' }), { action: { label: t('export.open'), onClick: openDocument } });
         openDocument();
-      } else if (requiresReauth) {
+      } catch (error) {
+        if (!(error instanceof DriveAccessError)) throw error;
         setShowDriveAuth(true);
-      } else if (error) {
-        toast.error(error);
-      } else {
-        failed();
       }
-    } catch {
+    } catch (error) {
+      console.error('Failed to export to Google Docs:', error);
       failed();
     } finally {
       setIsExportingGDocs(false);
@@ -155,7 +152,7 @@ export function ExportToolbar({
   const hasSecondaryActions = Children.toArray(secondaryActions).filter(Boolean).length > 0;
   const hasTopRow = hasSecondaryActions || !!onDiscuss;
   const exportTag = (
-    <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
+    <span className="text-sm font-medium text-muted-foreground">
       {t('common.export', 'Export')}
     </span>
   );
@@ -176,20 +173,20 @@ export function ExportToolbar({
       )}
       <div ref={exportRow} className={cn('flex w-full flex-wrap items-center justify-start gap-2', evenRows && EVEN_ROW)}>
         {evenRows ? <div data-row-fixed className="flex max-sm:basis-full!">{exportTag}</div> : exportTag}
-        {extraExports}
-        <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => void exportFile('PDF', pdf)}>
-          <FileText className="mr-2 h-4 w-4" />
+        <CopyResultButton getText={() => documentText(buildDocument())} />
+        <Button variant="outline" size="sm" className="whitespace-nowrap" disabled={exporting !== null} onClick={() => void exportFile('PDF', buildDocument)}>
+          {exporting === 'PDF' ? <LoadingSpinner size="sm" className="mr-2" /> : <FileText className="mr-2 h-4 w-4" />}
           {t('common.pdf', 'PDF')}
         </Button>
-        <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => void exportFile('DOCX', docx)}>
-          <FileDown className="mr-2 h-4 w-4" />
+        <Button variant="outline" size="sm" className="whitespace-nowrap" disabled={exporting !== null} onClick={() => void exportFile('DOCX', buildDocument)}>
+          {exporting === 'DOCX' ? <LoadingSpinner size="sm" className="mr-2" /> : <FileDown className="mr-2 h-4 w-4" />}
           {t('common.docx', 'DOCX')}
         </Button>
         <Button
           variant="outline"
           size="sm"
           className="whitespace-nowrap"
-          onClick={() => void exportToGoogleDocs()}
+          onClick={() => void saveToGoogleDocs()}
           disabled={isExportingGDocs}
         >
           {isExportingGDocs ? (

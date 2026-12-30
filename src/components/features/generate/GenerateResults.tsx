@@ -8,9 +8,9 @@ import type { GenerateOutput } from '@/lib/ai/schemas/generate';
 import { readCase, sourceLabel, type CaseArgument } from '@debatelab/core/ai/case-view';
 import { formatDecimal, formatEuropeanDateTime } from '@/lib/date-format';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
+import { caseDocument } from '@/lib/export/document';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
-import { CopyResultButton, SaveResultAction } from '@/components/features/tools/result-actions';
-import { caseText } from '@/components/features/tools/result-text';
+import { SaveResultAction } from '@/components/features/tools/result-actions';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
 import type { DiscoveredSource } from '@/lib/ai/client';
 
@@ -154,10 +154,9 @@ export function GenerateResults({ result, discoveredSources, onRegenerateSection
         actions={(
         <div data-tour="export-section" className="w-full">
           <ExportToolbar
-            pdf={async () => (await import('@/lib/pdf-export-utils')).exportCaseToPdf(result)}
-            docx={async () => (await import('@/lib/export-utils')).exportCaseToDocx(result)}
-            googleDocs={async () => (await import('@/lib/export-utils')).exportCaseToGoogleDocs(result)}
-            extraExports={<CopyResultButton getText={() => caseText(result, t)} />}
+            tool="generate"
+            result={result}
+            document={() => caseDocument(result)}
             evenRows
             secondaryActions={(onSave || saved || onDiscuss || onImportFlowchart || onUndo || onPracticeCrossfire) ? (
               // What happens to this case first (keep it, undo a change), then where to take it next.

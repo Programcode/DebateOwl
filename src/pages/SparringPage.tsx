@@ -4,6 +4,7 @@ import { useOnlineStatus } from '@/hooks/use-online-status';
 import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSparringStore } from '@/lib/stores/sparring-store';
+import { sparringDocument } from '@/lib/export/document';
 import { useFileExport } from '@/components/features/export/use-file-export';
 import { useSettingsStore } from '@/lib/stores/settings-store';
 import { AIError, generateSparringTurn, isAISubscriptionError, isInvalidOutputError, judgeSparringSession } from '@/lib/ai/client';
@@ -60,7 +61,7 @@ export default function SparringPage() {
   const workspace = useWorkspaceToolScope('sparring');
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
   const { t } = useTranslation();
-  const exportFile = useFileExport();
+  const { exportFile } = useFileExport();
   const navigate = useNavigate();
   const location = useLocation();
   const subError = useSubscriptionError('sparring');
@@ -440,8 +441,8 @@ export default function SparringPage() {
           session={session}
           scorecard={session.scorecard}
           onRestart={handleRestart}
-          onExport={() => void exportFile('DOCX', async () => (await import('@/lib/export-utils')).exportSparringToDocx(session))}
-          onExportPdf={() => void exportFile('PDF', async () => (await import('@/lib/pdf-export-utils')).exportSparringToPdf(session))}
+          onExport={() => void exportFile('DOCX', () => sparringDocument(session))}
+          onExportPdf={() => void exportFile('PDF', () => sparringDocument(session))}
         />
       </div>
     );

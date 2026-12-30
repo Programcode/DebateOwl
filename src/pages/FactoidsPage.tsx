@@ -135,6 +135,7 @@ export default function FactoidsPage() {
               <div key="factoids-results">
                 <FactoidsResults
                   result={factoidsResult}
+                  motion={lastInput.current?.claim || factoidsForm?.claim}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
                   onSave={() => void save(lastInput.current?.claim || factoidsForm?.claim || t('generatedArtifacts.factoidsTitle'), workspace.context ? null : activeDebateId())}
