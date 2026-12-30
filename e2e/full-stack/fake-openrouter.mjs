@@ -105,7 +105,8 @@ const r2Answer = (index) => ({
 });
 
 // A case on Claude Haiku at low effort is planned, then written in parts by
-// writers that each return only their own (supabase/functions/ai/planned-case.ts).
+// writers that each return only their own (supabase/functions/ai/planned-case.ts
+// and r2-planned-case.ts).
 const casePlan = (user) => {
   const rows = (kind) => Array.from({ length: Number(new RegExp(`- ${kind}: exactly (\\d+)`).exec(user)?.[1] ?? 3) }, (_, index) => [
     `Free transit ${kind} ${index + 1}`,
@@ -118,8 +119,10 @@ const casePlan = (user) => {
 const casePart = (user) => {
   const sources = [{ org: "UITP", year: "2024", claim: "Ridership rose after fares were removed", url: "https://www.uitp.org/free-fares-2024" }];
   const answers = /Write exactly (\d+) counters/.exec(user)?.[1];
-  if (answers) return { counters: Array.from({ length: Number(answers) }, (_, index) => counter(index)), sources };
+  const r2 = /^Role: r2$/m.test(user);
+  if (answers) return { counters: Array.from({ length: Number(answers) }, (_, index) => (r2 ? r2Answer(index) : counter(index))), sources };
   const all = generate(user);
+  if (r2) return { ...all, counters: [] };
   // The planned arguments this writer was given, by their number in the plan.
   const own = [...user.matchAll(/^\d+\. Free transit points (\d+)$/gm)].map((match) => contention(Number(match[1]) - 1));
   if (!user.includes("the opening, the closing line")) return { contentions: own, sources };
@@ -131,7 +134,7 @@ const casePart = (user) => {
 // theirs, and the Conclusor brings reasons why we win. Neither R2 nor the
 // Conclusor brings new arguments.
 const generate = (user) => {
-  // R2 is planned, then written in parts (supabase/functions/ai/r2-case.ts).
+  // On other models R2 is planned, then written in parts (supabase/functions/ai/r2-case.ts).
   const planCount = /PLANNING STEP[\s\S]*?theirClaims: exactly (\d+)/.exec(user)?.[1];
   if (planCount) {
     return {

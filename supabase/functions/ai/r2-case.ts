@@ -154,7 +154,7 @@ export async function writeCaseParts(parts: CasePart[], signal: AbortSignal, str
     : record(result.reason)?.usage as NormalizedUsage | undefined);
   const usage = mergeNormalizedUsage([planUsage, ...partUsage]);
   if (firstFailure) {
-    const completed = mergeNormalizedUsage([planUsage, ...settled.map((result) => result.status === "fulfilled" ? result.value.usage : undefined)]);
+    const completed = mergeNormalizedUsage([planUsage, ...settled.map((result) => result.status === "fulfilled" ? result.value.usage : record(result.reason)?.completedUsage as NormalizedUsage | undefined)]);
     throw withUsage(firstFailure.error, usage, completed);
   }
   stream?.finished?.();
