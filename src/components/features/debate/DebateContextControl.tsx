@@ -98,7 +98,9 @@ export function DebateContextControl({ feature, side, includeSources = true, deb
         {t('debateContext.review', 'Review')}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md">
+        {/* On phones Vaul puts a block twice the sheet's height below it, to fill the gap when it is pulled up.
+            This sheet scrolls itself, so there the block would cover the rows after the first screen. */}
+        <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 after:hidden sm:max-w-md">
           <DebateContextReview
             plan={plan}
             motion={debate?.id === debateId ? debate.motion : undefined}
