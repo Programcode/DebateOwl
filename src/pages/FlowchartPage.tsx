@@ -233,7 +233,7 @@ function CustomNode({ data }: { data: FlowNodeData }) {
             <Handle type="target" position={Position.Top} className={HANDLE_CLASS} />
             <div className="flex items-center gap-2 mb-1">
                 {nodeIcons[data.type]}
-                <Badge variant="secondary" className="text-xs uppercase border-current bg-transparent text-inherit hover:bg-transparent">
+                <Badge variant="secondary" className="text-xs border-current bg-transparent text-inherit hover:bg-transparent">
                     {t(typeLabelKey)}
                 </Badge>
             </div>

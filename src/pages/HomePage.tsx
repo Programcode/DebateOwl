@@ -78,7 +78,7 @@ function CurrentDebateSummary({ t }: { t: TFunction }) {
     <Card className="mb-6 border-brand-tint-border bg-brand-tint" data-testid="home-current-debate" data-tour="current-debate">
       <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="text-xs font-extrabold uppercase tracking-[0.08em] text-primary">{t('nav.currentDebate', 'Current debate')}</p>
+          <p className="text-sm font-semibold text-primary">{t('nav.currentDebate', 'Current debate')}</p>
           <p className="wrap-break-word font-display text-xl font-[600] leading-snug text-heading">{debate.motion}</p>
           <p className="text-sm text-muted-foreground">
             {t('debate.lastActivity', { when: formatRelativeDate(debate.lastActivityAt), defaultValue: 'Last activity {{when}}' })}
@@ -101,7 +101,7 @@ export default function HomePage() {
   return (
     <div className="container px-4 py-8">
       {/* The header, current debate, tool groups and utilities follow each other in. */}
-      <div className="enter-stagger mx-auto min-h-[72vh] max-w-5xl">
+      <div className="enter-stagger mx-auto min-h-[72vh] max-w-6xl">
         <PageHeader title={t('home.heading', 'What are you working on?')} />
 
         <CurrentDebateSummary t={t} />

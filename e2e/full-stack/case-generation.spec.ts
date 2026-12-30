@@ -16,7 +16,7 @@ test("a signed-in user generates a case grounded in a saved Library source", asy
   await page.getByRole("textbox", { name: "Content", exact: true })
     .fill(`${marker} Tallinn ridership rose 14 percent after fares were removed. ${"Detailed ridership evidence. ".repeat(9_000)}`);
   await page.getByRole("button", { name: "Save to Library" }).click();
-  await expect(page.getByText("Grounding active")).toBeVisible();
+  await expect(page.getByText("Used by the AI")).toBeVisible();
 
   const userId = await user.userId();
   const { data: sources } = await admin.from("sources").select("id,is_active").eq("user_id", userId);

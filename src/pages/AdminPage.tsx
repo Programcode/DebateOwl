@@ -319,7 +319,7 @@ function DemoAccessPanel({ codes, loading, error, onCreate, onDisable, onReset }
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[860px] text-left text-sm">
                                 <caption className="sr-only">{t('admin.tableCaption')}</caption>
-                                <thead className="border-b text-xs uppercase tracking-wide text-muted-foreground">
+                                <thead className="border-b text-xs text-muted-foreground">
                                     <tr>
                                         <th className="px-3 py-3 font-medium">{t('admin.assignedEmail')}</th>
                                         <th className="px-3 py-3 font-medium">{t('admin.label')}</th>

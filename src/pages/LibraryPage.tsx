@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useTranslation } from 'react-i18next';
 import { DebateRequiredError, DuplicateSourceError, isPendingSource, useSessionStore, type Source } from '@/lib/stores/session-store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -713,34 +714,33 @@ export default function LibraryPage() {
 
   return (
     <div className="container py-8 px-4">
-      <div className="max-w-5xl mx-auto">
-        <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-          <div>
-            <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground">{t('libraryPage.title')}</h1>
-            {currentDebate ? (
-              <>
-                <p className="mt-2 text-sm text-muted-foreground" data-testid="library-debate">
-                  {t('debate.librarySources', 'Sources for')}{' '}
-                  <span className="wrap-break-word font-medium text-foreground">{currentDebate.motion}</span>{' '}
-                  <Button variant="link" size="sm" className="h-auto p-0" onClick={() => openDebateDialog('switch')}>{t('debate.change', 'Change')}</Button>
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t('libraryPage.summary', {
-                    sources: t('libraryPage.sourceCount', { count: sourceLibrary.length }),
-                    active: t('libraryPage.activeCount', { count: activeSourceCount }),
-                    folders: t('libraryPage.folderCount', { count: folders.length }),
-                  })}
-                </p>
-              </>
-            ) : (
-              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3 text-sm" data-testid="library-debate">
-                <span className="text-muted-foreground">{t('debate.libraryNeedsDebate', 'Select or create a debate before adding or importing sources.')}</span>
-                <Button size="sm" onClick={() => openDebateDialog('create')}>{t('debate.startDebate', 'Start debate')}</Button>
-                <Button size="sm" variant="outline" onClick={() => openDebateDialog('switch')}>{t('debate.switch', 'Switch debate')}</Button>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
+      <div className="max-w-6xl mx-auto">
+        <PageHeader
+          title={t('libraryPage.title')}
+          meta={currentDebate ? (
+            <>
+              <p data-testid="library-debate">
+                {t('debate.librarySources', 'Sources for')}{' '}
+                <span className="wrap-break-word font-medium text-foreground">{currentDebate.motion}</span>{' '}
+                <Button variant="link" size="sm" className="h-auto p-0" onClick={() => openDebateDialog('switch')}>{t('debate.change', 'Change')}</Button>
+              </p>
+              <p className="mt-1">
+                {t('libraryPage.summary', {
+                  sources: t('libraryPage.sourceCount', { count: sourceLibrary.length }),
+                  active: t('libraryPage.activeCount', { count: activeSourceCount }),
+                  folders: t('libraryPage.folderCount', { count: folders.length }),
+                })}
+              </p>
+            </>
+          ) : (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3" data-testid="library-debate">
+              <span>{t('debate.libraryNeedsDebate', 'Select or create a debate before adding or importing sources.')}</span>
+              <Button size="sm" onClick={() => openDebateDialog('create')}>{t('debate.startDebate', 'Start debate')}</Button>
+              <Button size="sm" variant="outline" onClick={() => openDebateDialog('switch')}>{t('debate.switch', 'Switch debate')}</Button>
+            </div>
+          )}
+          actions={(
+            <>
               <Button variant="outline" size="sm" disabled={!currentDebate} onClick={() => setIsAdding(!isAdding)}>
                 <Plus className="h-4 w-4 mr-1" /> {isAdding ? t('libraryPage.cancel') : t('libraryPage.addSource')}
               </Button>
@@ -818,8 +818,9 @@ export default function LibraryPage() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-          </div>
-        </div>
+            </>
+          )}
+        />
 
         {isAdding && currentDebate && (
           <Card className="mb-8 border-primary/20 bg-primary/5">
@@ -928,7 +929,7 @@ export default function LibraryPage() {
 
               <div className="flex items-center gap-3 pt-2">
                 <div className="h-px flex-1 bg-border" />
-                <span className="text-xs font-medium uppercase text-muted-foreground">{t('libraryPage.manualSource', 'Manual source')}</span>
+                <span className="text-xs font-medium text-muted-foreground">{t('libraryPage.manualSource', 'Manual source')}</span>
                 <div className="h-px flex-1 bg-border" />
               </div>
 

@@ -106,7 +106,7 @@ export default function CurrentDebatePage() {
 
   return (
     <div className="container px-4 py-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         <PageHeader
           className="mb-0"
           eyebrow={t('nav.currentDebate', 'Current debate')}
