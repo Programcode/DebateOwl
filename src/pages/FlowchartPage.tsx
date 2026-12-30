@@ -271,7 +271,7 @@ export default function FlowchartPage() {
         setPendingFlowchartData,
         saveFlowchart,
         savedFlowcharts: allSavedFlowcharts,
-        deleteSavedFlowchart,
+        deleteSaved,
         generateResult,
         generateResultDebateId,
         setFlowchartDraft,
@@ -525,7 +525,7 @@ export default function FlowchartPage() {
         if (deletingFlowchartIds.has(item.id)) return;
         setDeletingFlowchartIds((ids) => new Set(ids).add(item.id));
         try {
-            await deleteSavedFlowchart(item.id);
+            await deleteSaved('flowchart', item.id);
             toast(t('flowchart.deletedNamed', { title: item.title, defaultValue: 'Deleted {{title}}' }), {
                 action: {
                     label: t('common.undo', 'Undo'),

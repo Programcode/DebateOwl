@@ -108,7 +108,7 @@ test("regenerating a section of a reopened case keeps its speaker and updates th
   await page.getByLabel("Speaker role").click();
   await page.getByRole("option", { name: /First speaker|R1/ }).click();
   await page.goto("/app/history");
-  await page.getByRole("button", { name: "Load", exact: true }).first().click();
+  await page.getByRole("button", { name: /^Open/ }).first().click();
   await expect(page.getByText("OLD reason one")).toBeVisible();
   await page.getByRole("button", { name: "Regenerate Why we win" }).click();
 

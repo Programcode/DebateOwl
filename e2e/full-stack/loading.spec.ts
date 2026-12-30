@@ -26,21 +26,18 @@ test("a long chat history keeps its newest messages, and a failed load keeps wha
   await seedChat(user, "Old coaching", 1000, Date.now() - 3 * day);
   await seedChat(user, "Yesterday's coaching", 4, Date.now() - day);
 
-  const chats = async () => {
-    await page.goto("/app/history");
-    await page.getByRole("tab", { name: /Chats/ }).click();
-  };
+  const chats = () => page.goto("/app/history");
   await chats();
-  await expect(page.getByText(/^4 messages/)).toBeVisible();
-  await expect(page.getByText(/^1000 messages/)).toBeVisible();
+  await expect(page.getByText(/ 4 messages/)).toBeVisible();
+  await expect(page.getByText(/ 1000 messages/)).toBeVisible();
 
   await page.route("**/rest/v1/messages*", (route) => route.fulfill({ status: 503, body: "{}" }));
   await chats();
   // Wait for the load itself, so this does not pass on the copy shown before it.
-  await expect(page.getByText(/^4 messages/)).toBeVisible();
+  await expect(page.getByText(/ 4 messages/)).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(/^4 messages/)).toBeVisible();
-  await expect(page.getByText(/^0 messages/)).toHaveCount(0);
+  await expect(page.getByText(/ 4 messages/)).toBeVisible();
+  await expect(page.getByText(/ 0 messages/)).toHaveCount(0);
 });
 
 test("work saved while the page is still loading stays on screen", async ({ signedIn: page }) => {

@@ -101,6 +101,9 @@ const RESULT_TABLES = {
   crossfire: 'crossfires',
 } as const;
 
+/** Tables whose rows History can delete; a source goes through removeSource. */
+const SAVED_TABLES = { ...RESULT_TABLES, chat: 'chats', flowchart: 'flowcharts' } as const;
+
 const RESULT_LISTS = {
   case: 'savedCases',
   attack: 'savedAttacks',
@@ -197,7 +200,6 @@ export interface SessionState {
   setGenerateLoading: (loading: boolean) => void;
   setGenerateRegeneratingSection: (section: string | null) => void;
   saveCurrentCase: (title: string) => Promise<void>;
-  deleteSavedCase: (id: string) => Promise<void>;
   loadSavedCase: (id: string) => void;
 
   setAttackResult: (result: AttackOutput | null) => void;
@@ -230,11 +232,10 @@ export interface SessionState {
 
   recordResult: (kind: ResultKind, input: RecordResultInput) => Promise<string>;
   updateRecordedResult: (kind: ResultKind, id: string, output: unknown) => Promise<void>;
-  deleteRecordedResult: (kind: ResultKind, id: string) => Promise<void>;
+  deleteSaved: (kind: AttachKind, id: string) => Promise<void>;
   attachItem: (kind: AttachKind, id: string, debateId: string, side?: DebateSide) => Promise<void>;
   /** Records new Ask messages: into the loaded chat, or a new chat in `debateId`. */
   syncAskChat: (debateId: string | null) => Promise<void>;
-  deleteSavedFlowchart: (id: string) => Promise<void>;
 
   /**
    * Shows the source at once and saves it. `id` and `createdAt` are only for
@@ -1068,23 +1069,6 @@ export const useSessionStore = create<SessionState>()(
         const side = debateId ? output.metadata?.side ?? null : null;
         setCaseId(output, await recordResult('case', { title, input: {}, output, debateId, side }));
       },
-      deleteSavedCase: async (id) => {
-        const previous = get().savedCases;
-        const openCaseId = get().generateResultCaseId;
-        set({ savedCases: previous.filter((item) => item.id !== id), ...(openCaseId === id ? { generateResultCaseId: null } : {}) });
-        try {
-          const userId = await getUserId();
-          // A missing session must not report success for a row the server still has.
-          if (!userId) throw new Error('[SessionStore] Could not confirm the signed-in user to delete a case');
-          throwOnWriteError(
-            await ownRow(supabase.from('cases').delete(), userId, id),
-            'delete case',
-          );
-        } catch (error) {
-          set({ savedCases: previous, ...(openCaseId === id ? { generateResultCaseId: id } : {}) });
-          throw error;
-        }
-      },
       loadSavedCase: (id) => {
         const item = get().savedCases.find((c) => c.id === id);
         if (!item) return;
@@ -1229,16 +1213,19 @@ export const useSessionStore = create<SessionState>()(
         }) as Partial<SessionState>);
       },
 
-      deleteRecordedResult: async (kind, id) => {
+      deleteSaved: async (kind, id) => {
+        if (kind === 'source') return get().removeSource(id);
         const userId = await getUserId();
-        if (!userId) throw signInRequired('delete this result');
-        throwOnWriteError(
-          await ownRow(supabase.from(RESULT_TABLES[kind]).delete(), userId, id),
-          `delete ${kind}`,
-        );
-        const list = RESULT_LISTS[kind];
+        if (!userId) throw signInRequired('delete this');
+        throwOnWriteError(await ownRow(supabase.from(SAVED_TABLES[kind]).delete(), userId, id), `delete ${kind}`);
+        const list = ATTACH_LISTS[kind];
         set((state) => ({
-          [list]: (state[list] as SavedItem<unknown>[]).filter((item) => item.id !== id),
+          [list]: (state[list] as Array<{ id: string }>).filter((item) => item.id !== id),
+          // What is still open on its page is no longer saved: its Save makes a new row.
+          ...(state.generateResultCaseId === id ? { generateResultCaseId: null } : {}),
+          ...(state.askChatId === id ? { askChatId: null, askChatDebateId: null, askPersistedCount: 0 } : {}),
+          flowchartDrafts: Object.fromEntries(Object.entries(state.flowchartDrafts).map(([scope, draft]) =>
+            [scope, draft.saved?.id === id ? { ...draft, saved: null } : draft])),
         }) as Partial<SessionState>);
       },
 
@@ -1259,21 +1246,6 @@ export const useSessionStore = create<SessionState>()(
       },
 
       syncAskChat: (debateId) => queueAskSync(debateId),
-
-      deleteSavedFlowchart: async (id) => {
-        // Write first: the page offers Undo (a fresh save) only once the row is really gone.
-        // Signed out, charts are local only; signed in, a failed user lookup fails the delete
-        // instead of quietly skipping the server row.
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (session) {
-          const userId = await getUserId();
-          if (!userId) throw new Error('[SessionStore] Could not confirm the signed-in user to delete a flowchart');
-          const result = await ownRow(supabase.from('flowcharts').delete(), userId, id);
-          throwOnWriteError(result, 'delete flowchart');
-        }
-        set((state) => ({ savedFlowcharts: state.savedFlowcharts.filter((c) => c.id !== id) }));
-      },
 
       hydrateFromServer: async () => {
         if (restoredSessionsBlocked()) return;
