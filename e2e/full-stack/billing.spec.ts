@@ -73,6 +73,9 @@ test("a promo code redeemed in Settings restores AI access", async ({ signedIn: 
   if (error) throw error;
 
   try {
+    // Said before the student fills in a form that would be refused.
+    await page.goto("/app/generate");
+    await expect(page.getByTestId("trial-banner")).toContainText("Your free trial has ended");
     await brainstorm(page);
     await expect(page.getByRole("dialog").getByText("Your free trial has ended")).toBeVisible({ timeout: 30_000 });
     expect((await fake.requests()).filter((request) => request.feature === "brainstorm")).toEqual([]);

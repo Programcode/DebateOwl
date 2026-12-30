@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { stubSupabaseSession, setLocale } from './helpers/auth';
 
 const AUTH_ROUTES = [
@@ -48,4 +48,17 @@ test.describe('authed pages', { tag: '@smoke' }, () => {
       expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
     });
   }
+
+  test('a draft is kept when the page closes right after the last letter', async ({ page, context }) => {
+    const motion = (tab: Page) => tab.locator('#motion');
+    await page.goto('/app/generate');
+    await motion(page).fill('This House would ban homewor');
+    await motion(page).press('k');
+    await page.close();
+
+    const reopened = await context.newPage();
+    await stubSupabaseSession(reopened);
+    await reopened.goto('/app/generate');
+    await expect(motion(reopened)).toHaveValue('This House would ban homework');
+  });
 });

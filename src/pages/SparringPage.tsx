@@ -4,6 +4,7 @@ import { useOnlineStatus } from '@/hooks/use-online-status';
 import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSparringStore } from '@/lib/stores/sparring-store';
+import { sparringDocument } from '@/lib/export/document';
 import { useFileExport } from '@/components/features/export/use-file-export';
 import { useSettingsStore } from '@/lib/stores/settings-store';
 import { AIError, generateSparringTurn, isAISubscriptionError, isInvalidOutputError, judgeSparringSession } from '@/lib/ai/client';
@@ -60,7 +61,7 @@ export default function SparringPage() {
   const workspace = useWorkspaceToolScope('sparring');
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
   const { t } = useTranslation();
-  const exportFile = useFileExport();
+  const { exportFile } = useFileExport();
   const navigate = useNavigate();
   const location = useLocation();
   const subError = useSubscriptionError('sparring');
@@ -153,7 +154,7 @@ export default function SparringPage() {
   }, [isOnline]);
 
   useEffect(() => {
-    if (session?.id) window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (session?.id) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [session?.id]);
 
   // Follows the model picked in setup; getFeatureConfig alone never changes identity.
@@ -440,8 +441,8 @@ export default function SparringPage() {
           session={session}
           scorecard={session.scorecard}
           onRestart={handleRestart}
-          onExport={() => void exportFile('DOCX', async () => (await import('@/lib/export-utils')).exportSparringToDocx(session))}
-          onExportPdf={() => void exportFile('PDF', async () => (await import('@/lib/pdf-export-utils')).exportSparringToPdf(session))}
+          onExport={() => void exportFile('DOCX', () => sparringDocument(session))}
+          onExportPdf={() => void exportFile('PDF', () => sparringDocument(session))}
         />
       </div>
     );
@@ -455,11 +456,11 @@ export default function SparringPage() {
         <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', !isOnline && 'text-amber-600 dark:text-amber-400')}><CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />{t('sparring.round.draftSavedNotice', 'Drafts save in this tab')}</span>
       </div>
       {session.voice && !workspace.context && !voiceAvailability.available && (
-        <p data-testid="voice-unavailable" className="mx-auto mb-4 max-w-7xl text-xs leading-5 text-muted-foreground">
+        <p data-testid="voice-unavailable" className="mx-auto mb-4 max-w-6xl text-xs leading-5 text-muted-foreground">
           {voiceAvailability.reason === 'denied' ? t('voiceRound.unavailable.denied') : t('voiceRound.unavailable.unsupported')}
         </p>
       )}
-      {voiceActive && <OpponentVoiceBar className="mx-auto mb-4 max-w-7xl" />}
+      {voiceActive && <OpponentVoiceBar className="mx-auto mb-4 max-w-6xl" />}
       <SparringRound
         session={session}
         voice={voiceActive ? { language: outputLanguage } : null}

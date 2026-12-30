@@ -19,6 +19,7 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 import { useDebateMotionPrefill } from '@/components/features/debate/CurrentDebateStrip';
 import { useSessionStore } from '@/lib/stores/session-store';
+import { redrawnAlone } from '@/components/features/tools/redrawn-alone';
 import { useEffect } from 'react';
 import { ModelSelector } from '@/components/ModelSelector';
 import { DebateContextControl } from '@/components/features/debate/DebateContextControl';
@@ -31,9 +32,10 @@ interface BrainstormFormProps {
   debatePrefill?: boolean;
 }
 
-export function BrainstormForm({ onSubmit, isLoading, debatePrefill = true }: BrainstormFormProps) {
+export const BrainstormForm = redrawnAlone(function BrainstormForm({ onSubmit, isLoading, debatePrefill = true }: BrainstormFormProps) {
   const { t } = useTranslation();
-  const { brainstormForm, setBrainstormForm } = useSessionStore();
+  // Read, not followed: every letter changes the store, and following it would redraw the whole form.
+  const { brainstormForm, setBrainstormForm } = useSessionStore.getState();
 
   const { register, handleSubmit, setValue, getValues, watch, formState: { errors } } = useForm<BrainstormInput>({
     resolver: zodResolver(BrainstormInputSchema),
@@ -56,10 +58,11 @@ export function BrainstormForm({ onSubmit, isLoading, debatePrefill = true }: Br
 
   useDebateMotionPrefill(() => getValues('motion'), (motion) => setValue('motion', motion, { shouldValidate: true }), !debatePrefill);
 
-  const currentValues = watch();
+  const [side, outputMode] = watch(['side', 'outputMode']);
+  const currentValues = { side, outputMode };
 
   return (
-    <Card className="border-amber-500/20">
+    <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Motion Input */}
@@ -158,4 +161,4 @@ export function BrainstormForm({ onSubmit, isLoading, debatePrefill = true }: Br
       </CardContent>
     </Card>
   );
-}
+});

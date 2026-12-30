@@ -837,7 +837,12 @@ passes AA on every surface; buttons fill with --do-primary (#0A6FF0) and white t
 
   .motion-expand > * {
     min-height: 0;
-    overflow: hidden;
+    overflow: clip;
+  }
+
+  /* Open, it leaves room for the focus rings of the fields inside. */
+  .motion-expand[data-open='true'] > * {
+    overflow-clip-margin: 6px;
   }
 
   .native-safe-screen {

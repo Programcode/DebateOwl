@@ -72,7 +72,44 @@
     "pausePrep": "Detener preparación",
     "prepUsed": "Preparación agotada",
     "resetPrep": "Reiniciar ambas reservas de preparación",
-    "keyboardHint": "Haz clic en el cronómetro y usa Espacio para iniciar o pausar, R para reiniciar un discurso en pausa y las flechas para cambiar de discurso."
+    "keyboardHint": "Haz clic en el cronómetro y usa Espacio para iniciar o pausar, R para reiniciar un discurso en pausa y las flechas para cambiar de discurso.",
+    "school": {
+      "name": "Escolar 4-6-6-3",
+      "a": "A favor",
+      "b": "En contra",
+      "pi": {
+        "short": "A favor intro",
+        "label": "A favor: introducción"
+      },
+      "ci": {
+        "short": "En contra intro",
+        "label": "En contra: introducción"
+      },
+      "pr1": {
+        "short": "A favor R1",
+        "label": "A favor: primera refutación"
+      },
+      "cr1": {
+        "short": "En contra R1",
+        "label": "En contra: primera refutación"
+      },
+      "pr2": {
+        "short": "A favor R2",
+        "label": "A favor: segunda refutación"
+      },
+      "cr2": {
+        "short": "En contra R2",
+        "label": "En contra: segunda refutación"
+      },
+      "pc": {
+        "short": "A favor cierre",
+        "label": "A favor: conclusión"
+      },
+      "cc": {
+        "short": "En contra cierre",
+        "label": "En contra: conclusión"
+      }
+    }
   },
   "custom": {
     "open": "Crear un formato personalizado",

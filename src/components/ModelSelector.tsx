@@ -36,7 +36,7 @@ const reasoningOptions: { value: ReasoningEffort; labelKey: string; fallback: st
 export function ModelSelector({ feature, className, showLabel = false }: ModelSelectorProps) {
   const { t } = useTranslation();
   const { featureConfigs, setFeatureConfig } = useSettingsStore();
-  const { isPro, loading: subscriptionLoading } = useSubscription();
+  const { isPro } = useSubscription();
   const config = featureConfigs?.[feature];
   const selectedModel = allModels.find((model) => model.id === config?.model);
   const currentModel = selectedModel?.id ?? DEFAULT_MODEL;
@@ -45,9 +45,7 @@ export function ModelSelector({ feature, className, showLabel = false }: ModelSe
   const autoDescription = (id: string) => id === 'auto-fast'
     ? t('modelSelector.autoFastDescription')
     : t('modelSelector.autoProDescription');
-  const currentReasoning = !automatic && (isPro || subscriptionLoading) && config?.reasoningEffort && isReasoningEffort(config.reasoningEffort)
-    ? config.reasoningEffort
-    : 'low';
+  const currentReasoning = isReasoningEffort(config?.reasoningEffort) ? config.reasoningEffort : 'low';
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -97,34 +95,30 @@ export function ModelSelector({ feature, className, showLabel = false }: ModelSe
       {shownModel.isAuto && (
         <p data-testid="model-auto-description" className="text-xs leading-5 text-muted-foreground">{autoDescription(shownModel.id)}</p>
       )}
-      <div className="space-y-2">
-        <Label className="text-sm font-medium">
-          {t('modelSelector.reasoning', 'Reasoning')}
-        </Label>
-        <Select
-          value={currentReasoning}
-          disabled={!isPro || automatic}
-          onValueChange={(value) => {
-            if (!isPro || automatic || !isReasoningEffort(value)) return;
-            setFeatureConfig(feature, { reasoningEffort: value });
-          }}
-        >
-          {/* Locked, not broken: the dimmed field keeps its value readable (4.5:1) instead of fading to 50%. */}
-          <SelectTrigger
-            className="h-10 w-full text-sm disabled:bg-muted/50 disabled:text-muted-foreground disabled:opacity-100"
-            aria-label={t('modelSelector.reasoning', 'Reasoning')}
+      {isPro && !automatic && (
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">
+            {t('modelSelector.reasoning', 'Reasoning')}
+          </Label>
+          <Select
+            value={currentReasoning}
+            onValueChange={(value) => {
+              if (isReasoningEffort(value)) setFeatureConfig(feature, { reasoningEffort: value });
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {reasoningOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value} className="text-xs">
-                {t(option.labelKey, option.fallback)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+            <SelectTrigger className="h-10 w-full text-sm" aria-label={t('modelSelector.reasoning', 'Reasoning')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {reasoningOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value} className="text-xs">
+                  {t(option.labelKey, option.fallback)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
     </div>
   );
 }

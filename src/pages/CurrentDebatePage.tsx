@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PRACTICE_TOOLS, PREPARE_TOOLS, ToolLink } from '@/components/features/tools/tool-links';
 import { DebateForm } from '@/components/features/debate/DebateForm';
-import { debateCountsLabel, sideLabelKey, useDebateCounts } from '@/components/features/debate/CurrentDebateStrip';
+import { debateCountsLabel, DebateLoadState, sideLabelKey, useDebateCounts, useDebateLoad } from '@/components/features/debate/CurrentDebateStrip';
 import { useAllDebateItems, useOpenDebateItem, type DebateItem } from '@/components/features/debate/debate-items';
 import { useToast } from '@/hooks/use-toast';
 import { formatEuropeanDateTime, formatRelativeDate } from '@/lib/date-format';
@@ -33,7 +33,6 @@ function ViewAll({ to, count, shown }: { to: string; count: number; shown: numbe
 function ItemRow({ item, omitSide }: { item: DebateItem; omitSide?: 'pro' | 'con' }) {
   const { t } = useTranslation();
   const openItem = useOpenDebateItem();
-  const canOpen = item.kind !== 'crossfire';
   const showSide = item.side && item.side !== 'neutral' && item.side !== omitSide;
   return (
     <li className="flex items-center justify-between gap-3 border-b border-border/60 py-2 last:border-b-0">
@@ -45,12 +44,10 @@ function ItemRow({ item, omitSide }: { item: DebateItem; omitSide?: 'pro' | 'con
           {' · '}{formatEuropeanDateTime(item.createdAt)}
         </p>
       </div>
-      {/* The name starts with the visible word (WCAG 2.5.3) and ends with which item it loads. */}
-      {canOpen && (
-        <Button variant="ghost" size="sm" className="shrink-0" onClick={() => openItem(item)}>
-          {t('historyPage.load', 'Load')}<span className="sr-only"> {item.title}, {t(`debate.kinds.${item.kind}`)}{item.side && item.side !== 'neutral' ? `, ${t(sideLabelKey(item.side))}` : ''}</span>
-        </Button>
-      )}
+      {/* The name starts with the visible word (WCAG 2.5.3) and ends with which item it opens. */}
+      <Button variant="ghost" size="sm" className="shrink-0" onClick={() => openItem(item)}>
+        {t('historyPage.open')}<span className="sr-only"> {item.title}, {t(`debate.kinds.${item.kind}`)}{item.side && item.side !== 'neutral' ? `, ${t(sideLabelKey(item.side))}` : ''}</span>
+      </Button>
     </li>
   );
 }
@@ -84,11 +81,13 @@ export default function CurrentDebatePage() {
   const allItems = useAllDebateItems();
   const sourceCounts = useDebateCounts(debate?.id);
   const [editing, setEditing] = useState(false);
+  const load = useDebateLoad();
 
   if (!debate) {
     return (
       <div className="container px-4 py-8">
         <div className="mx-auto max-w-3xl">
+          {load !== 'done' ? <div className="flex flex-wrap items-center gap-3 py-8"><DebateLoadState state={load} /></div> : (
           <EmptyState
             icon={Sparkles}
             title={t('debate.noCurrentTitle', 'No current debate')}
@@ -96,6 +95,7 @@ export default function CurrentDebatePage() {
             actionLabel={t('debate.startDebate', 'Start debate')}
             onAction={() => openDialog('create')}
           />
+          )}
         </div>
       </div>
     );
@@ -106,7 +106,7 @@ export default function CurrentDebatePage() {
 
   return (
     <div className="container px-4 py-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         <PageHeader
           className="mb-0"
           eyebrow={t('nav.currentDebate', 'Current debate')}

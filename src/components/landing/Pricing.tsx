@@ -65,7 +65,7 @@ const Pricing = () => {
 
                     <Reveal delay={0.05}>
                     <div className="relative flex h-full flex-col rounded-xl border-2 border-brand bg-card p-6 shadow-[0_6px_0_var(--do-primary-ledge)] transition-[border-color,box-shadow] duration-200 hover:border-primary/60">
-                        <div className="absolute -top-4 left-6 inline-flex items-center gap-2 rounded-full bg-brand px-3 py-1 text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[0_2px_0_var(--do-primary-ledge)]">
+                        <div className="absolute -top-4 left-6 inline-flex items-center gap-2 rounded-full bg-brand px-3 py-1 text-xs font-extrabold text-white shadow-[0_2px_0_var(--do-primary-ledge)]">
                             <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
                             {t('pricing.recommended')}
                         </div>

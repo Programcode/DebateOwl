@@ -7,14 +7,16 @@ import type { BrainstormOutput, Idea } from '@/lib/ai/schemas/brainstorm';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
+import { brainstormDocument } from '@/lib/export/document';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
-import { CopyResultButton, SaveResultAction } from '@/components/features/tools/result-actions';
-import { brainstormText } from '@/components/features/tools/result-text';
+import { SaveResultAction } from '@/components/features/tools/result-actions';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
 import type { DiscoveredSource } from '@/lib/ai/client';
 
 interface BrainstormResultsProps {
   result: BrainstormOutput;
+  /** The motion or claim it is about, for the exported file. */
+  motion?: string;
   discoveredSources?: DiscoveredSource[];
   onDiscuss?: () => void;
   onSave?: () => void;
@@ -66,7 +68,7 @@ function IdeaCard({ idea }: { idea: Idea }) {
   );
 }
 
-export function BrainstormResults({ result, discoveredSources, onDiscuss, onSave, saved = false, saving = false }: BrainstormResultsProps) {
+export function BrainstormResults({ result, motion, discoveredSources, onDiscuss, onSave, saved = false, saving = false }: BrainstormResultsProps) {
   const { t } = useTranslation();
 
   // Show clarifying questions if needed
@@ -97,12 +99,11 @@ export function BrainstormResults({ result, discoveredSources, onDiscuss, onSave
         title={t('brainstormResults.resultTitle', 'Angles')}
         actions={(
           <ExportToolbar
-            pdf={async () => (await import('@/lib/pdf-export-utils')).exportBrainstormToPdf(result)}
-            docx={async () => (await import('@/lib/export-utils')).exportBrainstormToDocx(result)}
-            googleDocs={async () => (await import('@/lib/export-utils')).exportBrainstormToGoogleDocs(result)}
+            tool="brainstorm"
+            result={result}
+            document={() => brainstormDocument(result, motion)}
             onDiscuss={onDiscuss}
             discussLabel={t('brainstormResults.discuss')}
-            extraExports={<CopyResultButton getText={() => brainstormText(result, t)} />}
             secondaryActions={onSave || saved ? <SaveResultAction saved={saved} onSave={onSave} disabled={saving} /> : undefined}
           />
         )}

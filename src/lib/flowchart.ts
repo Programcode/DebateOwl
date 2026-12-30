@@ -173,6 +173,15 @@ function appNode(id: string, x: number, y: number, type: NodeType, t: TFunction,
 }
 
 /** The blank-start template. */
+/** Whether two charts say the same, whatever React Flow has measured or selected since. */
+export function sameChart(a: FlowchartData, b: FlowchartData): boolean {
+    const content = ({ nodes, edges }: FlowchartData) => JSON.stringify([
+        nodes.map(({ id, position, data }) => [id, position, data]),
+        edges.map(({ id, source, target, data }) => [id, source, target, data]),
+    ]);
+    return content(a) === content(b);
+}
+
 export function starterFlowchart(t: TFunction): FlowchartData {
     const starter = (name: string) => ({ labelKey: `flowchart.starter.${name}Label`, descriptionKey: `flowchart.starter.${name}Desc` });
     return {

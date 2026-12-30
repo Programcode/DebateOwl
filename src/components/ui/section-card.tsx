@@ -10,6 +10,7 @@ interface SectionCardProps {
   description?: string;
   children: React.ReactNode;
   onRegenerate?: () => void;
+  onCancelRegenerate?: () => void;
   isLoading?: boolean;
   /** Disables the regenerate button without covering this card. */
   regenerateDisabled?: boolean;
@@ -21,6 +22,7 @@ export function SectionCard({
   description,
   children,
   onRegenerate,
+  onCancelRegenerate,
   isLoading,
   regenerateDisabled,
   icon,
@@ -28,7 +30,11 @@ export function SectionCard({
   const { t } = useTranslation();
   return (
     <Card className="relative overflow-hidden">
-      {isLoading && <LoadingOverlay message={t('common.regenerating', 'Regenerating {{title}}…', { title })} />}
+      {isLoading && (
+        <LoadingOverlay message={t('common.regenerating', 'Regenerating {{title}}…', { title })}>
+          {onCancelRegenerate && <Button variant="outline" size="sm" onClick={onCancelRegenerate}>{t('common.cancel')}</Button>}
+        </LoadingOverlay>
+      )}
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">

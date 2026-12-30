@@ -13,6 +13,7 @@ export default defineConfig({
     include: [
       "src/test/ai/anthropic-only-guard.test.ts",
       "src/test/checkout-security.test.ts",
+      "src/test/export-document.test.ts",
       "src/test/i18n-keys.test.ts",
       "src/test/i18n.test.ts",
       "src/test/scripts/staging-sync.test.ts",

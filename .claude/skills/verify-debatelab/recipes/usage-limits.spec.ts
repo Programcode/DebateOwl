@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { admin, AI_TIMEOUT, aiResponse, chooseForMotion, expect, fake, LIVE, providerCalls, startDebate, test } from "./fixtures";
 
-// Feature map: features/usage-limits.md.
+// Feature map: features/README.md#models-usage-limits-and-ai-failures.
 const motion = "This House would make public transport free at the point of use";
 
 async function openGenerate(page: Page) {
