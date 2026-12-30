@@ -24,7 +24,8 @@
 #   serve ENV_FILE  serve the Edge Functions with ENV_FILE's variables
 #             (runs in the foreground; stop it with Ctrl-C or kill its PID)
 #   stop      stop the stack, keeping its data
-#   destroy   stop the stack and delete its data
+#   destroy   stop the stack and delete its data; the downloaded services
+#             (1.6 GB) stay in ~/.supabase/cache/stack for the next start
 #
 # NAME defaults to the checkout's directory name. Never point this at a
 # hosted project: every command here targets the local stack's DB_URL.
@@ -72,6 +73,7 @@ db_url() {
 
 case "$cmd" in
   start)
+    require_free_disk
     prepare_overlay
     sb start --runtime native --output-format json > "$dir/stack.json"
     jq -r '.env | to_entries[] | "\(.key)=\(.value)"' "$dir/stack.json" > "$dir/stack.env"
@@ -115,7 +117,7 @@ case "$cmd" in
     rm -rf "$dir"
     ;;
   *)
-    sed -n '2,30p' "$0" >&2
+    sed -n '2,31p' "$0" >&2
     exit 2
     ;;
 esac

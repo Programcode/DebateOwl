@@ -82,6 +82,7 @@ cleanup() {
 echo "Waiting for a local Supabase slot..."
 stack_slot_acquire 600
 trap cleanup EXIT
+require_free_disk
 
 if [ -n "${WORKSPACE_GATE_ARTIFACT_ROOT:-}" ]; then
   mkdir -p -- "$WORKSPACE_GATE_ARTIFACT_ROOT"
