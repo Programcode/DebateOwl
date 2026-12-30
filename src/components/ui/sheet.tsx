@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Drawer } from "vaul";
 
 import { cn } from "@/lib/utils";
+import { useReturnFocus } from "./use-return-focus";
 
 // On phones a side sheet becomes a bottom sheet you can drag down to dismiss (Vaul:
 // velocity-based dismissal and rubber-banding); wider screens keep the side sheet.
@@ -70,6 +71,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
   ({ side = "right", className, children, ...props }, ref) => {
     const { t } = useTranslation();
     const drawer = React.useContext(SheetDrawerContext);
+    const focus = useReturnFocus(props);
     const close = (
       <SheetPrimitive.Close className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-90 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1">
         <X className="h-5 w-5" strokeWidth={2.5} />
@@ -90,6 +92,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
               "inset-x-0 w-full max-w-none pb-(--native-safe-bottom,0px)",
             )}
             {...props}
+            {...focus}
           >
             <div aria-hidden="true" className="mx-auto mb-1 mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-ink-300 dark:bg-ink-600" />
             {children}
@@ -102,7 +105,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
     return (
     <SheetPortal>
       <SheetOverlay />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} {...focus}>
         {children}
         {close}
       </SheetPrimitive.Content>

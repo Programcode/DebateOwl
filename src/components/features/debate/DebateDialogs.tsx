@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useTranslation } from 'react-i18next';
 import { Check, Trash2 } from 'lucide-react';
@@ -144,11 +145,14 @@ export function DebateDialogs() {
   const openDialog = useDebateStore((state) => state.openDialog);
   const { create } = useDebateNavigationActions();
   const close = () => openDialog(null);
+  // While the dialog fades out it keeps showing what it was, not the other one.
+  const [shown, setShown] = useState(dialog);
+  if (dialog && dialog !== shown) setShown(dialog);
 
   return (
     <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <DialogContent className="max-w-lg">
-        {dialog === 'create' ? (
+        {shown === 'create' ? (
           <>
             <DialogHeader>
               <DialogTitle>{t('debate.startNew', 'Start new debate')}</DialogTitle>
@@ -195,8 +199,11 @@ export function InactiveDebateGate() {
   const { create } = useDebateNavigationActions();
   const [mode, setMode] = useState<'ask' | 'create' | 'switch'>('ask');
   const [continuing, setContinuing] = useState(false);
+  const continueRef = useRef<HTMLButtonElement>(null);
+  // Settings holds Sign out and the account, which have nothing to do with a debate.
+  const onSettings = useLocation().pathname === '/app/settings';
 
-  const open = Boolean(hydrated && debate && isDebateInactive(debate));
+  const open = Boolean(hydrated && debate && isDebateInactive(debate) && !onSettings);
   if (!open || !debate) return null;
 
   const handleContinue = async () => {
@@ -216,6 +223,10 @@ export function InactiveDebateGate() {
       {/* Escape is "Continue": the gate never traps, on any route. */}
       <AlertDialogContent
         className="max-w-lg"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          continueRef.current?.focus();
+        }}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           if (mode === 'ask') void handleContinue();
@@ -235,7 +246,7 @@ export function InactiveDebateGate() {
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button variant="outline" onClick={() => setMode('switch')}>{t('debate.switch', 'Switch debate')}</Button>
             <Button variant="outline" onClick={() => setMode('create')}>{t('debate.startNew', 'Start new debate')}</Button>
-            <Button onClick={() => void handleContinue()} disabled={continuing}>{t('debate.continue', 'Continue')}</Button>
+            <Button ref={continueRef} onClick={() => void handleContinue()} disabled={continuing}>{t('debate.continue', 'Continue')}</Button>
           </div>
         )}
         {mode === 'create' && (

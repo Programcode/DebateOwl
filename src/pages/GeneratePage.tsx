@@ -295,7 +295,7 @@ export default function GeneratePage() {
           </div>
 
           {/* Results */}
-          <div ref={results.ref} className="scroll-mt-24">
+          <div ref={results.ref} className="scroll-mt-24 max-md:scroll-mt-32">
             {run.error && (
               <ToolRunErrorPanel
                 error={run.error}
@@ -338,7 +338,7 @@ export default function GeneratePage() {
         </DialogHeader>
         <div className="space-y-2">
           <Label htmlFor="case-title">{t('generate.caseTitle', 'Case title')}</Label>
-          <Input id="case-title" value={saveTitle} onChange={(event) => setSaveTitle(event.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && saveTitle.trim()) void confirmSave(); }} autoFocus />
+          <Input id="case-title" value={saveTitle} onChange={(event) => setSaveTitle(event.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && saveTitle.trim()) void confirmSave(); }} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>{t('common.cancel', 'Cancel')}</Button>

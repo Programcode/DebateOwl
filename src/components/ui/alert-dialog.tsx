@@ -2,6 +2,7 @@ import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
 import { cn } from "@/lib/utils";
+import { useReturnFocus } from "./use-return-focus";
 import { wrapTextNodes } from "@/lib/wrap-text-nodes";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -29,19 +30,23 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  const focus = useReturnFocus(props);
+  return (
   <AlertDialogPortal>
     <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-1.5rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border-2 border-border bg-card p-6 shadow-xl data-[state=open]:duration-240 data-[state=open]:ease-overshoot data-[state=closed]:duration-150 data-[state=closed]:ease-out-strong data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.96] data-[state=closed]:zoom-out-[0.98] data-[state=open]:slide-in-from-bottom-[1%]",
+        "fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-1.5rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-xl border-2 border-border bg-card p-6 shadow-xl data-[state=open]:duration-240 data-[state=open]:ease-overshoot data-[state=closed]:duration-150 data-[state=closed]:ease-out-strong data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.96] data-[state=closed]:zoom-out-[0.98] data-[state=open]:slide-in-from-bottom-[1%]",
         className,
       )}
       {...props}
+      {...focus}
     />
   </AlertDialogPortal>
-));
+  );
+});
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 
 const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

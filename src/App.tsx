@@ -337,7 +337,8 @@ function ScrollToTopOnNavigate(): null {
     const changed = previous.current.pathname !== pathname || previous.current.hash !== hash;
     previous.current = { pathname, hash };
     if (!changed || navigationType === "POP" || hash) return;
-    window.scrollTo(0, 0);
+    // Instant: the page's own smooth scrolling would glide a new page up from the old position.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname, hash, navigationType]);
   return null;
 }

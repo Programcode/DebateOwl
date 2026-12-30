@@ -63,6 +63,7 @@ export default function AskPage() {
   })));
   const [chatError, setChatError] = useState<AskChatError | null>(null);
   const chatScope = useDebateStore((state) => state.oneOff ? null : state.currentDebateId);
+  const oneOff = useDebateStore((state) => state.oneOff);
   const { user } = useAuth();
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('ask');
@@ -459,11 +460,14 @@ export default function AskPage() {
   }, [addSource, t, toast]);
 
   return (
-    <div className="container px-4 py-8 max-md:flex max-md:h-[calc(100dvh-var(--app-main-top,7.25rem)-var(--phone-tab-reserve,4.5rem))] max-md:flex-col max-md:overflow-hidden max-md:py-4">
+    <div className="container px-4 py-8 max-md:flex max-md:h-[max(27rem,calc(100dvh-var(--app-main-top,7.25rem)-var(--phone-tab-reserve,4.5rem)))] max-md:flex-col max-md:py-3">
       <WorkspaceToolScope context={workspace.context} />
       <div className="mx-auto w-full max-w-5xl max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
-        <PageHeader title={t('nav.ask')} meta={<DailyUsage />} />
-        <CurrentDebateStrip hidden={Boolean(workspace.context)} />
+        <PageHeader className="max-md:mb-2" title={t('nav.ask')} meta={<DailyUsage />} />
+        {/* A phone's header already names the debate, and the chat needs the room. */}
+        <div className={oneOff ? undefined : 'max-md:hidden'}>
+          <CurrentDebateStrip className="mb-6 max-md:mb-2" hidden={Boolean(workspace.context)} />
+        </div>
         <div className="max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
           <AskChat
             messages={askMessages}

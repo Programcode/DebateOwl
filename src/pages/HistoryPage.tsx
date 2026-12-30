@@ -230,9 +230,9 @@ export default function HistoryPage() {
                   <div>
                     <div className={LIST_CLASS}>
                       {savedCases.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/5 transition-colors">
-                          <div className="space-y-1">
-                            <h4 className="font-semibold">{item.title}</h4>
+                        <div key={item.id} className="flex flex-col gap-3 p-4 border rounded-lg bg-card hover:bg-accent/5 transition-colors sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <h4 className="wrap-break-word font-semibold">{item.title}</h4>
                             <div className="flex gap-2 text-xs text-muted-foreground">
                               <Badge variant="outline">{item.data.metadata?.side ? t(`debate.side.${item.data.metadata.side}`, item.data.metadata.side.toUpperCase()) : t('common.notAvailable')}</Badge>
                               <span>{formatEuropeanDateTime(item.createdAt)}</span>
@@ -266,9 +266,9 @@ export default function HistoryPage() {
                 ) : (
                   <div className="space-y-4">
                     {savedChats.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/5">
-                        <div className="space-y-1">
-                          <h4 className="font-semibold">{item.title}</h4>
+                      <div key={item.id} className="flex flex-col gap-3 p-4 border rounded-lg bg-card hover:bg-accent/5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 space-y-1">
+                          <h4 className="wrap-break-word font-semibold">{item.title}</h4>
                           <p className="text-xs text-muted-foreground">{t('askChat.messageCount', { count: item.data.length })} • {formatEuropeanDateTime(item.createdAt)}</p>
                         </div>
                         <Button variant="outline" size="sm" onClick={() => openChat(item.id)}>
@@ -294,9 +294,9 @@ export default function HistoryPage() {
                   ) : (
                     <div className={LIST_CLASS}>
                       {section.items.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-accent/5 transition-colors">
-                          <div className="space-y-1">
-                            <h4 className="font-semibold">{item.title}</h4>
+                        <div key={item.id} className="flex flex-col gap-3 p-4 border rounded-lg bg-card hover:bg-accent/5 transition-colors sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <h4 className="wrap-break-word font-semibold">{item.title}</h4>
                             <p className="text-xs text-muted-foreground">{formatEuropeanDateTime(item.createdAt)}</p>
                           </div>
                           <Button variant="outline" size="sm" onClick={() => openIn(section.route, section.load)(item.id)}>

@@ -76,7 +76,6 @@ export function DebateForm({ initial, submitLabel, pendingLabel, onSubmit, onCan
           maxLength={MAX_MOTION_LENGTH}
           rows={3}
           placeholder={t('debate.motionPlaceholder', 'This House would…')}
-          autoFocus
           aria-describedby={`${idPrefix}-motion-count`}
         />
         <p id={`${idPrefix}-motion-count`} className="text-right text-xs tabular-nums text-muted-foreground">

@@ -153,7 +153,7 @@ export default function SparringPage() {
   }, [isOnline]);
 
   useEffect(() => {
-    if (session?.id) window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (session?.id) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [session?.id]);
 
   // Follows the model picked in setup; getFeatureConfig alone never changes identity.
