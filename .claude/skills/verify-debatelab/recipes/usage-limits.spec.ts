@@ -115,7 +115,7 @@ test("usage-session-sparring: with one request left, a whole Sparring round (eve
     await draft.fill(content);
     await page.getByRole("button", { name: "Submit speech" }).click();
   }
-  await expect(page.getByRole("heading", { name: "Here is what happened in the room." })).toBeVisible({ timeout: AI_TIMEOUT * 2 });
+  await expect(page.getByRole("heading", { name: "Round review" })).toBeVisible({ timeout: AI_TIMEOUT * 2 });
   await evidence.shot("02-sparring-judged-on-one-use");
   const calls = (await providerCalls()).filter((call) => call.feature === "sparring");
   expect(calls.length).toBe(3);
