@@ -38,6 +38,36 @@ function sentrySourceMaps(release: string | undefined): PluginOption[] {
   })];
 }
 
+type ModuleInfo = (id: string) => { importedIds: readonly string[] } | null;
+
+function withStaticImports(entry: string, moduleInfo: ModuleInfo): Set<string> {
+  const found = new Set([entry]);
+  for (const id of found) for (const imported of moduleInfo(id)?.importedIds ?? []) found.add(imported);
+  return found;
+}
+
+/**
+ * Keeps the packages the app loads at startup in files of their own. They are most of the startup
+ * code and change only with package-lock.json, so other deploys need not send them again. `react`
+ * holds the ones the embeddable timer loads too; in `vendor` it would load all of the app's.
+ */
+function packageChunks(): (id: string, meta: { getModuleInfo: ModuleInfo }) => string | undefined {
+  let chunks: Map<string, string> | undefined;
+  return (id, { getModuleInfo }) => {
+    if (!chunks) {
+      chunks = new Map();
+      const embed = withStaticImports(path.resolve(__dirname, 'embed/debate-timer/index.html'), getModuleInfo);
+      for (const module of withStaticImports(path.resolve(__dirname, 'index.html'), getModuleInfo)) {
+        // Not the icons: that package's index imports all of them, so any page's new icon would rename the file.
+        if (!/\/node_modules\/(?!lucide-react\/).*(?<!\.css)$/.test(module)) continue;
+        // With what it imports: supabase-js reaches unused-clients.ts through an alias.
+        for (const imported of withStaticImports(module, getModuleInfo)) chunks.set(imported, embed.has(imported) ? 'react' : 'vendor');
+      }
+    }
+    return chunks.get(id);
+  };
+}
+
 function bundleGraph(): Plugin {
   return {
     name: 'bundle-graph',
@@ -263,9 +293,7 @@ export default defineConfig(({ mode }) => {
     rollupOptions: {
       // The embeddable timer is its own page, so it never loads the app's entry.
       input: { main: path.resolve(__dirname, 'index.html'), embedTimer: path.resolve(__dirname, 'embed/debate-timer/index.html') },
-      // Two large packages of the entry, in a file that keeps its name while they do not change.
-      // Neither imports React: split off with a package that does, the file and the entry would import each other.
-      output: { manualChunks: { vendor: ['@supabase/supabase-js', 'zod'] } },
+      output: { manualChunks: packageChunks() },
     },
     chunkSizeWarningLimit: 700,
     sourcemap: uploadSourceMaps.length > 0 ? "hidden" : false,
