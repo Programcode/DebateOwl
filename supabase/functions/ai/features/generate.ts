@@ -3,6 +3,7 @@ import { mergeNormalizedUsage } from "../../_shared/cost.ts";
 import { callAI } from "../provider.ts";
 import { writePlannedCase } from "../planned-case.ts";
 import { writeR2Case } from "../r2-case.ts";
+import { readCaseSection, writeCaseSection } from "../case-section.ts";
 import { isRecord } from "../request.ts";
 import { cleanGeneratedText } from "../text.ts";
 import { buildUserPrompt } from "../prompt-builder.ts";
@@ -30,8 +31,13 @@ import type { FeatureContext } from "./types.ts";
 
 // GENERATE: Use deep research for evidence-backed arguments
 export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
+  const section = readCaseSection(ctx.input);
+  const written = section && await writeCaseSection(ctx, section);
+  if (written) return await ctx.respond({ output: written, discoveredSources: [], sourceAssessments: ctx.sourceAssessments });
   const feature = "generate" as const;
-  const { req, userId, provider, model, reasoningEffort, workSignal, sources, sourceAssessments, sourceDecisionCandidates, researchDeps, startTime, researchUsageForLog, recordMainResult, buildSystemPromptFor, input: sanitizedInput } = ctx;
+  const { req, userId, provider, model, reasoningEffort, workSignal, sources, sourceAssessments, sourceDecisionCandidates, researchDeps, startTime, researchUsageForLog, recordMainResult, buildSystemPromptFor } = ctx;
+  // A whole case never sees the kept one.
+  const { section: _section, currentCase: _currentCase, ...sanitizedInput } = ctx.input;
   const motion = String(sanitizedInput.motion || sanitizedInput.topic || "");
   const side = String(sanitizedInput.side || "pro");
   const format = String(sanitizedInput.format || "custom");
