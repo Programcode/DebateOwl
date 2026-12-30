@@ -81,6 +81,7 @@ test.describe('authed pages', { tag: '@smoke' }, () => {
     await page.goto('/app/brainstorm');
     await page.locator('#motion').fill('Schools should offer free lunches');
     await page.locator('form button[type=submit]').click();
+    await page.getByRole('button', { name: 'Not now, use it once' }).click();
     await page.waitForFunction(() => 'serverSends' in window);
     await send('phase', { phase: 'research' });
     await expect(page.getByText('Researching sources…')).toBeVisible();
