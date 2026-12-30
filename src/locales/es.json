@@ -1566,6 +1566,8 @@
     "crossfireNoDebrief": "Esta ronda no tiene análisis."
   },
   "libraryPage": {
+    "unsavedTitle": "¿Guardar los cambios?",
+    "discardChanges": "Descartar",
     "importError": {
       "tooSlow": "La página tardó demasiado en responder. Inténtalo de nuevo o pega su texto.",
       "notText": "Desde un enlace solo se pueden importar páginas web y texto. Si es un PDF, descárgalo e importa el archivo.",
@@ -1938,7 +1940,7 @@
       "startRound": "Iniciar ronda",
       "checkingQuota": "Comprobando tus usos de IA de hoy…",
       "startFailed": "No se pudo abrir la ronda. Inténtalo de nuevo.",
-      "draftNotice": "Tu borrador se guarda en esta pestaña mientras escribes. Puedes pausar sin perder tu lugar.",
+      "draftNotice": "Tu borrador se guarda en este dispositivo mientras escribes. Puedes parar sin perder tu lugar.",
       "offlineCannotStart": "Vuelve a conectarte para iniciar una ronda. La configuración se conserva mientras estás sin conexión.",
       "speakingOrder": "Orden de intervención",
       "aboutMinutes_one": "Aproximadamente {{count}} minuto",
@@ -1958,7 +1960,7 @@
       "judgeOffline": "Vuelve a conectarte para puntuar la ronda. Tu transcripción está a salvo.",
       "backToWorkspace": "Volver al espacio de trabajo",
       "backToTools": "Volver a Herramientas",
-      "draftSavedNotice": "Los borradores se guardan en esta pestaña",
+      "draftSavedNotice": "El borrador se guarda en este dispositivo",
       "connected": "Conectado",
       "offlineDraft": "Sin conexión. Borrador guardado localmente.",
       "complete": "Ronda terminada",

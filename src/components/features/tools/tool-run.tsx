@@ -5,6 +5,7 @@ import { AlertCircle, X } from 'lucide-react';
 import { Button, ThinkingDots } from '@/components/ui/button';
 import type { LiveGeneration, LivePhase } from '@/lib/ai/client';
 import { activeDebateId, useDebateStore } from '@/lib/stores/debate-store';
+import { useSessionStore } from '@/lib/stores/session-store';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
 import { aiFailureRecovery, type AIFailureRecovery } from '@/lib/ai/failure-reason';
 import { SignInAgainButton } from '@/components/auth/SignInAgainButton';
@@ -70,6 +71,14 @@ export function abortToolRuns(): void {
   liveStates.clear();
   runErrors.clear();
   liveListeners.forEach((listener) => listener());
+}
+
+// Closing or reloading the page cancels the request on the server too, so the browser asks first.
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', (event) => {
+    const { generateLoading, generateRegeneratingSection, attackLoading, brainstormLoading, factoidsLoading } = useSessionStore.getState();
+    if (generateLoading || generateRegeneratingSection || attackLoading || brainstormLoading || factoidsLoading) event.preventDefault();
+  });
 }
 
 /** One run of a form tool: a cancellable request, its live draft, and the error it ended with. */

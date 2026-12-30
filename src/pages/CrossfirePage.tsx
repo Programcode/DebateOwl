@@ -30,6 +30,7 @@ import {
   canEndCrossfireSession,
   createCrossfireSetupState,
   crossfireReducer,
+  waitingSince,
   expectedUserTurnKind,
 } from '@/lib/crossfire/reducer';
 import {
@@ -126,9 +127,9 @@ function restoreState(userId: string | undefined, prefill: CrossfirePrefill | un
 
 /**
  * The live round clock ticks on its own, so the page doesn't re-render twice a second
- * during a round. It calls onExpire once when time runs out.
+ * during a round. It calls onExpire once when time runs out, and stands still while the opponent answers.
  */
-function CrossfireClock({ endsAt, onExpire }: { endsAt: number; onExpire: () => void }) {
+function CrossfireClock({ endsAt, stoppedAt, onExpire }: { endsAt: number; stoppedAt: number | null; onExpire: () => void }) {
   const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
   const expireRef = useRef(onExpire);
@@ -136,6 +137,10 @@ function CrossfireClock({ endsAt, onExpire }: { endsAt: number; onExpire: () => 
   const firedRef = useRef(false);
   useEffect(() => {
     firedRef.current = false;
+    if (stoppedAt !== null) {
+      setNow(stoppedAt);
+      return;
+    }
     const tick = () => {
       const current = Date.now();
       setNow(current);
@@ -147,13 +152,13 @@ function CrossfireClock({ endsAt, onExpire }: { endsAt: number; onExpire: () => 
     tick();
     const interval = window.setInterval(tick, 250);
     return () => window.clearInterval(interval);
-  }, [endsAt]);
+  }, [endsAt, stoppedAt]);
   const seconds = Math.max(0, Math.ceil((endsAt - now) / 1_000));
   return (
     <div className="rounded-lg border border-border bg-card px-4 py-2 text-center">
       <span className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{t('crossfire.timerLabel')}</span>
       <RoundClock secondsLeft={seconds} label={t('crossfire.timerLabel')} className="mt-0.5 block text-xl" />
-      <ClockAnnouncer secondsLeft={seconds} running />
+      <ClockAnnouncer secondsLeft={seconds} running={stoppedAt === null} />
     </div>
   );
 }
@@ -523,7 +528,21 @@ export default function CrossfirePage() {
     if (state.phase !== 'active') return;
     requestRef.current?.abort();
     opponentVoice.stop();
-    if (state.turns.length === 0) {
+    let round: CrossfireState = state;
+    // What the student was still typing when time ran out counts as their last turn.
+    const kind = reason === 'timer' ? expectedUserTurnKind(state) : null;
+    const typed = draftTurnRef.current.trim().slice(0, MAX_CROSSFIRE_TURN_CHARS);
+    if (kind && typed) {
+      const lastTurn = {
+        type: 'user-turn-submitted' as const,
+        turn: nextTurn(state.turns.length + 1, 'user', kind, typed),
+        expectedReply: kind === 'question' ? 'answer' as const : 'question' as const,
+      };
+      round = crossfireReducer(state, lastTurn);
+      dispatch(lastTurn);
+      setDraft('');
+    }
+    if (round.phase !== 'active' || round.turns.length === 0) {
       useDebateContextStore.getState().resetOverride('crossfire');
       dispatch({
         type: 'session-reset',
@@ -537,10 +556,10 @@ export default function CrossfirePage() {
       setFormError(reason === 'timer' ? t('crossfire.debriefEmptyDesc') : '');
       return;
     }
-    const next = crossfireReducer(state, { type: 'session-ended', now: Date.now(), reason });
+    const next = crossfireReducer(round, { type: 'session-ended', now: Date.now(), reason });
     dispatch({ type: 'session-ended', now: next.phase === 'debriefing' ? next.endedAt : Date.now(), reason });
     if (next.phase === 'debriefing') void runDebrief(next);
-  }, [runDebrief, state, t]);
+  }, [runDebrief, setDraft, state, t]);
 
 
   const startSession = () => {
@@ -972,7 +991,7 @@ export default function CrossfirePage() {
             <p className="mt-1 max-w-3xl wrap-break-word text-sm text-muted-foreground">{state.config.resolution}</p>
           </div>
           <div className="flex items-center gap-3">
-            <CrossfireClock endsAt={state.endsAt} onExpire={() => endSession('timer')} />
+            <CrossfireClock endsAt={state.endsAt} stoppedAt={waitingSince(state)} onExpire={() => endSession('timer')} />
             <Button data-testid="end-crossfire" variant="outline" disabled={!canEndCrossfireSession(state)} onClick={() => endSession('manual')}>
               {t('crossfire.endSession')}
             </Button>

@@ -246,6 +246,7 @@ export default function LibraryPage() {
   const [importUrl, setImportUrl] = useState('');
   const [isImportingUrl, setIsImportingUrl] = useState(false);
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [leavingDraft, setLeavingDraft] = useState(false);
   const [sourceDraft, setSourceDraft] = useState<Pick<Source, 'title' | 'content' | 'type' | 'origin' | 'folder' | 'isActive'>>({
     title: '',
     content: '',
@@ -654,12 +655,18 @@ export default function LibraryPage() {
     for (const key of Object.keys(patch) as Array<keyof typeof sourceDraft>) touched.set(key, (touched.get(key) ?? 0) + 1);
     setSourceDraft((draft) => ({ ...draft, ...patch }));
   };
-  const handleSaveSourceDraft = async () => {
-    if (!selectedSource || isSavingDraft) return;
+  const closeSource = () => {
+    if (touchedDraftFields.current.size > 0) setLeavingDraft(true);
+    else setSelectedSourceId(null);
+  };
+  const handleSaveSourceDraft = async (): Promise<boolean> => {
+    if (!selectedSource || isSavingDraft) return false;
     const errors = requiredErrors(sourceDraft.title, sourceDraft.content);
     setDraftErrors(errors);
-    if (errors.title) return draftTitleRef.current?.focus();
-    if (errors.content) return draftContentRef.current?.focus();
+    if (errors.title || errors.content) {
+      (errors.title ? draftTitleRef : draftContentRef).current?.focus();
+      return false;
+    }
 
     // Only what was edited here is written, so a change that reached this
     // source while the sheet was open (a switch, research) is not overwritten.
@@ -683,11 +690,12 @@ export default function LibraryPage() {
           : undefined,
         variant: 'destructive',
       });
-      return;
+      return false;
     } finally {
       setIsSavingDraft(false);
     }
     toast({ title: t('libraryPage.sourceUpdated', 'Source updated'), description: t('libraryPage.sourceUpdatedDesc', 'Your source changes were saved.') });
+    return true;
   };
   const handleCopySource = async () => {
     if (!selectedSource) return;
@@ -1167,7 +1175,19 @@ export default function LibraryPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Sheet open={Boolean(selectedSource)} onOpenChange={(open) => !open && setSelectedSourceId(null)}>
+      <AlertDialog open={leavingDraft} onOpenChange={setLeavingDraft}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('libraryPage.unsavedTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{sourceDraft.title}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setSelectedSourceId(null)}>{t('libraryPage.discardChanges')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleSaveSourceDraft().then((saved) => { if (saved) setSelectedSourceId(null); })}>{t('common.save', 'Save')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <Sheet open={Boolean(selectedSource)} onOpenChange={(open) => !open && closeSource()}>
         <SheetContent side="right" className="flex w-full flex-col overflow-hidden p-0 sm:max-w-xl">
           {selectedSource && (
             <>

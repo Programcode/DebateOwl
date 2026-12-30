@@ -1566,6 +1566,8 @@
     "crossfireNoDebrief": "Ehhez a körhöz nincs értékelés."
   },
   "libraryPage": {
+    "unsavedTitle": "Mented a módosításaidat?",
+    "discardChanges": "Elvetés",
     "importError": {
       "tooSlow": "Az oldal túl lassan válaszolt. Próbáld újra, vagy illeszd be a szövegét.",
       "notText": "Linkről csak weboldal és sima szöveg importálható. PDF esetén töltsd le, és importáld a fájlt.",
@@ -1938,7 +1940,7 @@
       "startRound": "Forduló indítása",
       "checkingQuota": "A mai MI-használataid ellenőrzése…",
       "startFailed": "Nem sikerült megnyitni a fordulót. Próbáld újra.",
-      "draftNotice": "A piszkozat írás közben ezen a böngészőfülön mentődik. Szüneteltetheted anélkül, hogy elveszítenéd a helyed.",
+      "draftNotice": "A piszkozatod gépelés közben mentődik ezen az eszközön. Megállhatsz, és onnan folytathatod, ahol abbahagytad.",
       "offlineCannotStart": "Csatlakozz újra a forduló indításához. A beállításaid offline állapotban is megmaradnak.",
       "speakingOrder": "Felszólalási sorrend",
       "aboutMinutes_one": "Körülbelül {{count}} perc",
@@ -1958,7 +1960,7 @@
       "judgeOffline": "Csatlakozz újra a forduló értékeléséhez. Az átiratod biztonságban van.",
       "backToWorkspace": "Vissza a munkaterülethez",
       "backToTools": "Vissza az Eszközökhöz",
-      "draftSavedNotice": "A piszkozatok ezen a böngészőfülön mentődnek",
+      "draftSavedNotice": "A piszkozat ezen az eszközön mentődik",
       "connected": "Csatlakozva",
       "offlineDraft": "Offline vagy. A piszkozat helyben mentve.",
       "complete": "Forduló véget ért",

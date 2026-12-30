@@ -114,9 +114,8 @@ test("a debate that could not be loaded is not called missing, and Retry brings 
   const fresh = await page.context().browser()!.newContext();
   const other = await fresh.newPage();
   await other.addInitScript(() => localStorage.setItem("debate-trainer-onboarding", JSON.stringify({ state: { hasCompletedOnboarding: true, isTourRunning: false }, version: 0 })));
+  await other.route("**/rest/v1/debates*", (route) => route.fulfill({ status: 500, headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }));
   await signIn(other, user);
-  await other.evaluate(() => localStorage.removeItem("debatelab-current-debate"));
-  await other.route("**/rest/v1/debates*", (route) => route.fulfill({ status: 500, body: "{}" }));
   await other.goto("/app/debate");
   const main = other.getByRole("main");
   await expect(main.getByText("Your debates could not be loaded.")).toBeVisible({ timeout: 30_000 });
