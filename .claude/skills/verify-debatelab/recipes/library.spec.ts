@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { admin, expect, startDebate, test } from "./fixtures";
 
-// Feature map: features/library-sources.md. The Library belongs to the Current
+// Feature map: features/README.md#library-sources. The Library belongs to the Current
 // Debate: `Add source` stays disabled until one exists, so each test starts one.
 const motion = "Public transport should be free";
 

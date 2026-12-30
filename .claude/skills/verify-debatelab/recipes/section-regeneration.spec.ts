@@ -1,6 +1,6 @@
 import { admin, AI_TIMEOUT, expect, fake, LIVE, providerCalls, readAIResponse, startDebate, test } from "./fixtures";
 
-// Feature map: features/case-generation.md.
+// Feature map: features/README.md#case-generation.
 const MARK = "FAKE-PROVIDER";
 const PARTS = ["opening", "caseStructure", "contentions", "counters", "closingLine", "sources"];
 
