@@ -98,8 +98,8 @@ test("live-planned: without Pro, one Sonnet call plans the case and four Haiku c
   }
 });
 
-for (const { language, sonnet } of [{ language: "Magyar", sonnet: 3 }, { language: "English", sonnet: 0 }]) {
-  test(`live-planned-r2: without Pro, a second speaker's case in ${language} has all 12 answers`, async ({ signedIn: page, user, evidence }) => {
+for (const { language, sonnet, refused } of [{ language: "Magyar", sonnet: 3 }, { language: "Magyar", sonnet: 1, refused: true }, { language: "English", sonnet: 0 }]) {
+  test(`live-planned-r2: without Pro, a second speaker's case in ${language}${refused ? ", its plan refused," : ""} has all 12 answers`, async ({ signedIn: page, user, evidence }) => {
     await withoutPro(await user.userId());
     await fake.streamDelay(80);
     await page.getByRole("button", { name: "Language", exact: true }).first().click();
@@ -109,6 +109,7 @@ for (const { language, sonnet } of [{ language: "Magyar", sonnet: 3 }, { languag
     await page.goto("/app/generate");
     await page.getByRole("combobox", { name: "Speaker Role" }).click();
     await page.getByRole("option", { name: "R2 - Rebuttal/Build (6 min)" }).click();
+    if (refused) await fake.fail("generate", 429, 1);
     const request = aiRequest(page, "generate");
     await page.getByRole("button", { name: "Generate debate case" }).click();
 
@@ -123,7 +124,7 @@ for (const { language, sonnet } of [{ language: "Magyar", sonnet: 3 }, { languag
     await expect(page.getByText(output.caseStructure.thesis).first()).toBeVisible();
     await evidence.shot("02-finished-case");
     if (!LIVE) {
-      // In English Haiku plans too, in one call, and writes four parts.
+      // Without the Sonnet plans Haiku plans too, in one call, and writes four parts.
       const models = (await providerCalls()).filter((call) => call.feature === "generate").map((call) => call.model).sort();
       expect(models).toEqual([...Array<string>(5).fill("anthropic/claude-haiku-5.5"), ...Array<string>(sonnet).fill("anthropic/claude-sonnet-5.5")]);
     }
