@@ -1,7 +1,7 @@
 // src/App.tsx
 import { Owl } from "@/components/brand/Owl";
 import { buttonVariants } from "@/components/ui/button";
-import { Component, Suspense, useEffect, useRef, useState, type ComponentType, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ErrorInfo, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -34,20 +34,36 @@ import { LOCALIZED_PATHS } from "@/lib/seo/localized-routes";
 import { LocalizedRoute } from "@/components/LocalizedRoute";
 
 /**
- * A page the build prerenders. mountApp loads its module before the first
- * render, so React replaces the prerendered HTML with the same page at once
- * instead of showing a route skeleton while the chunk resolves.
+ * A code-split module: at once when it is already loaded, otherwise once it arrives. Pages use this
+ * instead of React.lazy, because React keeps a Suspense fallback on screen for up to 500 ms, however
+ * soon the code is there. A failed load throws to the route's error boundary, as React.lazy does.
  */
-function prerenderedPage(route: PrerenderedRoute) {
-  return prerenderedModule(routeLoaders[route]);
+function useLoaded<T>(loader: RouteLoader<T>): T | undefined {
+  const [module, setModule] = useState(() => loader.loaded());
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
+  useLayoutEffect(() => {
+    if (!module) loader().then((loaded) => setModule(() => loaded), (error: unknown) => setFailure({ error }));
+  }, [loader, module]);
+  if (failure) throw failure.error;
+  return module;
 }
 
-function prerenderedModule(loader: RouteLoader<{ default: ComponentType }>) {
-  const LazyPage = lazyChunk(loader);
-  return function PrerenderedPage() {
-    const [Page] = useState(() => loader.loaded()?.default ?? LazyPage);
-    return <Page />;
+/**
+ * A page, with its skeleton until its code is there. mountApp loads a prerendered page's module
+ * before the first render, so React replaces the prerendered HTML with the same page at once.
+ */
+function routePage(loader: RouteLoader<{ default: ComponentType }>) {
+  return function RoutePage() {
+    const { pathname } = useLocation();
+    const Page = useLoaded(loader)?.default;
+    if (!Page) return <PendingRoute />;
+    // App pages rise in once as they open. Public pages keep their own reveals and fixed bars.
+    return pathname.startsWith('/app') ? <div className="page-enter"><Page /></div> : <Page />;
   };
+}
+
+function prerenderedPage(route: PrerenderedRoute) {
+  return routePage(routeLoaders[route]);
 }
 
 // Lazy load all pages for code splitting
@@ -59,28 +75,28 @@ const ContactPage = prerenderedPage("/contact");
 const PressPage = prerenderedPage("/press");
 const AiDebatePage = prerenderedPage("/ai-debate");
 const DailyMotionArchivePage = prerenderedPage("/motion");
-const DailyMotionPage = prerenderedModule(routeLoaders["/motion/:number"]);
+const DailyMotionPage = routePage(routeLoaders["/motion/:number"]);
 // The Hungarian and Spanish addresses in src/config/localized-routes.json.
-const LOCALIZED_PAGES = LOCALIZED_PATHS.map((entry) => ({ ...entry, Page: prerenderedModule(localizedRouteLoaders[entry.path]) }));
-const HomePage = lazyChunk(routeLoaders["/app"]);
-const CurrentDebatePage = lazyChunk(routeLoaders["/app/debate"]);
-const WorkspacesPage = lazyChunk(routeLoaders["/app/workspaces"]);
-const WorkspaceInvitePage = lazyChunk(routeLoaders["/app/workspaces/invite"]);
-const WorkspacePage = lazyChunk(routeLoaders["/app/workspaces/:workspaceId"]);
-const GeneratePage = lazyChunk(routeLoaders["/app/generate"]);
-const AttackPage = lazyChunk(routeLoaders["/app/attack"]);
-const BrainstormPage = lazyChunk(routeLoaders["/app/brainstorm"]);
-const FactoidsPage = lazyChunk(routeLoaders["/app/factoids"]);
-const AskPage = lazyChunk(routeLoaders["/app/ask"]);
-const CrossfirePage = lazyChunk(routeLoaders["/app/crossfire"]);
-const SettingsPage = lazyChunk(routeLoaders["/app/settings"]);
-const HistoryPage = lazyChunk(routeLoaders["/app/history"]);
-const LibraryPage = lazyChunk(routeLoaders["/app/library"]);
-const TimerPage = lazyChunk(routeLoaders["/app/timer"]);
-const SparringPage = lazyChunk(routeLoaders["/app/sparring"]);
-const AdminPage = lazyChunk(routeLoaders["/app/admin"]);
-const SharedPage = lazyChunk(routeLoaders["/share/:code"]);
-const FlowchartPage = lazyChunk(routeLoaders["/app/flowchart"]);
+const LOCALIZED_PAGES = LOCALIZED_PATHS.map((entry) => ({ ...entry, Page: routePage(localizedRouteLoaders[entry.path]) }));
+const HomePage = routePage(routeLoaders["/app"]);
+const CurrentDebatePage = routePage(routeLoaders["/app/debate"]);
+const WorkspacesPage = routePage(routeLoaders["/app/workspaces"]);
+const WorkspaceInvitePage = routePage(routeLoaders["/app/workspaces/invite"]);
+const WorkspacePage = routePage(routeLoaders["/app/workspaces/:workspaceId"]);
+const GeneratePage = routePage(routeLoaders["/app/generate"]);
+const AttackPage = routePage(routeLoaders["/app/attack"]);
+const BrainstormPage = routePage(routeLoaders["/app/brainstorm"]);
+const FactoidsPage = routePage(routeLoaders["/app/factoids"]);
+const AskPage = routePage(routeLoaders["/app/ask"]);
+const CrossfirePage = routePage(routeLoaders["/app/crossfire"]);
+const SettingsPage = routePage(routeLoaders["/app/settings"]);
+const HistoryPage = routePage(routeLoaders["/app/history"]);
+const LibraryPage = routePage(routeLoaders["/app/library"]);
+const TimerPage = routePage(routeLoaders["/app/timer"]);
+const SparringPage = routePage(routeLoaders["/app/sparring"]);
+const AdminPage = routePage(routeLoaders["/app/admin"]);
+const SharedPage = routePage(routeLoaders["/share/:code"]);
+const FlowchartPage = routePage(routeLoaders["/app/flowchart"]);
 const LoginPage = lazyChunk(routeLoaders["/login"]);
 const AuthCallbackPage = lazyChunk(routeLoaders["/auth/callback"]);
 const NotFound = prerenderedPage("*");
@@ -92,10 +108,14 @@ const SpeechTimeCalculatorToolPage = prerenderedPage("/tools/speech-time-calcula
 // Public pages never load the signed-in header, navigation and debate dialogs.
 // Arriving from sign-in, the page being opened loads alongside the layout
 // instead of after it.
-const AppLayout = lazyChunk(() => {
+const layoutWithPageLoader: typeof appLayoutLoader = Object.assign(() => {
   void preloadStartupRoute(window.location.pathname);
   return appLayoutLoader();
-});
+}, { loaded: appLayoutLoader.loaded });
+function AppLayout() {
+  const Layout = useLoaded(layoutWithPageLoader)?.default;
+  return Layout ? <Layout /> : <PendingAppRoute />;
+}
 const OnboardingTour = lazyChunk(() => namedChunk(() => import("@/components/features/onboarding/OnboardingTour"), "OnboardingTour"));
 
 // TanStack Query refetches after an `offline` then `online` pair, but a page
@@ -273,10 +293,7 @@ function RouteContent({ children }: { children: ReactNode }) {
   return (
     <PageLabelProvider value={setPageLabel}>
       <LocalizedRouteErrorBoundary key={location.pathname}>
-        <Suspense fallback={<PendingRoute />}>
-          {/* App pages rise in once as they open. Public pages keep their own reveals and fixed bars. */}
-          {location.pathname.startsWith('/app') ? <div className="page-enter">{children}</div> : children}
-        </Suspense>
+        <Suspense fallback={<PendingRoute />}>{children}</Suspense>
       </LocalizedRouteErrorBoundary>
     </PageLabelProvider>
   );
@@ -396,9 +413,7 @@ function AppRoutes() {
                 <ToolRouteAnalytics />
                 <ActivationAnalytics />
                 <OptionalOnboardingTour />
-                <Suspense fallback={<PendingAppRoute />}>
-                  <AppLayout />
-                </Suspense>
+                <AppLayout />
               </RequireAuth>
             }
           >
