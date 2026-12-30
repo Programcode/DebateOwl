@@ -98,7 +98,7 @@ test("live-planned: without Pro, one Sonnet call plans the case and four Haiku c
   }
 });
 
-for (const { language, plans, writers } of [{ language: "Magyar", plans: 3, writers: 5 }, { language: "English", plans: 0, writers: 5 }]) {
+for (const { language, sonnet } of [{ language: "Magyar", sonnet: 3 }, { language: "English", sonnet: 0 }]) {
   test(`live-planned-r2: without Pro, a second speaker's case in ${language} has all 12 answers`, async ({ signedIn: page, user, evidence }) => {
     await withoutPro(await user.userId());
     await fake.streamDelay(80);
@@ -123,9 +123,9 @@ for (const { language, plans, writers } of [{ language: "Magyar", plans: 3, writ
     await expect(page.getByText(output.caseStructure.thesis).first()).toBeVisible();
     await evidence.shot("02-finished-case");
     if (!LIVE) {
-      // Only the planned path calls Sonnet; in English Haiku writes its own plan.
+      // In English Haiku plans too, in one call, and writes four parts.
       const models = (await providerCalls()).filter((call) => call.feature === "generate").map((call) => call.model).sort();
-      expect(models).toEqual([...Array<string>(writers).fill("anthropic/claude-haiku-5.5"), ...Array<string>(plans).fill("anthropic/claude-sonnet-5.5")]);
+      expect(models).toEqual([...Array<string>(5).fill("anthropic/claude-haiku-5.5"), ...Array<string>(sonnet).fill("anthropic/claude-sonnet-5.5")]);
     }
   });
 }
