@@ -243,7 +243,7 @@
     "sourceAssessmentSaveFailed": "A forrásrangsor mentése nem sikerült.",
     "sourcesAutoSaved_one": "{{count}} forrás került a könyvtáradba",
     "sourcesAutoSaved_other": "{{count}} forrás került a könyvtáradba",
-    "sourcesAutoSavedDesc": "A kutatás találta őket. Az Automatikusan mentett mappában vannak, és a bekapcsoltak alapozzák a következő kéréseidet."
+    "sourcesAutoSavedDesc": "A kutatás találta őket. Az Automatikusan mentett mappában vannak, és a következő eredményeid a bekapcsoltakat használják."
   },
   "generatedArtifacts": {
     "brainstormTitle": "Ötletelés",
@@ -329,7 +329,7 @@
     "factoidsDesc": "Találj bizonyítékokat hivatkozásokkal.",
     "askDesc": "Kapj coachingot a következő lépésedhez.",
     "crossfireDesc": "Gyakorold a célzott kérdéseket.",
-    "libraryDesc": "Kezeld és kapcsold a megalapozott válaszokhoz használt forrásokat.",
+    "libraryDesc": "Válaszd ki, mely forrásokból készüljenek az eredményeid.",
     "timerDesc": "Gyakorolj beszédrundákat versenyszintű időzítéssel.",
     "sparringDesc": "Fuss egy időzített fordulót MI ellen.",
     "flowchartDesc": "Térképezd az állításokat és cáfolatokat.",
@@ -380,7 +380,7 @@
     "emptyDesc": "Adj meg egy állítást, és hivatkozott bizonyítékot keresünk.",
     "failed": "Kutatás sikertelen",
     "savedToLibrary": "Mentve a könyvtárba",
-    "savedToLibraryDesc": "Ez a bizonyíték mostantól elérhető megalapozáshoz.",
+    "savedToLibraryDesc": "Ezt a bizonyítékot most már a többi eszköz is használhatja.",
     "saveFailed": "Nem sikerült menteni a forrást.",
     "working": "Bizonyítékok keresése…"
   },
@@ -1627,7 +1627,7 @@
     "originPlaceholder": "URL vagy hivatkozás...",
     "contentPlaceholder": "Illeszd be a forrás tartalmát...",
     "emptyTitle": "Még nincsenek források",
-    "emptyDesc": "Adj hozzá forrásokat az MI-válaszok valós bizonyítékokkal való megalapozásához.",
+    "emptyDesc": "Adj hozzá forrásokat, és az eredményeid azokból készülnek.",
     "manualEntry": "Kézi bevitel",
     "groundingActive": "Az MI használja",
     "groundingDisabled": "Nincs használatban",
@@ -1646,7 +1646,7 @@
     "deleteFolderDesc": "A mappában lévő források átkerülnek az Általános mappába. Maguk a források nem törlődnek.",
     "deleteFolderTitle": "Törlöd a mappát?",
     "folderActions": "Mappaműveletek",
-    "folderActionsDesc": "Nevezd át vagy töröld a mappát, illetve állítsd be, hogy a benne lévő forrásokat felhasználja-e az MI a válaszai megalapozásához.",
+    "folderActionsDesc": "Nevezd át vagy töröld a mappát, vagy kapcsold be vagy ki az összes forrását.",
     "folderDeleted": "Mappa törölve",
     "folderDeletedDesc": "A források átkerültek az Általános mappába.",
     "folderMergeConfirm": "Már van ilyen nevű mappa. Áthelyezed bele a forrásokat?",

@@ -38,6 +38,27 @@ test("only active Library sources ground AI requests, and deletions persist", as
   expect(data?.map((row) => row.title)).toEqual(["Active study"]);
 });
 
+test("the Library lists a student's own sources before what research found, and a new page takes the focus", async ({ signedIn: page, user }) => {
+  await startDebate(page, "Public transport should be free");
+  await page.goto("/app/library");
+  await addSource(page, "My own notes", "What I read about fares.");
+  const { data } = await admin.from("sources").select("*").eq("user_id", await user.userId()).single();
+  await admin.from("sources").insert({
+    ...data,
+    id: crypto.randomUUID(),
+    title: "Found by research",
+    origin: "https://example.org/found",
+    metadata: { url: "https://example.org/found", capturedVia: "generate", semantic: { relevance: 1, importance: 3, strength: 3, lastUsedInCase: true, evaluatedAt: new Date().toISOString() } },
+  }).throwOnError();
+  await page.reload();
+  await expect(page.getByRole("switch", { name: /^Toggle / })).toHaveCount(2);
+  await expect(page.getByRole("switch", { name: /^Toggle / }).first()).toHaveAccessibleName("Toggle My own notes");
+
+  await page.getByRole("banner").getByRole("link", { name: "History" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
+  await expect(page.locator("main")).toBeFocused();
+});
+
 test("Delete all my data erases the account's saved work and nobody else's", async ({ signedIn: page, user }) => {
   const other = await createDemoUser("bystander");
   try {

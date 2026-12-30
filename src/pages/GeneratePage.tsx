@@ -91,6 +91,7 @@ export default function GeneratePage() {
   const { t } = useTranslation();
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const run = useToolRun('generate');
+  const sectionRun = useToolRun('regenerate');
   const results = useRevealResults(Boolean(run.liveState.draft));
   const lastRun = useRef<{ data: GenerateInput; debateId: string | null } | null>(null);
   const [saveTitle, setSaveTitle] = useState('');
@@ -182,11 +183,12 @@ export default function GeneratePage() {
       : sameMotion(current?.motion, data.motion) ? activeDebateId() : null;
     // One section at a time: each regeneration merges into the result it started from.
     const base = generateResult;
+    const signal = sectionRun.start();
     setGenerateRegeneratingSection(section);
-    void generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, undefined, undefined, { section, current: base, discoveredSources })
+    void generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, undefined, { section, current: base, discoveredSources })
       .then(async ({ result: next, discoveredSources: sources }) => {
         // Undo or a new generation replaced the case meanwhile; merging now would revert it.
-        if (useSessionStore.getState().generateResult !== base) return;
+        if (signal.aborted || useSessionStore.getState().generateResult !== base) return;
         const regenerated = {
           ...base,
           ...regeneratedSection(section, next),
@@ -202,6 +204,7 @@ export default function GeneratePage() {
         toast({ title: t('generate.regenerated', 'Section regenerated'), description: t('generate.regeneratedDesc', 'The selected section has been refreshed.'), variant: 'success' });
       })
       .catch((error) => {
+        if (isCanceled(error, signal)) return;
         // Out of uses: the same dialog as a full generation, not a toast.
         if (subError.handleSubscriptionError(error)) return;
         console.error('Failed to regenerate section:', error);
@@ -310,6 +313,7 @@ export default function GeneratePage() {
                   result={generateResult}
                   discoveredSources={discoveredSources}
                   onRegenerateSection={handleRegenerateSection}
+                  onCancelRegenerate={sectionRun.cancel}
                   regeneratingSection={regeneratingSection}
                   onDiscuss={handleDiscuss}
                   onSave={handleSave}

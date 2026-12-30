@@ -243,7 +243,7 @@
     "sourceAssessmentSaveFailed": "No se pudo guardar la clasificación de fuentes.",
     "sourcesAutoSaved_one": "Se añadió {{count}} fuente a tu biblioteca",
     "sourcesAutoSaved_other": "Se añadieron {{count}} fuentes a tu biblioteca",
-    "sourcesAutoSavedDesc": "Las encontró la investigación. Están en la carpeta Guardado automáticamente, y las activadas fundamentan tus próximas solicitudes."
+    "sourcesAutoSavedDesc": "Las encontró la investigación. Están en la carpeta Guardado automáticamente, y tus próximos resultados usan las activadas."
   },
   "generatedArtifacts": {
     "brainstormTitle": "Lluvia de ideas",
@@ -329,7 +329,7 @@
     "factoidsDesc": "Encuentra evidencia con citas.",
     "askDesc": "Recibe coaching para tu siguiente paso.",
     "crossfireDesc": "Practica preguntas precisas.",
-    "libraryDesc": "Gestiona y activa fuentes usadas para respuestas fundamentadas.",
+    "libraryDesc": "Elige con qué fuentes se escriben tus resultados.",
     "timerDesc": "Practica rondas de oratoria con controles de tiempo de torneo.",
     "sparringDesc": "Haz una ronda cronometrada contra la IA.",
     "flowchartDesc": "Mapea afirmaciones y refutaciones.",
@@ -380,7 +380,7 @@
     "emptyDesc": "Escribe una afirmación para encontrar evidencia con citas.",
     "failed": "Error en la investigación",
     "savedToLibrary": "Guardado en biblioteca",
-    "savedToLibraryDesc": "Esta evidencia ahora está disponible para fundamentación.",
+    "savedToLibraryDesc": "Tus otras herramientas ya pueden usar esta evidencia.",
     "saveFailed": "No se pudo guardar la fuente.",
     "working": "Buscando evidencia…"
   },
@@ -1627,7 +1627,7 @@
     "originPlaceholder": "URL o referencia...",
     "contentPlaceholder": "Pega el contenido de la fuente...",
     "emptyTitle": "Sin fuentes aún",
-    "emptyDesc": "Añade fuentes para fundamentar las respuestas de IA con evidencia real.",
+    "emptyDesc": "Añade fuentes y tus resultados se escribirán a partir de ellas.",
     "manualEntry": "Entrada manual",
     "groundingActive": "La IA las usa",
     "groundingDisabled": "Sin usar",
@@ -1646,7 +1646,7 @@
     "deleteFolderDesc": "Las fuentes de esta carpeta se moverán a General. Las fuentes no se eliminarán.",
     "deleteFolderTitle": "¿Eliminar carpeta?",
     "folderActions": "Acciones de carpeta",
-    "folderActionsDesc": "Cambia el nombre, elimina la carpeta o ajusta el uso de todas sus fuentes para fundamentar las respuestas de la IA.",
+    "folderActionsDesc": "Cambia el nombre de la carpeta, elimínala, o activa o desactiva todas sus fuentes.",
     "folderDeleted": "Carpeta eliminada",
     "folderDeletedDesc": "Las fuentes se movieron a General.",
     "folderMergeConfirm": "Ya existe una carpeta con ese nombre. ¿Quieres combinar las fuentes en ella?",
@@ -2090,7 +2090,7 @@
     "duration5m": "5 min",
     "duration8m": "8 min",
     "sourceLibraryLabel": "Usar fuentes de la Biblioteca",
-    "sourceLibraryDesc": "Fundamenta las preguntas y respuestas de la IA con tus fuentes activas.",
+    "sourceLibraryDesc": "Las preguntas y respuestas de la IA se basan en tus fuentes activas.",
     "sourceLibraryEmpty": "Aún no tienes fuentes activas en tu Biblioteca.",
     "seedQuestionsLabel": "Preguntas iniciales (opcional)",
     "start": "Iniciar interrogatorio",

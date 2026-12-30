@@ -48,12 +48,15 @@ export function OwlLoader({ message, pose = 'idea', size = 96, className }: OwlL
 
 interface LoadingOverlayProps {
   message?: string;
+  /** A way out, such as Cancel. */
+  children?: React.ReactNode;
 }
 
-export function LoadingOverlay({ message = 'Processing...' }: LoadingOverlayProps) {
+export function LoadingOverlay({ message = 'Processing...', children }: LoadingOverlayProps) {
   return (
-    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] bg-background/90 backdrop-blur-[2px] motion-safe:animate-in fade-in-0 duration-200">
+    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-[inherit] bg-background/90 backdrop-blur-[2px] motion-safe:animate-in fade-in-0 duration-200">
       <OwlLoader message={message} size={72} />
+      {children}
     </div>
   );
 }
