@@ -72,18 +72,18 @@ export function resilientSetItem(storage: Pick<Storage, 'setItem'>, key: string,
   console.warn('[SessionStore] Local storage is full; this change stays in memory.', lastQuota);
 }
 
-const resilientStorage: StateStorage = {
-  getItem: (name) => localStorage.getItem(name),
+const resilient = (area: () => Storage): StateStorage => ({
+  getItem: (name) => area().getItem(name),
   setItem: (name, value) => {
     // Almost every save fits. Only one that does not needs the smaller copies.
     try {
-      localStorage.setItem(name, value);
+      area().setItem(name, value);
     } catch {
-      resilientSetItem(localStorage, name, value);
+      resilientSetItem(area(), name, value);
     }
   },
-  removeItem: (name) => localStorage.removeItem(name),
-};
+  removeItem: (name) => area().removeItem(name),
+});
 
 /** Where form text is saved between full saves of the store called `name`. */
 const draftsKey = (name: string) => `${name}:drafts`;
@@ -122,8 +122,8 @@ export function withoutOlderDrafts<S extends object>(name: string, full: S): Par
  * too, and hiding or closing the page makes one, so the full copy is what any
  * other version of the app needs. Until then the small copy is the newer one.
  */
-export function resilientLocalStorage<S extends object>(drafts: readonly string[]): PersistStorage<S> {
-  const storage = createJSONStorage<S>(() => resilientStorage)!;
+export function resilientLocalStorage<S extends object>(drafts: readonly string[], area = () => localStorage): PersistStorage<S> {
+  const storage = createJSONStorage<S>(() => resilient(area))!;
   let saved: StorageValue<S> | null = null;
   /** The drafts copy this tab wrote or read last. Another tab's newer one is not ours to remove. */
   let draftsCopy: string | null = null;
@@ -135,10 +135,10 @@ export function resilientLocalStorage<S extends object>(drafts: readonly string[
   const saveDrafts = (name: string, { state, version }: StorageValue<S>): boolean => {
     const copy = JSON.stringify({ state: Object.fromEntries(['ownerUserId', ...drafts].map((key) => [key, field(state, key)])), version });
     try {
-      localStorage.setItem(draftsKey(name), copy);
+      area().setItem(draftsKey(name), copy);
     } catch {
       // No room. The copy there is older than this text, so a full save that fits removes it.
-      draftsCopy = localStorage.getItem(draftsKey(name));
+      draftsCopy = area().getItem(draftsKey(name));
       return false;
     }
     draftsCopy = copy;
@@ -147,26 +147,26 @@ export function resilientLocalStorage<S extends object>(drafts: readonly string[
   };
 
   const saveAll = (name: string, value: StorageValue<S>): void => {
-    const before = localStorage.getItem(draftsKey(name)) === null ? null : localStorage.getItem(name);
+    const before = area().getItem(draftsKey(name)) === null ? null : area().getItem(name);
     void storage.setItem(name, value);
     behind = null;
-    const copy = localStorage.getItem(draftsKey(name));
+    const copy = area().getItem(draftsKey(name));
     if (copy === null) return;
     if (readState(copy)?.state.ownerUserId === field(value.state, 'ownerUserId')) {
       if (copy !== draftsCopy) return;
       // Not even the smallest full copy fit, so the drafts copy stays, up to date.
-      if (localStorage.getItem(name) === before) {
+      if (area().getItem(name) === before) {
         saveDrafts(name, value);
         return;
       }
     }
-    localStorage.removeItem(draftsKey(name));
+    area().removeItem(draftsKey(name));
     draftsCopy = null;
   };
 
   const flush = () => {
     // Only while the small copy is still this tab's. Without it another tab has saved something newer.
-    if (behind && saved && localStorage.getItem(draftsKey(behind)) === draftsCopy) saveAll(behind, saved);
+    if (behind && saved && area().getItem(draftsKey(behind)) === draftsCopy) saveAll(behind, saved);
   };
   if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', flush);
@@ -177,7 +177,7 @@ export function resilientLocalStorage<S extends object>(drafts: readonly string[
   return {
     getItem: (name) => {
       const value = storage.getItem(name) as StorageValue<S> | null;
-      const copy = localStorage.getItem(draftsKey(name));
+      const copy = area().getItem(draftsKey(name));
       const newer = copy === null ? null : readState(copy)?.state;
       // Kept to see what the first save changes.
       saved = value;
@@ -196,14 +196,14 @@ export function resilientLocalStorage<S extends object>(drafts: readonly string[
       // that copy first. Without such a change the copy may hold another tab's last letters, and stays.
       const draftsSaved = changed.some((key) => drafts.includes(key)) && saveDrafts(name, value);
       // The small copy counts only next to a full one, which clearing all data removes.
-      if (draftsSaved && name in localStorage && changed.every((key) => drafts.includes(key))) return;
+      if (draftsSaved && name in area() && changed.every((key) => drafts.includes(key))) return;
       saveAll(name, value);
     },
     removeItem: (name) => {
       saved = null;
       draftsCopy = null;
       behind = null;
-      localStorage.removeItem(draftsKey(name));
+      area().removeItem(draftsKey(name));
       void storage.removeItem(name);
     },
   };
