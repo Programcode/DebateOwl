@@ -31,7 +31,8 @@ function sentrySourceMaps(release: string | undefined): PluginOption[] {
     authToken: SENTRY_AUTH_TOKEN,
     org: SENTRY_ORG,
     project: SENTRY_PROJECT,
-    release: { name: release, setCommits: false },
+    // Not injected into the scripts: index.html names the release, and source maps match by debug id.
+    release: { name: release, setCommits: false, inject: false },
     sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
     telemetry: false,
   })];
@@ -168,7 +169,9 @@ function serviceWorkerPrecache(): Plugin {
       // The unhashed files the worker serves cache-first (theme-init.js, the
       // icons and images) change the id too, so a deploy that changes only
       // them still ships a new worker.
-      const hash = createHash("sha256").update(worker).update(assets.join("\n"));
+      const hash = createHash("sha256").update(worker).update(assets.join("\n"))
+        // The shell too, but not its commit: a deploy that changes nothing here ships no new worker.
+        .update(shell.replace(/<meta name="release"[^>]*>/, ""));
       const publicDir = path.resolve(__dirname, "public");
       for (const file of readdirSync(publicDir).filter((name) => /\.(?:js|png|ico|jpg|svg|webmanifest)$/.test(name) && name !== "sw.js").sort()) {
         hash.update(file).update(readFileSync(path.join(publicDir, file)));
@@ -260,6 +263,9 @@ export default defineConfig(({ mode }) => {
     rollupOptions: {
       // The embeddable timer is its own page, so it never loads the app's entry.
       input: { main: path.resolve(__dirname, 'index.html'), embedTimer: path.resolve(__dirname, 'embed/debate-timer/index.html') },
+      // Two large packages of the entry, in a file that keeps its name while they do not change.
+      // Neither imports React: split off with a package that does, the file and the entry would import each other.
+      output: { manualChunks: { vendor: ['@supabase/supabase-js', 'zod'] } },
     },
     chunkSizeWarningLimit: 700,
     sourcemap: uploadSourceMaps.length > 0 ? "hidden" : false,
