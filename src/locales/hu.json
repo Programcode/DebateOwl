@@ -1444,66 +1444,7 @@
     "done": "Értem"
   },
   "timer": {
-    "title": "Vitaidőmérő",
-    "displayLabel": "Időmérő-kijelző",
-    "speechProgress": "{{speech}} előrehaladása",
-    "selectFormat": "Formátum választása",
-    "formatStandard": "Iskolai 4-6-6-3",
-    "formatLD": "Lincoln-Douglas",
-    "formatPF": "Public Forum",
-    "formatPolicy": "Policy",
-    "timeUp": "Lejárt az idő!",
-    "speaking": "Beszél",
-    "paused": "Szüneteltetve",
-    "pause": "Szünet",
-    "start": "Indítás",
-    "signals": "Jelzések",
-    "oneMinLeft": "1 perc van hátra",
-    "oneBeep": "Egy sípolás",
-    "timeUpSignal": "Idő lejárt jelzés",
-    "twoBeeps": "Két sípolás",
-    "spaceStartStop": "Szóköz az indításhoz/megállításhoz",
-    "reset": "Időmérő visszaállítása",
-    "resetKey": "R az újraindításhoz",
-    "arrowsChange": "Nyilak a beszélő váltásához",
-    "speeches": {
-      "standard": {
-        "intro": "Bevezető",
-        "r1": "Cáfolat 1",
-        "r2": "Cáfolat 2",
-        "conc": "Záró"
-      },
-      "ld": {
-        "ac": "Igenlő felépítés",
-        "nc": "Tagadó felépítés",
-        "ar1": "1. igenlő cáfolat",
-        "nr": "Tagadó cáfolat",
-        "ar2": "2. igenlő cáfolat"
-      },
-      "pf": {
-        "team1c": "1. csapat felépítés",
-        "team2c": "2. csapat felépítés",
-        "team1r": "1. csapat cáfolat",
-        "team2r": "2. csapat cáfolat",
-        "team1s": "1. csapat összefoglaló",
-        "team2s": "2. csapat összefoglaló",
-        "team1ff": "1. csapat záró fókusz",
-        "team2ff": "2. csapat záró fókusz"
-      },
-      "policy": {
-        "1ac": "1AC",
-        "1nc": "1NC",
-        "2ac": "2AC",
-        "2nc": "2NC",
-        "1nr": "1NR",
-        "1ar": "1AR",
-        "2nr": "2NR",
-        "2ar": "2AR"
-      }
-    },
-    "disableSound": "Hang kikapcsolása",
-    "enableSound": "Hang bekapcsolása",
-    "resetDone": "Időmérő visszaállítva"
+    "title": "Vitaidőmérő"
   },
   "flowchart": {
     "title": "Érvelési folyamatábra",

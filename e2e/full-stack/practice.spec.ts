@@ -64,7 +64,7 @@ test("Crossfire answers a question and produces a debrief", async ({ signedIn: p
   }).toEqual([{ title: "Resolved: cities should ban private cars downtown.", debates: { motion: "Resolved: cities should ban private cars downtown." } }]);
 });
 
-test("one-off work can be saved, and a finished round opens again from History", async ({ signedIn: page, user }) => {
+test("one-off work can be saved", async ({ signedIn: page, user }) => {
   const userId = await user.userId();
   await page.goto("/app/attack");
   await page.locator("#caseText").fill("Free transit cuts congestion because more people ride the bus.");
@@ -120,4 +120,20 @@ test("a flowchart is kept while the student works elsewhere, and saving it again
   // A chart stays with its debate.
   await startDebate(page, "This House would abolish zoos");
   await expect(page.locator(".react-flow__node").getByText("Sleep comes first")).toHaveCount(0);
+});
+
+test("the timer survives a reload, and a stray key never skips a running speech", async ({ signedIn: page }) => {
+  await page.goto("/app/timer");
+  const clock = page.getByRole("timer", { name: "Speech time remaining" });
+  const speech = page.getByRole("heading", { level: 2 });
+  await expect(speech).toHaveText("Pro introductor");
+  await page.keyboard.press("ArrowRight");
+  await expect(speech).toHaveText("Con introductor");
+  await page.keyboard.press("Space");
+  await expect(clock).toHaveText("3:58");
+  await page.keyboard.press("ArrowRight");
+  await page.reload();
+  await expect(speech).toHaveText("Con introductor");
+  await expect(clock).toHaveText(/^3:[345]/);
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });

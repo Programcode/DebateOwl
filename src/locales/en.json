@@ -1444,66 +1444,7 @@
     "done": "Got it"
   },
   "timer": {
-    "title": "Debate timer",
-    "displayLabel": "Timer display",
-    "speechProgress": "{{speech}} progress",
-    "selectFormat": "Select format",
-    "formatStandard": "School 4-6-6-3",
-    "formatLD": "Lincoln-Douglas",
-    "formatPF": "Public Forum",
-    "formatPolicy": "Policy",
-    "timeUp": "TIME UP",
-    "speaking": "SPEAKING",
-    "paused": "PAUSED",
-    "pause": "Pause",
-    "start": "Start",
-    "signals": "Signals",
-    "oneMinLeft": "1 minute remaining",
-    "oneBeep": "One beep",
-    "timeUpSignal": "Time's up signal",
-    "twoBeeps": "Two beeps",
-    "spaceStartStop": "Space to start/stop",
-    "reset": "Reset timer",
-    "resetKey": "R to reset",
-    "arrowsChange": "Arrows to change speaker",
-    "speeches": {
-      "standard": {
-        "intro": "Introductor",
-        "r1": "Refutation 1",
-        "r2": "Refutation 2",
-        "conc": "Conclusor"
-      },
-      "ld": {
-        "ac": "Aff Constructive",
-        "nc": "Neg Constructive",
-        "ar1": "1st Aff Rebuttal",
-        "nr": "Neg Rebuttal",
-        "ar2": "2nd Aff Rebuttal"
-      },
-      "pf": {
-        "team1c": "Team 1 Constructive",
-        "team2c": "Team 2 Constructive",
-        "team1r": "Team 1 Rebuttal",
-        "team2r": "Team 2 Rebuttal",
-        "team1s": "Team 1 Summary",
-        "team2s": "Team 2 Summary",
-        "team1ff": "Team 1 Final Focus",
-        "team2ff": "Team 2 Final Focus"
-      },
-      "policy": {
-        "1ac": "1AC",
-        "1nc": "1NC",
-        "2ac": "2AC",
-        "2nc": "2NC",
-        "1nr": "1NR",
-        "1ar": "1AR",
-        "2nr": "2NR",
-        "2ar": "2AR"
-      }
-    },
-    "disableSound": "Disable sound",
-    "enableSound": "Enable sound",
-    "resetDone": "Timer reset"
+    "title": "Debate timer"
   },
   "flowchart": {
     "title": "Argument flowchart",

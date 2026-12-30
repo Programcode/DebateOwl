@@ -2,6 +2,7 @@
  * Where the free timer's format and round come from: the URL first (a shared
  * link wins), then what this browser stored, then Public Forum.
  */
+import type { TFunction } from 'i18next';
 import { FORMATS, isBuiltInFormatId, type BuiltInFormatId, type RoundFormat } from '@/lib/free-tools/formats';
 import { customToRoundFormat, decodeCustomFormat, encodeCustomFormat, type CustomFormat } from '@/lib/free-tools/custom-format';
 import { initialRoundState, parseRoundState, type RoundState } from '@/lib/free-tools/round-timer';
@@ -16,6 +17,21 @@ export interface TimerSession {
 
 export function formatFor(choice: FormatChoice): RoundFormat {
   return choice.id === 'custom' ? customToRoundFormat(choice.custom) : FORMATS[choice.id];
+}
+
+/** The school format in the reader's language. The league formats keep the English names their rulebooks use. */
+export function localizedFormat(format: RoundFormat, t: TFunction<'tools'>): RoundFormat {
+  if (format.id !== 'school') return format;
+  return {
+    ...format,
+    name: t('tools:timer.school.name'),
+    sideNames: [t('tools:timer.school.a'), t('tools:timer.school.b')],
+    segments: format.segments.map((segment) => ({
+      ...segment,
+      short: t(`tools:timer.school.${segment.id}.short`),
+      label: t(`tools:timer.school.${segment.id}.label`),
+    })),
+  };
 }
 
 const sameChoice = (a: FormatChoice, b: FormatChoice) =>

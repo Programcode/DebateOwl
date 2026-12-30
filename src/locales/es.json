@@ -1444,66 +1444,7 @@
     "done": "Entendido"
   },
   "timer": {
-    "title": "Cronómetro de debate",
-    "displayLabel": "Pantalla del cronómetro",
-    "speechProgress": "Progreso de {{speech}}",
-    "selectFormat": "Seleccionar formato",
-    "formatStandard": "Formato escolar 4-6-6-3",
-    "formatLD": "Lincoln-Douglas",
-    "formatPF": "Public Forum",
-    "formatPolicy": "Policy",
-    "timeUp": "¡Se acabó el tiempo!",
-    "speaking": "Hablando",
-    "paused": "Pausado",
-    "pause": "Pausar",
-    "start": "Iniciar",
-    "signals": "Señales",
-    "oneMinLeft": "1 minuto restante",
-    "oneBeep": "Un pitido",
-    "timeUpSignal": "Señal de tiempo agotado",
-    "twoBeeps": "Dos pitidos",
-    "spaceStartStop": "Espacio para iniciar/detener",
-    "reset": "Reiniciar cronómetro",
-    "resetKey": "R para reiniciar",
-    "arrowsChange": "Flechas para cambiar orador",
-    "speeches": {
-      "standard": {
-        "intro": "Introductor",
-        "r1": "Refutación 1",
-        "r2": "Refutación 2",
-        "conc": "Conclusor"
-      },
-      "ld": {
-        "ac": "Constructivo afirmativo",
-        "nc": "Constructivo negativo",
-        "ar1": "1ª refutación afirmativa",
-        "nr": "Refutación negativa",
-        "ar2": "2ª refutación afirmativa"
-      },
-      "pf": {
-        "team1c": "Equipo 1 constructivo",
-        "team2c": "Equipo 2 constructivo",
-        "team1r": "Equipo 1 refutación",
-        "team2r": "Equipo 2 refutación",
-        "team1s": "Equipo 1 resumen",
-        "team2s": "Equipo 2 resumen",
-        "team1ff": "Equipo 1 enfoque final",
-        "team2ff": "Equipo 2 enfoque final"
-      },
-      "policy": {
-        "1ac": "1AC",
-        "1nc": "1NC",
-        "2ac": "2AC",
-        "2nc": "2NC",
-        "1nr": "1NR",
-        "1ar": "1AR",
-        "2nr": "2NR",
-        "2ar": "2AR"
-      }
-    },
-    "disableSound": "Desactivar sonido",
-    "enableSound": "Activar sonido",
-    "resetDone": "Cronómetro reiniciado"
+    "title": "Cronómetro de debate"
   },
   "flowchart": {
     "title": "Diagrama de argumentos",
