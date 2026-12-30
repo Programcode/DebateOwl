@@ -40,7 +40,7 @@ export default function FactoidsPage() {
   const config = getFeatureConfig('factoids');
   const { toast } = useToast();
   const run = useToolRun('factoids');
-  const results = useRevealResults(Boolean(run.liveState.draft));
+  const results = useRevealResults(Boolean(run.liveState.sources?.length || run.liveState.draft));
   const lastInput = useRef<FactoidsInput | null>(null);
   const navigate = useNavigate();
   const subError = useSubscriptionError('factoids');

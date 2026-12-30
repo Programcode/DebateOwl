@@ -196,8 +196,8 @@ export function isCanceled(error: unknown, signal: AbortSignal) {
 }
 
 /**
- * On phones the results sit below the form, so they scroll into view once the model starts
- * writing (`drafting`) and again when the run finishes. Wide screens show both side by side
+ * On phones the results sit below the form, so they scroll into view once there is something
+ * to read (`drafting`) and again when the run finishes. Wide screens show both side by side
  * and stay put.
  */
 // eslint-disable-next-line react-refresh/only-export-components

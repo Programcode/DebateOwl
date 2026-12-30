@@ -94,6 +94,8 @@ test.describe('authed pages', { tag: '@smoke' }, () => {
     const link = page.getByRole('link', { name: /Lunch and learning/ });
     await expect(link).toHaveAttribute('href', 'https://www.example.edu/lunch');
     await expect(link).toContainText('example.edu');
+    // On a phone the list sits below the form, so the page scrolls to it.
+    await expect(link).toBeInViewport();
     await expect(page.getByText('Not a page')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
 

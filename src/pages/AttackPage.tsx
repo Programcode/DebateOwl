@@ -40,7 +40,7 @@ export default function AttackPage() {
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('attack');
   const run = useToolRun('attack');
-  const results = useRevealResults(Boolean(run.liveState.draft));
+  const results = useRevealResults(Boolean(run.liveState.sources?.length || run.liveState.draft));
   const lastInput = useRef<AttackInput | null>(null);
   const navigate = useNavigate();
   const subError = useSubscriptionError('attack');
