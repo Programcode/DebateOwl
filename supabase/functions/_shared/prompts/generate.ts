@@ -456,7 +456,7 @@ export const R2_POINTS_PLAN = `=== YOUR PLAN: our two arguments ===
 Return ONLY {"points": [["heading", "point", "fact", "source"]], "theirs": ["", "", ""]} on one line. Each entry of points is an array of those four strings.
 - points: exactly 2 arguments for OUR SIDE. When CURRENT DEBATE CONTEXT has the team's arguments, use those. Otherwise choose two different reasons of our own, not answers to the other side, that the research can back: each needs a fact of its own. heading is a title of a few words, point is the argument in one sentence.
 ${R2_FACTS}
-- theirs: the 3 main arguments THE OTHER SIDE will make, each different, in one sentence the way they would put it.`;
+- theirs: the 3 main arguments of THE OTHER SIDE for their own case, a few words each. All different, and none of them an attack on our two arguments.`;
 
 /** Half of the claims to answer: the other side's own case, or their attacks on ours. */
 export function r2ClaimsPlan(points: PlannedClaim[], theirs: string[], half: "theirs" | "ours", count: number): string {
@@ -491,7 +491,7 @@ Write exactly ${answers.length} counters, in this order:
 ${planLines(answers, "Our reply")}
 Return ONLY {"counters": [{"targetArgument": "what they will say", "counterpoint": "", "source": "Organisation, year"}], ${SOURCES_FIELD}}.
 counterpoint is our full spoken answer of ${r2AnswerWords(asString(input.length, "standard"))} words, complete enough to say word for word:
-a) open with "Our reply" above, said out loud in one or two sentences. It already pushes back, so put nothing before it that grants their point or a part of it (no "That is a real problem, but...", "X matters, but...", "They are right that...");
+a) open with the reply planned above, in your own spoken words and without announcing it (never "Our reply: ..."). It already pushes back, so put nothing before it that grants their point or a part of it (no "That is a real problem, but...", "X matters, but...", "They are right that...");
 b) give the fact, naming its source and year in the sentence, and a second fact when the attached research states one that fits;
 c) say in plain words what that means for real people;
 d) ask a pointed question that turns their point around;
