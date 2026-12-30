@@ -118,13 +118,14 @@ export function CurrentDebateStrip({ side, hidden = false, className = 'mb-6' }:
   }
 
   return (
-    <div className={`${base} border-primary/20 bg-primary/5`} data-testid="current-debate-strip">
-      <span className="min-w-0 flex-1 basis-48">
+    // On a phone the header row above already shows the motion in full width, so one line is enough here.
+    <div className={`${base} border-primary/20 bg-primary/5 max-md:flex-nowrap`} data-testid="current-debate-strip">
+      <span className="min-w-0 flex-1 basis-48 max-md:basis-0 max-md:truncate">
         <span className="text-muted-foreground">{t('debate.workingIn', 'Working in:')} </span>
         <span className="wrap-break-word font-medium text-foreground">{debate.motion}</span>
       </span>
-      {side && <Badge variant="outline">{t(sideLabelKey(side))}</Badge>}
-      <div className="flex gap-2">
+      {side && <Badge variant="outline" className="max-md:hidden">{t(sideLabelKey(side))}</Badge>}
+      <div className="flex shrink-0 md:gap-2">
         <Button size="sm" variant="ghost" onClick={() => openDialog('switch')}>{t('debate.change', 'Change')}</Button>
         <Button size="sm" variant="ghost" onClick={() => setOneOff(true)}>{t('debate.useOnceShort', 'Use once')}</Button>
       </div>

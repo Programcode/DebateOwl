@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Settings, Lock, Trash2, Crown, Shield, Download, UserX } from 'lucide-react';
+import { Lock, Trash2, Crown, Shield, Download, UserX } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -239,7 +239,7 @@ export default function SettingsPage() {
   return (
     <div className="container py-8 px-4">
       <div className="max-w-6xl mx-auto">
-        <PageHeader className="mb-8" icon={<Settings />} title={t('settings.title')} />
+        <PageHeader title={t('settings.title')} />
 
         {/* Subscription Status */}
         <Card id="subscription" data-testid="subscription-card" className="mb-8 scroll-mt-20 border-primary/20">
