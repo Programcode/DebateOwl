@@ -129,6 +129,8 @@ export function SaveFlowchartDialog({
     const [open, setOpen] = useState(false);
     const [title, setTitle] = useState(savedChart?.title ?? '');
     const [titleError, setTitleError] = useState(false);
+    // A second click while the first save is on its way would store the chart twice.
+    const [saving, setSaving] = useState(false);
     const titleRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -141,7 +143,9 @@ export function SaveFlowchartDialog({
             titleRef.current?.focus();
             return;
         }
+        setSaving(true);
         if (await onSave(title.trim(), asCopy)) setOpen(false);
+        setSaving(false);
     };
 
     return (
@@ -182,11 +186,11 @@ export function SaveFlowchartDialog({
                     </div>
                     <DialogFooter>
                         {savedChart && (
-                            <Button type="button" variant="outline" onClick={() => void submit(true)}>
+                            <Button type="button" variant="outline" disabled={saving} onClick={() => void submit(true)}>
                                 {t('flowchart.saveAsNew', 'Save as a new chart')}
                             </Button>
                         )}
-                        <Button type="submit">{savedChart ? t('flowchart.saveChanges', 'Save changes') : t('flowchart.saveFlowchart')}</Button>
+                        <Button type="submit" disabled={saving}>{savedChart ? t('flowchart.saveChanges', 'Save changes') : t('flowchart.saveFlowchart')}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
