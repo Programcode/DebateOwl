@@ -96,6 +96,9 @@ export const GenerateOutputSchema = z.object({
     side: z.enum(['pro', 'con']),
     format: z.string(),
     motion: z.string().optional(),
+    /** What the case was asked for, so one of its sections can be written again. */
+    role: GenerateInputSchema.shape.role.optional(),
+    length: GenerateInputSchema.shape.length.optional(),
     generatedAt: z.string(),
     model: z.string().optional(),
     provider: z.string().optional(),

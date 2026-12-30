@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CUSTOM_LIMITS, encodeCustomFormat, roundFormatToCustom, type CustomFormat, type CustomSegment } from '@/lib/free-tools/custom-format';
-import { formatFor, type FormatChoice } from './timer-session';
+import { formatFor, localizedFormat, type FormatChoice } from './timer-session';
 
 const inputClass = 'h-10 rounded-md border border-input bg-background px-2 text-base';
 
@@ -47,10 +47,10 @@ export function CustomFormatEditor({ choice, onApply }: { choice: FormatChoice; 
   const { t } = useTranslation('tools');
   const [open, setOpen] = useState(false);
   const [tooLong, setTooLong] = useState(false);
-  const [draft, setDraft] = useState<CustomFormat>(() => (choice.id === 'custom' ? choice.custom : roundFormatToCustom(formatFor(choice))));
+  const [draft, setDraft] = useState<CustomFormat>(() => (choice.id === 'custom' ? choice.custom : roundFormatToCustom(localizedFormat(formatFor(choice), t))));
 
   const begin = () => {
-    setDraft(choice.id === 'custom' ? choice.custom : roundFormatToCustom(formatFor(choice)));
+    setDraft(choice.id === 'custom' ? choice.custom : roundFormatToCustom(localizedFormat(formatFor(choice), t)));
     setOpen(true);
   };
   const setSegment = (index: number, change: Partial<CustomSegment>) =>

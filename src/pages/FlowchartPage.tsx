@@ -1,5 +1,5 @@
 // src/pages/FlowchartPage.tsx
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useEffect } from 'react';
+import { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactFlow, {
     Node,
@@ -23,7 +23,7 @@ import ReactFlow, {
     type ReactFlowInstance,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { useSessionStore, FlowchartData } from '@/lib/stores/session-store';
+import { useSessionStore, type FlowchartData, type FlowchartDraft } from '@/lib/stores/session-store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -80,6 +80,7 @@ import {
     flowchartFromCase,
     nodeDescription,
     nodeLabel,
+    sameChart,
     starterFlowchart,
     studentNodeData,
     type EdgeKind,
@@ -232,7 +233,7 @@ function CustomNode({ data }: { data: FlowNodeData }) {
             <Handle type="target" position={Position.Top} className={HANDLE_CLASS} />
             <div className="flex items-center gap-2 mb-1">
                 {nodeIcons[data.type]}
-                <Badge variant="secondary" className="text-xs uppercase border-current bg-transparent text-inherit hover:bg-transparent">
+                <Badge variant="secondary" className="text-xs border-current bg-transparent text-inherit hover:bg-transparent">
                     {t(typeLabelKey)}
                 </Badge>
             </div>
@@ -270,9 +271,10 @@ export default function FlowchartPage() {
         setPendingFlowchartData,
         saveFlowchart,
         savedFlowcharts: allSavedFlowcharts,
-        deleteSavedFlowchart,
+        deleteSaved,
         generateResult,
         generateResultDebateId,
+        setFlowchartDraft,
     } = useSessionStore();
     // Saved flowcharts follow the Current Debate; one-off mode shows one-off flowcharts.
     const flowchartScope = useDebateStore((state) => state.oneOff ? null : state.currentDebateId);
@@ -284,8 +286,10 @@ export default function FlowchartPage() {
         : null;
 
     const [starter] = useState(() => starterFlowchart(t));
-    const [nodes, setNodes, onNodesChange] = useNodesState<FlowNodeData>(starter.nodes);
-    const [edges, setEdges, onEdgesChange] = useEdgesState(starter.edges);
+    // The chart left in this debate, or the template.
+    const [opened] = useState(() => workspace.context ? undefined : useSessionStore.getState().flowchartDrafts[flowchartScope ?? '']);
+    const [nodes, setNodes, onNodesChange] = useNodesState<FlowNodeData>(opened?.data.nodes ?? starter.nodes);
+    const [edges, setEdges, onEdgesChange] = useEdgesState(opened?.data.edges ?? starter.edges);
     // Screen readers name an edge by the nodes it joins, not by internal ids, and edge
     // labels follow the language. Only the canvas gets these; saved charts keep plain edges.
     // Keyed on ids and titles, so dragging a node does not rebuild every edge.
@@ -306,7 +310,8 @@ export default function FlowchartPage() {
 
     // Save/Load dialog states
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
-    const [saveTitle, setSaveTitle] = useState('');
+    const [saveTitle, setSaveTitle] = useState(opened?.saved?.title ?? '');
+    const [savedChart, setSavedChart] = useState(opened?.saved ?? null);
     const [saveTitleError, setSaveTitleError] = useState(false);
     const saveTitleRef = useRef<HTMLInputElement>(null);
     const [isLoadDialogOpen, setIsLoadDialogOpen] = useState(false);
@@ -348,29 +353,57 @@ export default function FlowchartPage() {
     // the chart it came from: loading another chart retires that Undo.
     const chartVersion = useRef(0);
     const undoToasts = useRef(new Set<string | number>());
-    // The debate (null: one-off work) a loaded, imported, or built chart belongs to;
-    // undefined while the canvas holds the template.
-    const chartScope = useRef<string | null | undefined>(undefined);
-    const currentScope = useRef(flowchartScope);
-    useLayoutEffect(() => {
-        currentScope.current = flowchartScope;
-    }, [flowchartScope]);
-    const replaceChart = useCallback((data: FlowchartData, scope: string | null | undefined = currentScope.current) => {
+    const replaceChart = useCallback((data: FlowchartData, saved: FlowchartDraft['saved'] = null) => {
         chartVersion.current += 1;
         undoToasts.current.forEach((id) => toast.dismiss(id));
         undoToasts.current.clear();
-        chartScope.current = scope;
         setNodes(data.nodes);
         setEdges(data.edges);
+        setSavedChart(saved);
+        setSaveTitle(saved?.title ?? '');
+        setSelectedNode(null);
         setChartKey((key) => key + 1);
     }, [setNodes, setEdges]);
 
-    useEffect(() => {
-        if (pendingFlowchartData) {
-            replaceChart(pendingFlowchartData);
-            setPendingFlowchartData(null);
+    // The latest openChart, for a chart handed over by another page.
+    const openChartRef = useRef<(message: string, data: FlowchartData, saved: FlowchartDraft['saved']) => void>(() => undefined);
+
+    // The chart is kept per debate, so leaving the page, a reload or a switch to
+    // another debate and back finds it as it was. An untouched template is not kept.
+    const canvas = useRef<{ scope: string | null; draft: FlowchartDraft }>({ scope: flowchartScope, draft: { data: { nodes, edges }, saved: savedChart } });
+    const keepChart = useCallback(() => {
+        const { scope, draft } = canvas.current;
+        if (workspace.context) return;
+        const { saved } = draft;
+        if (!saved || saved.debateId === undefined || saved.debateId === scope) {
+            setFlowchartDraft(scope, sameChart(draft.data, starter) ? null : draft);
+            return;
         }
-    }, [pendingFlowchartData, replaceChart, setPendingFlowchartData]);
+        // Another debate's chart, opened from History: only its unsaved edits are kept, for the next time it is opened.
+        const row = useSessionStore.getState().savedFlowcharts.find((item) => item.id === saved.id);
+        setFlowchartDraft(saved.id, row && !sameChart(draft.data, row.data) ? draft : null);
+    }, [setFlowchartDraft, starter, workspace.context]);
+    useEffect(() => {
+        if (canvas.current.scope !== flowchartScope) {
+            keepChart();
+            const kept = useSessionStore.getState().flowchartDrafts[flowchartScope ?? ''];
+            canvas.current = { scope: flowchartScope, draft: kept ?? { data: starter, saved: null } };
+            replaceChart(canvas.current.draft.data, canvas.current.draft.saved);
+            return;
+        }
+        canvas.current.draft = { data: { nodes, edges }, saved: savedChart };
+        const timer = window.setTimeout(keepChart, 500);
+        return () => window.clearTimeout(timer);
+    }, [edges, flowchartScope, keepChart, nodes, replaceChart, savedChart, starter]);
+    useEffect(() => keepChart, [keepChart]);
+
+    useEffect(() => {
+        if (!pendingFlowchartData) return;
+        setPendingFlowchartData(null);
+        const { data, saved } = pendingFlowchartData;
+        const edited = saved && useSessionStore.getState().flowchartDrafts[saved.id];
+        openChartRef.current(saved ? t('flowchart.loadedToast') : t('flowchart.builtFromCase'), edited?.data ?? data, saved);
+    }, [pendingFlowchartData, setPendingFlowchartData, t]);
 
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [newNodeLabel, setNewNodeLabel] = useState('');
@@ -445,7 +478,7 @@ export default function FlowchartPage() {
         setIsAddDialogOpen(false);
     }, [newNodeLabel, newNodeDescription, newNodeType, newNodeStrength, editingNodeId, setNodes, flowInstance, t]);
 
-    const handleSaveFlowchart = async () => {
+    const handleSaveFlowchart = async (asCopy: boolean) => {
         if (!saveTitle.trim()) {
             setSaveTitleError(true);
             saveTitleRef.current?.focus();
@@ -453,10 +486,17 @@ export default function FlowchartPage() {
         }
 
         try {
-            await saveFlowchart(saveTitle, { nodes, edges }, workspace.context ? null : undefined);
-            await workspace.attach({ title: saveTitle }, { nodes, edges });
+            const title = saveTitle.trim();
+            // A chart opened from another debate stays that debate's, also as a copy.
+            const { debates, hydrated } = useDebateStore.getState();
+            const debateGone = hydrated && savedChart?.debateId && !debates.some((debate) => debate.id === savedChart.debateId);
+            const debateId = workspace.context ? null : savedChart?.debateId !== undefined && !debateGone ? savedChart.debateId : flowchartScope;
+            const id = await saveFlowchart(title, { nodes, edges }, debateId, asCopy ? undefined : savedChart?.id);
+            // The edits went into the copy, so the first chart opens again as it was saved.
+            if (asCopy && savedChart) setFlowchartDraft(savedChart.id, null);
+            setSavedChart({ id, title, debateId });
+            await workspace.attach({ title }, { nodes, edges });
             setIsSaveDialogOpen(false);
-            setSaveTitle('');
             toast.success(t('flowchart.savedToast'));
         } catch (error) {
             toast.error(t('flowchart.saveFailedToast'));
@@ -464,40 +504,31 @@ export default function FlowchartPage() {
         }
     };
 
-    // Building from the case replaces the canvas, so Undo puts the previous chart back.
-    const buildFromCase = () => {
-        if (!currentCase) return;
+    // Another chart replaces the canvas, so Undo puts the previous one back.
+    const openChart = (message: string, data: FlowchartData, saved: FlowchartDraft['saved'] = null) => {
         const previous = { nodes, edges };
-        const previousScope = chartScope.current;
-        replaceChart(flowchartFromCase(currentCase, t));
-        setSelectedNode(null);
+        const previousSaved = savedChart;
+        replaceChart(data, saved);
         const version = chartVersion.current;
-        undoToasts.current.add(toast.success(t('flowchart.builtFromCase'), {
+        undoToasts.current.add(toast.success(message, {
             action: {
                 label: t('common.undo', 'Undo'),
                 onClick: () => {
-                    if (chartVersion.current !== version) return;
-                    replaceChart(previous, previousScope);
-                    setSelectedNode(null);
+                    if (chartVersion.current === version) replaceChart(previous, previousSaved);
                 },
             },
         }));
     };
 
-    // A chart belongs to its debate: switching debates puts the template back rather
-    // than leave that chart on the canvas, to be saved into another debate.
-    useEffect(() => {
-        if (chartScope.current === undefined || chartScope.current === flowchartScope) return;
-        replaceChart(starterFlowchart(t), undefined);
-        setSelectedNode(null);
-        toast(t('flowchart.resetForDebate'));
-    }, [flowchartScope, replaceChart, t]);
+    openChartRef.current = openChart;
 
-    const handleLoadFlowchart = (data: FlowchartData) => {
-        replaceChart(data);
-        setSelectedNode(null);
+    const buildFromCase = () => {
+        if (currentCase) openChart(t('flowchart.builtFromCase'), flowchartFromCase(currentCase, t));
+    };
+
+    const handleLoadFlowchart = (item: (typeof savedFlowcharts)[number]) => {
+        openChart(t('flowchart.loadedToast'), item.data, { id: item.id, title: item.title, debateId: item.debateId ?? null });
         setIsLoadDialogOpen(false);
-        toast.success(t('flowchart.loadedToast'));
     };
 
     // A saved flowchart can be saved again exactly, so delete acts at once and offers Undo.
@@ -509,7 +540,7 @@ export default function FlowchartPage() {
         if (deletingFlowchartIds.has(item.id)) return;
         setDeletingFlowchartIds((ids) => new Set(ids).add(item.id));
         try {
-            await deleteSavedFlowchart(item.id);
+            await deleteSaved('flowchart', item.id);
             toast(t('flowchart.deletedNamed', { title: item.title, defaultValue: 'Deleted {{title}}' }), {
                 action: {
                     label: t('common.undo', 'Undo'),
@@ -659,6 +690,7 @@ export default function FlowchartPage() {
         <div className="container space-y-6 px-4 py-8">
             <WorkspaceToolScope context={workspace.context} />
             <PageHeader className="mb-0" title={t('flowchart.title')} />
+            <CurrentDebateStrip hidden={Boolean(workspace.context)} className="mb-0" />
             <Card>
                 <CardHeader className="pb-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -694,7 +726,7 @@ export default function FlowchartPage() {
                                                     <button
                                                         type="button"
                                                         className="min-w-0 flex-1 space-y-1 rounded-md p-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                                                        onClick={() => handleLoadFlowchart(item.data)}
+                                                        onClick={() => handleLoadFlowchart(item)}
                                                     >
                                                         <div className="font-medium wrap-break-word">{item.title}</div>
                                                         <div className="text-xs text-muted-foreground flex items-center gap-1">
@@ -740,6 +772,7 @@ export default function FlowchartPage() {
                                         <DialogTitle>{t('flowchart.saveFlowchartDialog')}</DialogTitle>
                                         <DialogDescription>{t('flowchart.saveFlowchartDialogDesc')}</DialogDescription>
                                     </DialogHeader>
+                                    <form className="contents" onSubmit={(event) => { event.preventDefault(); void handleSaveFlowchart(false); }}>
                                     <div className="space-y-4 py-4">
                                         <div className="space-y-2">
                                             <Label htmlFor="flowchart-save-title">{t('flowchart.titleField')}</Label>
@@ -763,8 +796,10 @@ export default function FlowchartPage() {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleSaveFlowchart}>{t('flowchart.saveFlowchart')}</Button>
+                                        {savedChart && <Button type="button" variant="outline" onClick={() => void handleSaveFlowchart(true)}>{t('flowchart.saveAsNew', 'Save as a new chart')}</Button>}
+                                        <Button type="submit">{savedChart ? t('flowchart.saveChanges', 'Save changes') : t('flowchart.saveFlowchart')}</Button>
                                     </DialogFooter>
+                                    </form>
                                 </DialogContent>
                             </Dialog>
 
@@ -782,6 +817,7 @@ export default function FlowchartPage() {
                                         <DialogTitle>{editingNodeId ? t('flowchart.editNode') : t('flowchart.addNodeDialog')}</DialogTitle>
                                         <DialogDescription>{editingNodeId ? t('flowchart.editNodeDesc') : t('flowchart.addNodeDialogDesc')}</DialogDescription>
                                     </DialogHeader>
+                                    <form className="contents" onSubmit={(event) => { event.preventDefault(); handleSaveNode(); }}>
                                     <div className="space-y-4 py-4">
                                         <div className="space-y-2">
                                             <Label htmlFor="flowchart-node-label">{t('flowchart.labelField')}</Label>
@@ -843,8 +879,9 @@ export default function FlowchartPage() {
                                         )}
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleSaveNode}>{editingNodeId ? t('flowchart.saveChanges') : t('flowchart.addNode')}</Button>
+                                        <Button type="submit">{editingNodeId ? t('flowchart.saveChanges') : t('flowchart.addNode')}</Button>
                                     </DialogFooter>
+                                    </form>
                                 </DialogContent>
                             </Dialog>
 
@@ -877,7 +914,6 @@ export default function FlowchartPage() {
                             )}
                         </div>
                     </div>
-                    <CurrentDebateStrip hidden={Boolean(workspace.context)} className="mt-3" />
                 </CardHeader>
                 <CardContent className="p-0">
                     {/* Stats Bar */}
@@ -987,37 +1023,6 @@ export default function FlowchartPage() {
                 </CardContent>
             </Card>
 
-
-            {/* Legend */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-sm">{t('flowchart.legend')}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex flex-wrap gap-4 text-sm">
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-primary" />
-                            <span>{t('flowchart.legendThesis')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-emerald-700" />
-                            <span>{t('flowchart.legendArgument')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-red-700" />
-                            <span>{t('flowchart.legendAttack')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-blue-700" />
-                            <span>{t('flowchart.legendRebuttal')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-amber-700" />
-                            <span>{t('flowchart.legendDropped')}</span>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
         </div>
     );
 }

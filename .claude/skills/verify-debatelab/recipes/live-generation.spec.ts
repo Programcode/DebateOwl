@@ -1,7 +1,7 @@
 import type { Page, Response } from "@playwright/test";
 import { admin, AI_TIMEOUT, expect, expectStreamed, fake, LIVE, providerCalls, readAIResponse, startDebate, test } from "./fixtures";
 
-// Feature map: features/live-generation.md.
+// Feature map: features/README.md#ai-tools-and-live-generation.
 const motion = "This House would make public transport free at the point of use";
 
 /** The next `ai` request for a feature, with the body the page sent. */

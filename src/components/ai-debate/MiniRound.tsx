@@ -34,11 +34,11 @@ function Exchange({ argument, rebuttal, judgeNote, label }: { argument: string; 
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-border bg-background p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="text-sm font-semibold text-muted-foreground">{label}</p>
         <p className="mt-1 whitespace-pre-line text-foreground">{argument}</p>
       </div>
       <div className="rounded-lg border-2 border-brand-tint-border bg-brand-tint p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">AI opponent</p>
+        <p className="text-sm font-semibold text-muted-foreground">AI opponent</p>
         <p className="mt-1 whitespace-pre-line text-foreground" data-testid="demo-rebuttal">{rebuttal}</p>
       </div>
       {/* A reply the server saved from a cut-off answer can come without one. */}

@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase/client';
 import { getEdgeFunctionErrorMessage } from '@/lib/supabase/edge-function-error';
-import { saveBlob } from '@/lib/export-utils';
+import { saveBlob } from '@/lib/save-blob';
 
 async function invokeAccount(body: Record<string, unknown>, fallback: string): Promise<unknown> {
   const { data: sessionData } = await supabase.auth.getSession();

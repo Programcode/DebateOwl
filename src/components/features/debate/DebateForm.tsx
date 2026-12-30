@@ -58,7 +58,8 @@ export function DebateForm({ initial, submitLabel, pendingLabel, onSubmit, onCan
     try {
       await onSubmit({ motion: motion.trim(), settings: { format, role }, instructions: instructions.trim() });
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : t('debate.saveFailed', 'Could not save the debate.'));
+      console.error('Failed to save the debate:', submitError);
+      setError(t('debate.saveFailed', 'Could not save the debate.'));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -76,7 +77,6 @@ export function DebateForm({ initial, submitLabel, pendingLabel, onSubmit, onCan
           maxLength={MAX_MOTION_LENGTH}
           rows={3}
           placeholder={t('debate.motionPlaceholder', 'This House would…')}
-          autoFocus
           aria-describedby={`${idPrefix}-motion-count`}
         />
         <p id={`${idPrefix}-motion-count`} className="text-right text-xs tabular-nums text-muted-foreground">

@@ -72,7 +72,44 @@
     "pausePrep": "Felkészülés leállítása",
     "prepUsed": "Felkészülési idő elfogyott",
     "resetPrep": "Mindkét felkészülési keret nullázása",
-    "keyboardHint": "Kattints az időmérőre, majd: szóköz az indításhoz vagy szünethez, R a szüneteltetett beszéd nullázásához, a nyilak a beszéd váltásához."
+    "keyboardHint": "Kattints az időmérőre, majd: szóköz az indításhoz vagy szünethez, R a szüneteltetett beszéd nullázásához, a nyilak a beszéd váltásához.",
+    "school": {
+      "name": "Iskolai 4-6-6-3",
+      "a": "Mellette",
+      "b": "Ellene",
+      "pi": {
+        "short": "Mellette bevezető",
+        "label": "Mellette: bevezető"
+      },
+      "ci": {
+        "short": "Ellene bevezető",
+        "label": "Ellene: bevezető"
+      },
+      "pr1": {
+        "short": "Mellette cáfolat 1",
+        "label": "Mellette: első cáfolat"
+      },
+      "cr1": {
+        "short": "Ellene cáfolat 1",
+        "label": "Ellene: első cáfolat"
+      },
+      "pr2": {
+        "short": "Mellette cáfolat 2",
+        "label": "Mellette: második cáfolat"
+      },
+      "cr2": {
+        "short": "Ellene cáfolat 2",
+        "label": "Ellene: második cáfolat"
+      },
+      "pc": {
+        "short": "Mellette záró",
+        "label": "Mellette: záróbeszéd"
+      },
+      "cc": {
+        "short": "Ellene záró",
+        "label": "Ellene: záróbeszéd"
+      }
+    }
   },
   "custom": {
     "open": "Saját formátum készítése",

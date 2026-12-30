@@ -22,8 +22,3 @@ export function pauseClock(state: ClockState, now: number): ClockState {
 export function remainingMs(state: ClockState, now: number): number {
   return state.deadline === null ? state.remainingMs : Math.max(0, state.deadline - now);
 }
-
-/** Whole seconds shown on the clock face: 0.2s left still reads 0:01. */
-export function displaySeconds(ms: number): number {
-  return Math.ceil(ms / 1000);
-}

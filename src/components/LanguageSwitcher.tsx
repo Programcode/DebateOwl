@@ -13,7 +13,7 @@ const LANGUAGE_ENTRIES = Object.entries(APP_LANGUAGES) as [AppLanguage, (typeof 
 function LanguageChoices({ label, value, onChange }: { label: string; value: AppLanguage; onChange: (language: AppLanguage) => void }) {
   return (
     <div role="radiogroup" aria-label={label} className="space-y-1">
-      <p className="px-2 pb-0.5 text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+      <p className="px-2 pb-0.5 text-sm font-semibold text-muted-foreground">{label}</p>
       {LANGUAGE_ENTRIES.map(([code, language]) => {
         const selected = code === value;
         return (

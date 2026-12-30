@@ -16,7 +16,7 @@ test("a signed-in user generates a case grounded in a saved Library source", asy
   await page.getByRole("textbox", { name: "Content", exact: true })
     .fill(`${marker} Tallinn ridership rose 14 percent after fares were removed. ${"Detailed ridership evidence. ".repeat(9_000)}`);
   await page.getByRole("button", { name: "Save to Library" }).click();
-  await expect(page.getByText("Grounding active")).toBeVisible();
+  await expect(page.getByText("Used by the AI")).toBeVisible();
 
   const userId = await user.userId();
   const { data: sources } = await admin.from("sources").select("id,is_active").eq("user_id", userId);
@@ -86,8 +86,88 @@ test("a saved one-off case persists to the account and reloads from History", as
   await other.addInitScript(() => localStorage.setItem("debate-trainer-onboarding", JSON.stringify({ state: { hasCompletedOnboarding: true, isTourRunning: false }, version: 0 })));
   await signIn(other, user);
   await other.goto("/app/history");
-  await expect(other.getByText(title)).toBeVisible();
+  await expect(other.getByTestId("history-item")).toContainText(title);
   await fresh.close();
+});
+
+test("regenerating a section of a reopened case keeps its speaker and updates the saved case", async ({ signedIn: page, user }) => {
+  const userId = await user.userId();
+  await startDebate(page, motion);
+  await page.goto("/app/generate");
+  await page.getByLabel("Speaker role").click();
+  await page.getByRole("option", { name: /Conclusor/ }).click();
+  await page.getByRole("button", { name: "Generate debate case" }).click();
+  await expectResult(page, `${MARK} case thesis`);
+  const saved = async () => (await admin.from("cases").select("id,output").eq("user_id", userId)).data!;
+  await expect.poll(async () => (await saved()).length).toBe(1);
+  // Cases saved before the role was kept do not name it.
+  const [{ id, output }] = await saved();
+  await admin.from("cases").update({ output: { ...output, whyWeWin: ["OLD reason one", "OLD reason two"], metadata: { ...output.metadata, role: undefined } } }).eq("id", id);
+
+  // The form now asks for another speaker, as it does after preparing a teammate's speech.
+  await page.getByLabel("Speaker role").click();
+  await page.getByRole("option", { name: /First speaker|R1/ }).click();
+  await page.goto("/app/history");
+  await page.getByRole("button", { name: /^Open/ }).first().click();
+  await expect(page.getByText("OLD reason one")).toBeVisible();
+  // Cancel leaves the section as it was and lets the student start again.
+  await page.route("**/functions/v1/ai", () => { /* never answers */ });
+  await page.getByRole("button", { name: "Regenerate Why we win" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("OLD reason one")).toBeVisible();
+  await page.unroute("**/functions/v1/ai");
+  await page.getByRole("button", { name: "Regenerate Why we win" }).click();
+
+  await expect(page.getByText("Only our side showed who actually gets to work")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("OLD reason one")).toHaveCount(0);
+  await expect.poll(async () => (await saved()).map((row) => ({ id: row.id, reasons: row.output.whyWeWin.length, role: row.output.metadata.role })))
+    .toEqual([{ id, reasons: 3, role: "conc" }]);
+
+  // Undo brings the replaced section back, on screen and in the saved case.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("OLD reason one")).toBeVisible();
+  await expect.poll(async () => (await saved())[0].output.whyWeWin[0]).toBe("OLD reason one");
+});
+
+test("a long case prints in full: every word is inside the page and the file is named after the motion", async ({ signedIn: page, user }) => {
+  const longMotion = "This House would replace every written school exam with continuous assessment by teachers the pupils already know: homework, projects and oral presentations";
+  await startDebate(page, longMotion);
+  const words = (name: string, count: number) => Array.from({ length: count }, (_, index) => `${name}${index + 1}`).join(" ");
+  await admin.from("cases").insert({
+    user_id: await user.userId(),
+    debate_id: (await admin.from("debates").select("id").eq("user_id", await user.userId()).single()).data!.id,
+    side: "pro",
+    title: longMotion,
+    input: {},
+    output: {
+      opening: { hook: "Hook." },
+      caseStructure: { thesis: "Roadmap." },
+      contentions: [{ id: "1", title: "Long", claim: "Point.", reasoning: words("explain", 900), evidence: "Evidence.", impact: "Impact." }],
+      counters: [{ targetArgument: words("claim", 40), counterpoint: "Answer." }],
+      metadata: { side: "pro", format: "custom", motion: longMotion, generatedAt: new Date().toISOString() },
+    },
+  });
+  await page.goto("/app/history");
+  await page.getByRole("button", { name: /^Open/ }).first().click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^This House would replace every written school exam.* - Case, In favor\.pdf$/);
+
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdf = await getDocument({ data: new Uint8Array(await readFile((await file.path())!)) }).promise;
+  const inside: string[] = [];
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const sheet = await pdf.getPage(number);
+    const { width } = sheet.getViewport({ scale: 1 });
+    for (const item of (await sheet.getTextContent()).items) {
+      if ("str" in item && item.transform[4] >= 0 && item.transform[4] + item.width <= width && item.transform[5] >= 0) inside.push(item.str);
+    }
+  }
+  const text = inside.join(" ").replace(/\s+/g, " ");
+  expect(text).toContain("explain900");
+  expect(text).toContain("claim40");
+  expect(text).toContain("projects and oral presentations");
 });
 
 test("a generated case exports to PDF and DOCX files", async ({ signedIn: page }) => {

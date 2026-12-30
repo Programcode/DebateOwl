@@ -1,5 +1,5 @@
 import i18n from '@/i18n';
-import { AIError, AIProviderError, isAIModelRestrictionError, isAINetworkError, isAISubscriptionError } from './errors';
+import { AIError, AIProviderError, AIResponseError, isAIModelRestrictionError, isAINetworkError, isAIRateLimitError, isAISubscriptionError, isTimeoutError } from './errors';
 import { subscriptionLimitMessage } from './limit-message';
 
 function providerLabel(message: string): string {
@@ -21,6 +21,10 @@ export function getUserFacingAIError(error: unknown): string {
 function describeAIError(error: unknown): string {
   if (isAINetworkError(error)) return i18n.t('aiErrors.offline');
   if (isAISubscriptionError(error)) return subscriptionLimitMessage(error);
+  if (isTimeoutError(error)) return i18n.t('aiErrors.timeout');
+  if (isAIRateLimitError(error)) return i18n.t('aiErrors.rateLimited');
+  // Which check the answer failed is for us, not for the student.
+  if (error instanceof AIResponseError) return i18n.t('aiErrors.invalidOutput');
   // The server's reason is English only; the Pro dialog explains the rest.
   if (isAIModelRestrictionError(error)) return i18n.t('modelModal.restrictedDesc');
 
@@ -39,5 +43,6 @@ function describeAIError(error: unknown): string {
     return i18n.t('aiErrors.unexpectedProvider', 'The AI provider returned an unexpected error. Try again in a minute.');
   }
 
-  return error instanceof Error ? error.message : i18n.t('aiErrors.unexpected', 'An unexpected error occurred');
+  // An AIError from here on carries the server's text for a known code. Anything else is a bug's own words.
+  return error instanceof AIError ? error.message : i18n.t('aiErrors.unexpected');
 }

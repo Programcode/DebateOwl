@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { OwlLoader } from '@/components/ui/loading-spinner';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -30,6 +30,7 @@ import {
   canEndCrossfireSession,
   createCrossfireSetupState,
   crossfireReducer,
+  waitingSince,
   expectedUserTurnKind,
 } from '@/lib/crossfire/reducer';
 import {
@@ -50,6 +51,7 @@ import {
   saveCrossfireDraft,
 } from '@/lib/crossfire/storage';
 import { useSessionStore } from '@/lib/stores/session-store';
+import { SaveResultAction, useSaveResult } from '@/components/features/tools/result-actions';
 import { readableLiveText } from '@/lib/voice/live-text';
 import { DebriefFindings } from '@/components/features/crossfire/DebriefFindings';
 import { LiveCaret, LiveToolRun } from '@/components/features/tools/live-draft';
@@ -65,7 +67,6 @@ import { DebateContextControl } from '@/components/features/debate/DebateContext
 import { useDebateContextStore } from '@/lib/stores/debate-context-store';
 import { useDebateMotionGate } from '@/components/features/debate/DebateMotionGate';
 import { activeDebateId, sameMotion, selectCurrentDebate, useDebateStore } from '@/lib/stores/debate-store';
-import { toast } from '@/hooks/use-toast';
 import { saveWorkspaceArtifact } from '@/lib/workspace/practice-client';
 import { createArtifactSaveQueue } from '@/lib/workspace/artifact-save-queue';
 import { useSpeechCapture } from '@/hooks/use-speech-capture';
@@ -78,6 +79,7 @@ import { useVoiceAvailability } from '@/lib/voice/availability';
 import { combineDelivery, measureDelivery } from '@/lib/voice/delivery';
 import { opponentVoice } from '@/lib/voice/opponent-voice';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { DailyUsage, SessionCostNote, SubscriptionErrorModals } from '@/components/features/subscription';
 import { useSessionQuota } from '@/hooks/use-session-quota';
 
@@ -126,9 +128,9 @@ function restoreState(userId: string | undefined, prefill: CrossfirePrefill | un
 
 /**
  * The live round clock ticks on its own, so the page doesn't re-render twice a second
- * during a round. It calls onExpire once when time runs out.
+ * during a round. It calls onExpire once when time runs out, and stands still while the opponent answers.
  */
-function CrossfireClock({ endsAt, onExpire }: { endsAt: number; onExpire: () => void }) {
+function CrossfireClock({ endsAt, stoppedAt, onExpire }: { endsAt: number; stoppedAt: number | null; onExpire: () => void }) {
   const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
   const expireRef = useRef(onExpire);
@@ -136,6 +138,10 @@ function CrossfireClock({ endsAt, onExpire }: { endsAt: number; onExpire: () => 
   const firedRef = useRef(false);
   useEffect(() => {
     firedRef.current = false;
+    if (stoppedAt !== null) {
+      setNow(stoppedAt);
+      return;
+    }
     const tick = () => {
       const current = Date.now();
       setNow(current);
@@ -147,13 +153,13 @@ function CrossfireClock({ endsAt, onExpire }: { endsAt: number; onExpire: () => 
     tick();
     const interval = window.setInterval(tick, 250);
     return () => window.clearInterval(interval);
-  }, [endsAt]);
+  }, [endsAt, stoppedAt]);
   const seconds = Math.max(0, Math.ceil((endsAt - now) / 1_000));
   return (
     <div className="rounded-lg border border-border bg-card px-4 py-2 text-center">
       <span className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{t('crossfire.timerLabel')}</span>
       <RoundClock secondsLeft={seconds} label={t('crossfire.timerLabel')} className="mt-0.5 block text-xl" />
-      <ClockAnnouncer secondsLeft={seconds} running />
+      <ClockAnnouncer secondsLeft={seconds} running={stoppedAt === null} />
     </div>
   );
 }
@@ -186,8 +192,8 @@ function classifyError(error: unknown): {
   kind: 'timeout' | 'response' | 'request';
   message: string;
 } {
-  if (isTimeoutError(error)) return { kind: 'timeout', message: error.message };
-  if (error instanceof AIResponseError) return { kind: 'response', message: error.message };
+  if (isTimeoutError(error)) return { kind: 'timeout', message: getUserFacingAIError(error) };
+  if (error instanceof AIResponseError) return { kind: 'response', message: getUserFacingAIError(error) };
   return { kind: 'request', message: getUserFacingAIError(error) };
 }
 
@@ -202,7 +208,7 @@ function nextTurn(sequence: number, speaker: 'user' | 'ai', kind: 'question' | '
   };
 }
 
-function CrossfireDebriefView({ debrief, turns, onRestart }: { debrief: CrossfireDebrief; turns: CrossfireTurn[]; onRestart: () => void }) {
+function CrossfireDebriefView({ debrief, turns, onRestart, saveAction }: { debrief: CrossfireDebrief; turns: CrossfireTurn[]; onRestart: () => void; saveAction?: ReactNode }) {
   const { t } = useTranslation();
   // Measured facts from the turns the student spoke aloud; typed rounds have none.
   const spokenDelivery = combineDelivery(turns.flatMap((turn) => turn.delivery ? [turn.delivery] : []));
@@ -213,10 +219,13 @@ function CrossfireDebriefView({ debrief, turns, onRestart }: { debrief: Crossfir
           <h2 className="text-2xl font-bold tracking-tight">{t('crossfire.debriefTitle')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('crossfire.debriefSubtitle')}</p>
         </div>
-        <Button data-testid="new-crossfire" variant="outline" onClick={onRestart}>
-          <RotateCcw className="mr-2 h-4 w-4" />
-          {t('crossfire.restart')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {saveAction}
+          <Button data-testid="new-crossfire" variant="outline" size="sm" onClick={onRestart}>
+            <RotateCcw className="mr-2 h-4 w-4" />
+            {t('crossfire.restart')}
+          </Button>
+        </div>
       </div>
 
       <DebriefFindings debrief={debrief} twoColumns />
@@ -289,7 +298,6 @@ export default function CrossfirePage() {
   const activeSourceCount = useSessionStore((session) => sourceDebateId
     ? session.sourceLibrary.filter((source) => source.isActive && source.debateId === sourceDebateId).length
     : 0);
-  const recordResult = useSessionStore((session) => session.recordResult);
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
   // Debate chosen when the round started; undefined after a reload.
   const debateTargetRef = useRef<string | null | undefined>(undefined);
@@ -374,20 +382,18 @@ export default function CrossfirePage() {
 
   // A round that finishes on this page is recorded in its debate once.
   const recordedPhaseRef = useRef(state.phase);
+  const { saved: roundSaved, saving: savingRound, save: saveRound } = useSaveResult('crossfire', () => state.phase === 'complete' ? {
+    input: state.config,
+    output: { turns: state.turns, debrief: state.debrief, endedReason: state.endedReason },
+  } : null);
   useEffect(() => {
     const finishedHere = recordedPhaseRef.current === 'debriefing' && state.phase === 'complete';
     recordedPhaseRef.current = state.phase;
     if (!finishedHere || state.phase !== 'complete' || workspace.context) return;
     const debateId = roundDebateId(state.config.resolution);
-    if (!debateId) return;
-    void recordResult('crossfire', {
-      title: state.config.resolution,
-      input: state.config,
-      output: { turns: state.turns, debrief: state.debrief, endedReason: state.endedReason },
-      debateId,
-      side: 'neutral',
-    }).catch(() => toast({ title: t('debate.recordFailed', 'Could not save this result to the debate'), variant: 'destructive' }));
-  }, [recordResult, roundDebateId, state, t, workspace.context]);
+    useSessionStore.getState().setResultPlace('crossfire', { id: null, debateId, side: debateId ? 'neutral' : null });
+    if (debateId) void saveRound(state.config.resolution, true);
+  }, [roundDebateId, saveRound, state, workspace.context]);
 
 
   const runNextTurn = useCallback(async (
@@ -523,7 +529,21 @@ export default function CrossfirePage() {
     if (state.phase !== 'active') return;
     requestRef.current?.abort();
     opponentVoice.stop();
-    if (state.turns.length === 0) {
+    let round: CrossfireState = state;
+    // What the student was still typing when time ran out counts as their last turn.
+    const kind = reason === 'timer' ? expectedUserTurnKind(state) : null;
+    const typed = draftTurnRef.current.trim().slice(0, MAX_CROSSFIRE_TURN_CHARS);
+    if (kind && typed) {
+      const lastTurn = {
+        type: 'user-turn-submitted' as const,
+        turn: nextTurn(state.turns.length + 1, 'user', kind, typed),
+        expectedReply: kind === 'question' ? 'answer' as const : 'question' as const,
+      };
+      round = crossfireReducer(state, lastTurn);
+      dispatch(lastTurn);
+      setDraft('');
+    }
+    if (round.phase !== 'active' || round.turns.length === 0) {
       useDebateContextStore.getState().resetOverride('crossfire');
       dispatch({
         type: 'session-reset',
@@ -537,10 +557,10 @@ export default function CrossfirePage() {
       setFormError(reason === 'timer' ? t('crossfire.debriefEmptyDesc') : '');
       return;
     }
-    const next = crossfireReducer(state, { type: 'session-ended', now: Date.now(), reason });
+    const next = crossfireReducer(round, { type: 'session-ended', now: Date.now(), reason });
     dispatch({ type: 'session-ended', now: next.phase === 'debriefing' ? next.endedAt : Date.now(), reason });
     if (next.phase === 'debriefing') void runDebrief(next);
-  }, [runDebrief, state, t]);
+  }, [runDebrief, setDraft, state, t]);
 
 
   const startSession = () => {
@@ -665,14 +685,8 @@ export default function CrossfirePage() {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
-        <div className="mx-auto max-w-5xl space-y-6">
-          <header className="max-w-2xl">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Flame className="h-5 w-5" />
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight">{t('crossfire.title')}</h1>
-            <DailyUsage className="mt-1" />
-          </header>
+        <div className="mx-auto max-w-6xl space-y-6">
+          <PageHeader className="mb-0" title={t('crossfire.title')} meta={<DailyUsage />} />
           <CurrentDebateStrip hidden={Boolean(workspace.context)} />
           {debateGate.dialog}
           <SubscriptionErrorModals subError={subError} />
@@ -894,8 +908,15 @@ export default function CrossfirePage() {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
-        <div className="mx-auto max-w-5xl space-y-10">
-          <CrossfireDebriefView debrief={state.debrief} turns={state.turns} onRestart={restart} />
+        <div className="mx-auto max-w-6xl space-y-10">
+          <CrossfireDebriefView
+            debrief={state.debrief}
+            turns={state.turns}
+            onRestart={restart}
+            saveAction={workspace.context ? undefined : (
+              <SaveResultAction saved={roundSaved} disabled={savingRound} onSave={() => void saveRound(state.config.resolution)} />
+            )}
+          />
           <Transcript turns={state.turns} />
         </div>
       </div>
@@ -907,7 +928,7 @@ export default function CrossfirePage() {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
-        <div className="mx-auto max-w-4xl space-y-6">
+        <div className="mx-auto max-w-6xl space-y-6">
           <Transcript turns={state.turns} />
           {state.requestStatus === 'pending' && debriefSections.length > 0 ? (
             <LiveToolRun label={t('crossfire.debriefLoading')} live={liveDebrief} sections={debriefSections} />
@@ -954,18 +975,18 @@ export default function CrossfirePage() {
   return (
     <div className={cn(stateMotionClass, 'container px-4 py-6 md:py-8')}>
       <WorkspaceToolScope context={workspace.context} />
-      <div className="mx-auto max-w-5xl space-y-5">
+      <div className="mx-auto max-w-6xl space-y-5">
         <header className="flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Badge variant="outline">{state.config.mode === 'question-ai' ? t('crossfire.modeQuestionAi') : t('crossfire.modeAiQuestionsUser')}</Badge>
               <Badge variant="secondary">{t(`crossfire.style${state.config.style[0].toUpperCase()}${state.config.style.slice(1)}`)}</Badge>
             </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight">{t('crossfire.title')}</h1>
+            <h1 className="mt-3 font-display text-2xl font-[600] tracking-[-0.015em] text-heading">{t('crossfire.title')}</h1>
             <p className="mt-1 max-w-3xl wrap-break-word text-sm text-muted-foreground">{state.config.resolution}</p>
           </div>
           <div className="flex items-center gap-3">
-            <CrossfireClock endsAt={state.endsAt} onExpire={() => endSession('timer')} />
+            <CrossfireClock endsAt={state.endsAt} stoppedAt={waitingSince(state)} onExpire={() => endSession('timer')} />
             <Button data-testid="end-crossfire" variant="outline" disabled={!canEndCrossfireSession(state)} onClick={() => endSession('manual')}>
               {t('crossfire.endSession')}
             </Button>
