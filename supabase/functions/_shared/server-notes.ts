@@ -16,6 +16,11 @@ const NOTES = {
     es: "Fuente de investigación usada para esta respuesta",
     hu: "A válaszhoz használt forrás",
   },
+  fewerCards: {
+    en: "Good sources backed {found} of the {wanted} cards you asked for. A broader source type, region or timeframe may find more.",
+    es: "Hubo buenas fuentes para {found} de las {wanted} tarjetas que pediste. Con un tipo de fuente, una región o un periodo más amplios puede haber más.",
+    hu: "A kért {wanted} kártyából {found} mögé találtunk jó forrást. Tágabb forrástípussal, régióval vagy időszakkal többet is találhatsz.",
+  },
   weakSources: {
     en: "Search ran, but the available sources were too weak to cite.",
     es: "Se hizo la búsqueda, pero las fuentes disponibles eran demasiado débiles para citarlas.",

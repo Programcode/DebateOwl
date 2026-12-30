@@ -41,7 +41,8 @@ export const REPLY_TOKEN_CAPS = {
   caseWriterPart: 6_000,
   attack: 4_000,
   brainstorm: 4_000,
-  factoids: 4_000,
+  /** The cards one Factoids writer writes: up to five, or nine short of pages. */
+  factoids: 8_000,
   /** Research sub-calls: the search decision and follow-up queries. */
   research: 400,
 } as const;

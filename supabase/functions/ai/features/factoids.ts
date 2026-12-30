@@ -1,20 +1,15 @@
 import { logUsage } from "../../_shared/entitlements.ts";
 import { mergeNormalizedUsage } from "../../_shared/cost.ts";
 import { callAI } from "../provider.ts";
-import { cleanGeneratedText } from "../text.ts";
-import { buildUserPrompt } from "../prompt-builder.ts";
+import { type EvidenceCard, SPARE_PAGES, writeEvidenceCards } from "../evidence-cards.ts";
+import { serverNote } from "../../_shared/server-notes.ts";
 import {
-  applyFactoidsVerification,
   buildDiscoveredSources,
-  buildResearchContext,
   DEEP_RESEARCH,
   deepResearch,
   withResearchPreferences,
 } from "../../_shared/research.ts";
 import type { FeatureContext } from "./types.ts";
-
-// Pages read past the number of cards asked for: some support nothing in the direction asked.
-const SPARE_PAGES = 3;
 
 // FACTOIDS: Use deep research with multiple searches
 export async function handleFactoids(ctx: FeatureContext): Promise<Response> {
@@ -33,37 +28,32 @@ export async function handleFactoids(ctx: FeatureContext): Promise<Response> {
     timeframe,
     maxUrlsToRead: sourceCount + SPARE_PAGES,
   }));
-  // Only a card from a page read in full, and not a weak one, is kept below.
-  // Offering the model anything else to cite costs the student a card.
-  const citable = research.readContent.filter((page) => page.result && page.result.qualityLabel !== "weak");
-  const searchContext = buildResearchContext(citable.length > 0 ? { ...research, searches: [], readContent: citable } : research);
 
-  const systemPrompt = await buildSystemPromptFor(feature, research);
-  const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
-  const messages = [{ role: "user", content: userPrompt }];
-
-  const aiResult = recordMainResult(await callAI(model, systemPrompt, messages, reasoningEffort, "factoids", workSignal, ctx.stream));
-  const output = cleanGeneratedText(aiResult.output);
-
-  // Post-process: quality floor. Only citations whose URL matches fetched,
-  // non-weak research content may stay "verified"; everything else is
-  // downgraded and filtered out below. Weak sources can appear only as
-  // fallback context via discoveredSources, never as verified evidence.
-  const cited = new Set<string>();
-  const factoidsOutput = output as { factoids?: unknown; verificationStatus?: string } | null;
-  if (factoidsOutput && typeof factoidsOutput === "object" && Array.isArray(factoidsOutput.factoids)) {
-    applyFactoidsVerification(output, research);
-    const cards = (factoidsOutput.factoids as Array<{ citation?: { url: string; verified?: string } }>)
-      .filter((f) => f && typeof f === "object" && !Array.isArray(f) && f.citation?.verified === "verified")
-      .slice(0, sourceCount);
-    cards.forEach((card) => cited.add(card.citation!.url));
-    factoidsOutput.factoids = cards;
-    factoidsOutput.verificationStatus = "complete";
+  const aiResult = recordMainResult(await writeEvidenceCards({
+    callAI,
+    model,
+    effort: reasoningEffort,
+    systemPrompt: await buildSystemPromptFor(feature, research),
+    input: sanitizedInput,
+    research,
+    wanted: sourceCount,
+    startTime,
+    signal: workSignal,
+    stream: ctx.stream,
+  }));
+  const output = aiResult.output as { factoids: EvidenceCard[]; warnings: string[] };
+  if (output.factoids.length < sourceCount) {
+    output.warnings.unshift(serverNote("fewerCards", sanitizedInput.language)
+      .replace("{found}", String(output.factoids.length)).replace("{wanted}", String(sourceCount)));
   }
 
-  // These go to the student's Library: the cited pages first, and no more than before.
-  const pages = [...research.readContent].sort((a, b) => Number(cited.has(b.url)) - Number(cited.has(a.url)));
-  const discoveredSources = buildDiscoveredSources({ ...research, readContent: pages.slice(0, Math.max(DEEP_RESEARCH.maxUrlsToRead, cited.size)) });
+  // The pages behind the cards, then the best others: these are saved to the Library.
+  const cited = new Set(output.factoids.map((card) => card.citation.url));
+  const readContent = [
+    ...research.readContent.filter((page) => cited.has(page.url)),
+    ...research.readContent.filter((page) => !cited.has(page.url)),
+  ].slice(0, Math.max(DEEP_RESEARCH.maxUrlsToRead, cited.size));
+  const discoveredSources = buildDiscoveredSources({ ...research, readContent });
 
   const latencyMs = Date.now() - startTime;
   // Log usage and return

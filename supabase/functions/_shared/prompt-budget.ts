@@ -4,6 +4,9 @@
 /** Characters kept from each fetched web page: research reads and links pasted into Ask. */
 export const MAX_FETCHED_PAGE_CHARS = 2_000;
 
+/** Characters of a page a Factoids writer reads; it writes one card from each. */
+export const MAX_EVIDENCE_PAGE_CHARS = 6_000;
+
 /** Search snippets rendered into a research prompt, besides the pages read in full. */
 export const MAX_RESEARCH_SNIPPETS = 12;
 
