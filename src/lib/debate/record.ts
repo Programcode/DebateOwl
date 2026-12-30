@@ -30,8 +30,12 @@ export async function publishResult(kind: ResultKind, result: RecordResultInput,
   const here = startedIn === undefined || startedIn === activeDebateId();
   if (here) show();
   if (here && !result.debateId) return null;
+  const place = kind === 'case' ? undefined : useSessionStore.getState().resultPlaces[kind];
   const id = await recordInDebate(() => useSessionStore.getState().recordResult(kind, result));
-  if (here) return id;
+  if (here) {
+    if (id && kind !== 'case') useSessionStore.getState().resultSaved(kind, place, id);
+    return id;
+  }
   if (!id) {
     // Not saved, so the screen is the only place left for it.
     show();

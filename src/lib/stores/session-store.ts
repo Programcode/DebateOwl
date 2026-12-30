@@ -104,7 +104,7 @@ const RESULT_TABLES = {
 /** Tables whose rows History can delete; a source goes through removeSource. */
 const SAVED_TABLES = { ...RESULT_TABLES, chat: 'chats', flowchart: 'flowcharts' } as const;
 
-const RESULT_LISTS = {
+export const RESULT_LISTS = {
   case: 'savedCases',
   attack: 'savedAttacks',
   brainstorm: 'savedBrainstorms',
@@ -139,8 +139,25 @@ export interface FlowchartData {
 
 export interface FlowchartDraft {
   data: FlowchartData;
-  /** The saved chart this one came from; Save changes it. */
-  saved: { id: string; title: string } | null;
+  /** The saved chart this one came from, and the debate that has it; Save changes it. */
+  saved: { id: string; title: string; debateId?: string | null } | null;
+}
+
+/** The tools whose page keeps its last result. A case has its own Undo and title, see `OpenCase`. */
+export type ToolResultKind = Exclude<ResultKind, 'case'>;
+
+/** Where a result on a tool's page is saved, or will be by Save. */
+export interface ResultPlace {
+  /** The saved row, or null while there is none. */
+  id: string | null;
+  debateId: string | null;
+  side: DebateSide | null;
+}
+
+interface ToolResults {
+  attack: AttackOutput;
+  brainstorm: BrainstormOutput;
+  factoids: FactoidsOutput;
 }
 
 export interface SessionState {
@@ -202,17 +219,16 @@ export interface SessionState {
   saveCurrentCase: (title: string) => Promise<void>;
   loadSavedCase: (id: string) => void;
 
-  setAttackResult: (result: AttackOutput | null) => void;
+  resultPlaces: Partial<Record<ToolResultKind, ResultPlace>>;
+  setResultPlace: (kind: ToolResultKind, place: ResultPlace) => void;
+  /** Notes the row a result went into, unless its page shows another one (another `place`) by then. */
+  resultSaved: (kind: ToolResultKind, place: ResultPlace | undefined, id: string) => void;
+  /** Puts a result on its tool's page, not saved yet. */
+  showResult: <K extends keyof ToolResults>(kind: K, result: ToolResults[K], place: Omit<ResultPlace, 'id'>) => void;
+  loadSavedResult: (kind: keyof ToolResults, id: string) => void;
   setAttackLoading: (loading: boolean) => void;
-  loadSavedAttack: (id: string) => void;
-
-  setBrainstormResult: (result: BrainstormOutput | null) => void;
   setBrainstormLoading: (loading: boolean) => void;
-  loadSavedBrainstorm: (id: string) => void;
-
-  setFactoidsResult: (result: FactoidsOutput | null) => void;
   setFactoidsLoading: (loading: boolean) => void;
-  loadSavedFactoids: (id: string) => void;
 
   /** Pass the streaming bubble's id so the stored reply keeps its identity and doesn't remount. */
   addAskMessage: (message: Omit<Message, 'id' | 'timestamp'> & { id?: string }) => void;
@@ -226,7 +242,10 @@ export interface SessionState {
 
   /** Saves a chart as a new row, or over the row `id` names. Returns the row's id. */
   saveFlowchart: (title: string, data: FlowchartData, debateId?: string | null, id?: string) => Promise<string>;
-  /** The chart being worked on in each debate ('' is one-off), so leaving the page keeps it. */
+  /**
+   * The chart being worked on in each debate ('' is one-off), so leaving the page keeps it.
+   * One opened from another debate is kept under its own id, never over this debate's.
+   */
   flowchartDrafts: Record<string, FlowchartDraft>;
   setFlowchartDraft: (scope: string | null, draft: FlowchartDraft | null) => void;
 
@@ -361,6 +380,7 @@ function sessionWorkForAccount(ownerUserId: string | null): Partial<SessionState
     attackResult: null,
     brainstormResult: null,
     factoidsResult: null,
+    resultPlaces: {},
     askMessages: [],
     askStreamingAssistant: null,
     pendingFlowchartData: null,
@@ -643,6 +663,7 @@ export const useSessionStore = create<SessionState>()(
       brainstormResult: null as BrainstormOutput | null,
       brainstormLoading: false,
       factoidsResult: null as FactoidsOutput | null,
+      resultPlaces: {} as SessionState['resultPlaces'],
       factoidsLoading: false,
       askMessages: [] as Message[],
       askLoading: false,
@@ -1089,26 +1110,23 @@ export const useSessionStore = create<SessionState>()(
         });
       },
 
-      setAttackResult: (result) => set({ attackResult: result }),
+      setResultPlace: (kind, place) => set((state) => ({ resultPlaces: { ...state.resultPlaces, [kind]: place } })),
+      resultSaved: (kind, place, id) => {
+        if (get().resultPlaces[kind] === place) get().setResultPlace(kind, { debateId: null, side: null, ...place, id });
+      },
+      showResult: (kind, result, place) => set((state) => ({
+        [`${kind}Result`]: result,
+        resultPlaces: { ...state.resultPlaces, [kind]: { ...place, id: null } },
+      }) as Partial<SessionState>),
+      loadSavedResult: (kind, id) => {
+        const item = (get()[RESULT_LISTS[kind]] as SavedItem<unknown>[]).find((saved) => saved.id === id);
+        if (!item) return;
+        set({ [`${kind}Result`]: item.data } as Partial<SessionState>);
+        get().setResultPlace(kind, { id, debateId: item.debateId ?? null, side: item.side ?? null });
+      },
       setAttackLoading: (loading) => set({ attackLoading: loading }),
-      loadSavedAttack: (id) => {
-        const item = get().savedAttacks.find((c) => c.id === id);
-        if (item) set({ attackResult: item.data });
-      },
-
-      setBrainstormResult: (result) => set({ brainstormResult: result }),
       setBrainstormLoading: (loading) => set({ brainstormLoading: loading }),
-      loadSavedBrainstorm: (id) => {
-        const item = get().savedBrainstorms.find((c) => c.id === id);
-        if (item) set({ brainstormResult: item.data });
-      },
-
-      setFactoidsResult: (result) => set({ factoidsResult: result }),
       setFactoidsLoading: (loading) => set({ factoidsLoading: loading }),
-      loadSavedFactoids: (id) => {
-        const item = get().savedFactoids.find((c) => c.id === id);
-        if (item) set({ factoidsResult: item.data });
-      },
 
       addAskMessage: (message) => set((state) => ({
         askMessages: [
@@ -1187,7 +1205,7 @@ export const useSessionStore = create<SessionState>()(
         if (!userId) throw signInRequired('save this result');
         const { data, error } = await supabase
           .from(RESULT_TABLES[kind])
-          .insert({ user_id: userId, debate_id: debateId, side, title: title.slice(0, 300) || 'Untitled', input: input ?? {}, output })
+          .insert({ user_id: userId, debate_id: debateId, side: debateId ? side : null, title: title.slice(0, 300) || 'Untitled', input: input ?? {}, output })
           .select('id,title,output,created_at,debate_id,side')
           .single();
         throwOnWriteError({ error }, `save ${kind}`);
@@ -1223,9 +1241,12 @@ export const useSessionStore = create<SessionState>()(
           [list]: (state[list] as Array<{ id: string }>).filter((item) => item.id !== id),
           // What is still open on its page is no longer saved: its Save makes a new row.
           ...(state.generateResultCaseId === id ? { generateResultCaseId: null } : {}),
-          ...(state.askChatId === id ? { askChatId: null, askChatDebateId: null, askPersistedCount: 0 } : {}),
-          flowchartDrafts: Object.fromEntries(Object.entries(state.flowchartDrafts).map(([scope, draft]) =>
-            [scope, draft.saved?.id === id ? { ...draft, saved: null } : draft])),
+          ...(state.previousCase?.caseId === id ? { previousCase: { ...state.previousCase, caseId: null } } : {}),
+          // Ask saves what is on its page by itself, so a deleted chat left there would come back.
+          ...(state.askChatId === id ? { askMessages: [], askStreamingAssistant: null, askLoading: false, askChatId: null, askChatDebateId: null, askPersistedCount: 0 } : {}),
+          flowchartDrafts: Object.fromEntries(Object.entries(state.flowchartDrafts)
+            .filter(([scope]) => scope !== id)
+            .map(([scope, draft]) => [scope, draft.saved?.id === id ? { ...draft, saved: null } : draft])),
         }) as Partial<SessionState>);
       },
 
@@ -1397,6 +1418,7 @@ export const useSessionStore = create<SessionState>()(
           askChatDebateId: null,
           askPersistedCount: 0,
           flowchartDrafts: {},
+          resultPlaces: {},
         });
       },
       resetLocalData: () => set(sessionWorkForAccount(null)),
@@ -1410,6 +1432,7 @@ export const useSessionStore = create<SessionState>()(
         attackResult: null,
         brainstormResult: null,
         factoidsResult: null,
+        resultPlaces: {},
         askMessages: [],
         askStreamingAssistant: null,
         askChatId: null,

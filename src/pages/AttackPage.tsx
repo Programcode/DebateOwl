@@ -11,7 +11,7 @@ import { attackCase, type DiscoveredSource } from '@/lib/ai/client';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
 import { DailyUsage, SubscriptionErrorModals } from '@/components/features/subscription';
 import type { AttackInput, AttackOutput } from '@/lib/ai/schemas/attack';
-import { markResultSaved, useSaveResult } from '@/components/features/tools/result-actions';
+import { useSaveResult } from '@/components/features/tools/result-actions';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -30,11 +30,11 @@ const critiqueTitle = (critique: AttackOutput, text: string) => (critique.overal
 
 export default function AttackPage() {
   const workspace = useWorkspaceToolScope('attack');
-  const { attackResult, attackLoading, attackForm, setAttackResult, setAttackLoading } = useSessionStore(useShallow((state) => ({
+  const { attackResult, attackLoading, attackForm, showResult, setAttackLoading } = useSessionStore(useShallow((state) => ({
     attackResult: state.attackResult,
     attackLoading: state.attackLoading,
     attackForm: state.attackForm,
-    setAttackResult: state.setAttackResult,
+    showResult: state.showResult,
     setAttackLoading: state.setAttackLoading,
   })));
   const { getFeatureConfig } = useSettingsStore();
@@ -53,7 +53,7 @@ export default function AttackPage() {
   const [staleCritique, setStaleCritique] = useState<object | null>(null);
   // Only that exact critique is labelled; one reopened from History is not.
   const motion = useDebateStore((state) => state.oneOff ? undefined : state.debates.find((debate) => debate.id === state.currentDebateId)?.motion);
-  const { saved, saving, save } = useSaveResult('attack', attackResult);
+  const { saved, saving, save } = useSaveResult('attack', () => attackResult && { input: {}, output: attackResult });
   const critiqueIsStale = staleCritique !== null && staleCritique === attackResult;
 
   const handleSubmit = async (data: AttackInput) => {
@@ -66,13 +66,12 @@ export default function AttackPage() {
       const { result, discoveredSources } = await attackCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      const recorded = await publishResult('attack', { title: critiqueTitle(result, data.caseText), input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+      await publishResult('attack', { title: critiqueTitle(result, data.caseText), input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
         setDiscoveredSources(discoveredSources);
-        setAttackResult(result);
+        showResult('attack', result, { debateId, side: debateId ? 'neutral' : null });
         critiquedText.current = data.caseText;
         setStaleCritique(null);
       });
-      if (recorded) markResultSaved(result);
       await workspace.attach(data, result);
       results.reveal();
     } catch (error) {
@@ -142,7 +141,7 @@ export default function AttackPage() {
                   motion={motion}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
-                  onSave={() => void save(critiqueTitle(attackResult, attackForm?.caseText ?? ''), workspace.context ? null : activeDebateId())}
+                  onSave={() => void save(critiqueTitle(attackResult, attackForm?.caseText ?? ''))}
                   saved={saved}
                   saving={saving}
                   onPracticeCrossfire={handlePracticeCrossfire}

@@ -94,3 +94,36 @@ test("an answer that could not be saved is saved when the connection returns", a
   await page.context().setOffline(false);
   await expect.poll(async () => (await admin.from("chats").select("messages(role)").eq("user_id", await user.userId())).data?.[0]?.messages.length).toBe(2);
 });
+
+test("a deleted chat that was open in Ask does not come back", async ({ signedIn: page, user }) => {
+  await startDebate(page, "This House would ban homework");
+  await page.goto("/app/ask");
+  await page.getByPlaceholder("Ask your debate coach…").fill("How do I weigh access against cost?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  const chats = async () => (await admin.from("chats").select("id").eq("user_id", await user.userId())).data!.length;
+  await expect.poll(chats, { timeout: 30_000 }).toBe(1);
+  await page.getByRole("link", { name: "History" }).first().click();
+  await page.getByTestId("history-item").getByRole("button", { name: /^Delete/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByTestId("history-item")).toHaveCount(0);
+  await page.getByRole("link", { name: "Tools" }).first().click();
+  await page.locator('main a[href="/app/ask"]').first().click();
+  await expect(page.getByPlaceholder("Ask your debate coach…")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(await chats()).toBe(0);
+});
+
+test("a result that could not be saved is saved to the debate it was made in", async ({ signedIn: page, user }) => {
+  await startDebate(page, "This House would abolish zoos");
+  await startDebate(page, "This House would ban homework");
+  await page.goto("/app/brainstorm");
+  await page.route("**/rest/v1/brainstorms*", (route) => route.request().method() === "POST" ? route.abort() : route.continue());
+  await page.getByRole("button", { name: "Start brainstorming" }).click();
+  await expectResult(page, `${MARK} idea 1`);
+  await page.unroute("**/rest/v1/brainstorms*");
+  await page.reload();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("result-saved")).toBeVisible();
+  expect((await admin.from("brainstorms").select("side,debates(motion)").eq("user_id", await user.userId())).data)
+    .toEqual([{ side: "both", debates: { motion: "This House would ban homework" } }]);
+});

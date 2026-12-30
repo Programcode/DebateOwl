@@ -96,14 +96,14 @@ export function useOpenDebateItem() {
   return (item: DebateItem) => {
     switch (item.kind) {
       case 'case': session.loadSavedCase(item.id); break;
-      case 'attack': session.loadSavedAttack(item.id); break;
-      case 'brainstorm': session.loadSavedBrainstorm(item.id); break;
-      case 'factoids': session.loadSavedFactoids(item.id); break;
+      case 'attack':
+      case 'brainstorm':
+      case 'factoids': session.loadSavedResult(item.kind, item.id); break;
       case 'chat': session.loadSavedChat(item.id); break;
       case 'flowchart': {
         const flowchart = session.savedFlowcharts.find((candidate) => candidate.id === item.id);
         if (!flowchart) return;
-        session.setPendingFlowchartData({ data: flowchart.data, saved: { id: flowchart.id, title: flowchart.title } });
+        session.setPendingFlowchartData({ data: flowchart.data, saved: { id: flowchart.id, title: flowchart.title, debateId: flowchart.debateId ?? null } });
         break;
       }
       case 'sparring': loadSparringSession(item.id); break;

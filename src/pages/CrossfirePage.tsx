@@ -381,7 +381,7 @@ export default function CrossfirePage() {
 
   // A round that finishes on this page is recorded in its debate once.
   const recordedPhaseRef = useRef(state.phase);
-  const { saved: roundSaved, saving: savingRound, save: saveRound } = useSaveResult('crossfire', state.phase === 'complete' ? state.debrief : null, () => state.phase === 'complete' ? {
+  const { saved: roundSaved, saving: savingRound, save: saveRound } = useSaveResult('crossfire', () => state.phase === 'complete' ? {
     input: state.config,
     output: { turns: state.turns, debrief: state.debrief, endedReason: state.endedReason },
   } : null);
@@ -390,8 +390,8 @@ export default function CrossfirePage() {
     recordedPhaseRef.current = state.phase;
     if (!finishedHere || state.phase !== 'complete' || workspace.context) return;
     const debateId = roundDebateId(state.config.resolution);
-    if (!debateId) return;
-    void saveRound(state.config.resolution, debateId, true);
+    useSessionStore.getState().setResultPlace('crossfire', { id: null, debateId, side: debateId ? 'neutral' : null });
+    if (debateId) void saveRound(state.config.resolution, true);
   }, [roundDebateId, saveRound, state, workspace.context]);
 
 
@@ -919,7 +919,7 @@ export default function CrossfirePage() {
             turns={state.turns}
             onRestart={restart}
             saveAction={workspace.context ? undefined : (
-              <SaveResultAction saved={roundSaved} disabled={savingRound} onSave={() => void saveRound(state.config.resolution, roundDebateId(state.config.resolution))} />
+              <SaveResultAction saved={roundSaved} disabled={savingRound} onSave={() => void saveRound(state.config.resolution)} />
             )}
           />
           <Transcript turns={state.turns} />

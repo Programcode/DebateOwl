@@ -1,54 +1,35 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Clipboard, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { useSessionStore, type ResultKind } from '@/lib/stores/session-store';
+import { RESULT_LISTS, useSessionStore, type ToolResultKind } from '@/lib/stores/session-store';
 import { toast as toastMessage } from '@/hooks/use-toast';
-
-// Results already in History, by object: a result saved once stays "Saved" when
-// the student leaves the page and comes back. A reload starts the set over.
-const savedResults = new WeakSet<object>();
-const listeners = new Set<() => void>();
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function markResultSaved(result: object | null | undefined): void {
-  if (!result) return;
-  savedResults.add(result);
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function useResultSaved(result: object | null | undefined): boolean {
-  const marked = useSyncExternalStore(subscribe, () => Boolean(result && savedResults.has(result)));
-  // A result reopened from History is the saved row's own data.
-  const listed = useSessionStore((state) => Boolean(result) && [state.savedAttacks, state.savedBrainstorms, state.savedFactoids]
-    .some((list) => (list as Array<{ data: unknown }>).some((item) => item.data === result)));
-  return marked || listed;
-}
 
 /**
  * Save for a result nothing recorded by itself: one-off work, or a save that
- * failed. `row` builds what is stored when it is more than the result itself.
+ * failed. It goes where the result was made, not where the student is now.
+ * `row` builds what is stored when it is more than the result itself.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useSaveResult(kind: ResultKind, result: object | null, row: () => { input: unknown; output: unknown } | null = () => ({ input: {}, output: result })) {
+export function useSaveResult(kind: ToolResultKind, row: () => { input: unknown; output: unknown } | null) {
   const { t } = useTranslation();
-  const saved = useResultSaved(result);
+  // The list decides, so a row deleted here or in another tab can be saved again.
+  const saved = useSessionStore((state) => {
+    const id = state.resultPlaces[kind]?.id;
+    return Boolean(id) && (state[RESULT_LISTS[kind]] as Array<{ id: string }>).some((item) => item.id === id);
+  });
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
-  const save = async (title: string, debateId: string | null, quiet = false) => {
-    const stored = result && row();
+  const save = async (title: string, quiet = false) => {
+    const stored = row();
     if (!stored || busy.current) return;
     busy.current = true;
     setSaving(true);
+    const { recordResult, resultPlaces, resultSaved } = useSessionStore.getState();
+    const place = resultPlaces[kind];
     try {
-      await useSessionStore.getState().recordResult(kind, { title, ...stored, debateId, side: debateId ? 'neutral' : null });
-      markResultSaved(result);
+      resultSaved(kind, place, await recordResult(kind, { title, ...stored, debateId: place?.debateId ?? null, side: place?.side ?? null }));
       if (!quiet) toastMessage({ title: t('resultActions.savedToHistory', 'Saved to history') });
     } catch (error) {
       console.error(`Failed to save ${kind}:`, error);

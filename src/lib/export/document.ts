@@ -98,9 +98,11 @@ export function caseDocument(result: GenerateOutput): ExportDocument {
 export function attackDocument(result: AttackOutput, motion?: string): ExportDocument {
   const t = i18n.t.bind(i18n);
   const weighing = result.weighingAnalysis;
-  return exportDocument('attack', motion, [`${result.overallAssessment.score}/100`, formatEuropeanDate(new Date())], [
-    ...section(t('attackResults.overall'), [text(result.overallAssessment.summary)]),
-    ...section(t('attackResults.strengths'), [list(result.overallAssessment.strengthAreas)]),
+  // A critique saved by an older version may have no overall part; the page shows it without one too.
+  const overall = result.overallAssessment as AttackOutput['overallAssessment'] | undefined;
+  return exportDocument('attack', motion, [overall?.score !== undefined && `${overall.score}/100`, formatEuropeanDate(new Date())], [
+    ...section(t('attackResults.overall'), [text(overall?.summary)]),
+    ...section(t('attackResults.strengths'), [list(overall?.strengthAreas)]),
     ...section(t('attackResults.weaknesses'), (result.weaknesses ?? []).flatMap((weakness, i) => [
       { subheading: `${i + 1}. ${weakness.description} (${t(`attackResults.${weakness.severity}`)})` },
       text(weakness.whyWeak),
