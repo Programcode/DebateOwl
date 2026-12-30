@@ -1284,6 +1284,7 @@
     "verifiedCount_other": "{{count}} verificados"
   },
   "askChat": {
+    "conversation": "Conversación",
     "title": "Pregunta a tu coach",
     "coachAvatarAlt": "El búho, tu coach de debate",
     "subtitle": "Obtén respuestas a preguntas de debate",

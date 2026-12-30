@@ -556,7 +556,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
 
       {/* Messages */}
       <CardContent className="relative min-h-0 flex-1 overflow-hidden p-0">
-        <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain p-4">
+        <div ref={scrollRef} onScroll={handleScroll} role="log" aria-live="off" tabIndex={0} aria-label={t('askChat.conversation')} className="h-full overflow-y-auto overscroll-contain p-4">
           {messages.length === 0 && !streamingMessage ? (
             <div className="flex min-h-full flex-col items-center justify-center text-center md:p-6 motion-safe:animate-in fade-in-0 duration-300">
               <Owl pose="point" size={112} className="mb-3 [@media(max-height:700px)]:hidden" priority />

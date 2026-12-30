@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { admin, chooseForMotion, debateControl, expect, expectResult, fake, MARK, stackReady, startDebate, test } from "./stack";
+import { admin, chooseForMotion, debateControl, expect, expectResult, fake, MARK, stackReady, startDebate, switchDebate, test } from "./stack";
 
 test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
@@ -22,14 +22,6 @@ async function addSource(page: Page, title: string, content: string) {
   await page.getByRole("textbox", { name: "Content", exact: true }).fill(content);
   await page.getByRole("button", { name: "Save to Library" }).click();
   await expect(page.getByRole("switch", { name: `Toggle ${title}` })).toBeChecked();
-}
-
-async function switchDebate(page: Page, motion: string) {
-  await debateControl(page).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Switch debate" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: `Switch to ${motion}` }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(debateControl(page)).toHaveAttribute("aria-label", `Current debate: ${motion}`);
 }
 
 async function latestCall(feature: string) {
