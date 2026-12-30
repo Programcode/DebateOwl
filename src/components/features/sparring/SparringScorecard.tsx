@@ -2,8 +2,9 @@ import { Suspense, useState } from 'react';
 import { Owl, OwlAvatar } from '@/components/brand/Owl';
 import { CountUp } from '@/components/ui/count-up';
 import { useTranslation } from 'react-i18next';
-import { Award, BarChart3, Download, FileText, Lightbulb, Mic, RotateCcw, Sparkles, Target, UserRound, Check } from 'lucide-react';
+import { BarChart3, Download, FileText, Lightbulb, Mic, RotateCcw, Sparkles, Target, UserRound, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Markdown } from '@/components/ui/markdown';
@@ -53,18 +54,18 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary"><Award className="h-3.5 w-3.5" aria-hidden="true" /> {t('sparring.scorecard.eyebrow', 'Round review')}</div>
-          <h1 className="mt-2 font-display text-3xl font-[600] tracking-[-0.015em] text-heading sm:text-4xl">{t('sparring.scorecard.heading', 'Here is what happened in the room.')}</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{session.motion}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {onExport && <Button type="button" variant="outline" onClick={onExport}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportDocx', 'Export DOCX')}</Button>}
-          {onExportPdf && <Button type="button" variant="ghost" onClick={onExportPdf}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportPdf', 'PDF')}</Button>}
-          <Button type="button" onClick={onRestart}><RotateCcw className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.restart', 'Start another round')}</Button>
-        </div>
-      </header>
+      <PageHeader
+        className="mb-0"
+        title={t('sparring.scorecard.eyebrow', 'Round review')}
+        meta={session.motion}
+        actions={(
+          <>
+            {onExport && <Button type="button" variant="outline" onClick={onExport}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportDocx', 'Export DOCX')}</Button>}
+            {onExportPdf && <Button type="button" variant="ghost" onClick={onExportPdf}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportPdf', 'PDF')}</Button>}
+            <Button type="button" onClick={onRestart}><RotateCcw className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.restart', 'Start another round')}</Button>
+          </>
+        )}
+      />
 
       <section className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(260px,0.72fr)]" aria-labelledby="result-heading">
         <Card className="overflow-hidden border-primary/20">
@@ -74,8 +75,7 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
                 {/* The owl celebrates a win and holds up one point to work on otherwise. */}
                 <Owl pose={scorecard.winner === 'user' ? 'celebrating' : 'idea'} size={96} priority className="-my-2 motion-safe:animate-in zoom-in-90 fade-in-0 duration-500 ease-overshoot" />
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{t('sparring.scorecard.finalResult', 'Final result')}</p>
-                  <h2 id="result-heading" className="mt-1 font-display text-2xl font-[600] text-heading">{winnerText}</h2>
+                  <h2 id="result-heading" className="font-display text-2xl font-[600] text-heading">{winnerText}</h2>
                 </div>
               </div>
               <Badge variant="outline" className={cn('rounded-full px-3 py-1.5 text-xs', winnerTone(scorecard.winner))}>{scorecard.winner === 'user' && <Check className="success-pop h-3.5 w-3.5 [--success-delay:700ms]" strokeWidth={3} aria-hidden="true" />}{scorecard.winner === 'tie' ? t('sparring.scorecard.tied', 'Tied') : scorecard.winner === 'user' ? t('sparring.scorecard.winner', 'Winner') : t('sparring.scorecard.keepTraining', 'Keep training')}</Badge>
@@ -85,7 +85,7 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
               <ScoreTotal label={t('sparring.scorecard.opponentScore', 'Opponent score')} score={scorecard.aiScore} icon={<OwlAvatar pose="arguing" size={22} />} isWinner={scorecard.winner === 'ai'} topScoreLabel={t('sparring.scorecard.topScore', 'Top score')} />
             </div>
             <div className="mt-7 rounded-lg border-2 border-border bg-surface-sunken/60 p-4 sm:p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t('sparring.scorecard.verdict', "Judge's verdict")}</p>
+              <p className="text-sm font-semibold text-muted-foreground">{t('sparring.scorecard.verdict', "Judge's verdict")}</p>
               <p className="mt-2 text-base leading-7 text-foreground">{scorecard.verdict}</p>
             </div>
           </CardContent>

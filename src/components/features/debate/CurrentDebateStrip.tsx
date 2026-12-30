@@ -61,6 +61,24 @@ export function useDebateMotionPrefill(getMotion: () => string | undefined, setM
   }, [debate, disabled, oneOff]);
 }
 
+/** Whether the student's debates are known yet, so no page says "No current debate" when it only could not look. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useDebateLoad(): 'loading' | 'failed' | 'done' {
+  return useDebateStore((state) => state.hydrated ? 'done' : state.loadFailed ? 'failed' : 'loading');
+}
+
+export function DebateLoadState({ state }: { state: 'loading' | 'failed' }) {
+  const { t } = useTranslation();
+  const hydrate = useDebateStore((store) => store.hydrate);
+  if (state === 'loading') return <span role="status" className="py-1.5 text-sm text-muted-foreground">{t('debate.loadingCurrent')}</span>;
+  return (
+    <>
+      <span role="alert" className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">{t('debate.loadFailed')}</span>
+      <Button size="sm" variant="outline" onClick={() => void hydrate().catch((): undefined => undefined)}>{t('common.retry')}</Button>
+    </>
+  );
+}
+
 /** Compact “Working in” line directly below each feature title. */
 export function CurrentDebateStrip({ side, hidden = false, className = 'mb-6' }: { side?: DebateSide; hidden?: boolean; className?: string }) {
   const { t } = useTranslation();
@@ -68,6 +86,7 @@ export function CurrentDebateStrip({ side, hidden = false, className = 'mb-6' }:
   const oneOff = useDebateStore((state) => state.oneOff);
   const setOneOff = useDebateStore((state) => state.setOneOff);
   const openDialog = useDebateStore((state) => state.openDialog);
+  const load = useDebateLoad();
   if (hidden) return null;
 
   const base = `${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm`;
@@ -77,6 +96,14 @@ export function CurrentDebateStrip({ side, hidden = false, className = 'mb-6' }:
       <div className={`${base} border-dashed border-border bg-muted/40`} data-testid="current-debate-strip">
         <span className="min-w-0 flex-1 basis-48 text-muted-foreground">{t('debate.oneOffStrip', 'One-off mode: nothing here uses or saves to a debate.')}</span>
         {debate && <Button size="sm" variant="outline" onClick={() => setOneOff(false)}>{t('debate.returnToDebate', 'Return to debate')}</Button>}
+      </div>
+    );
+  }
+
+  if (!debate && load !== 'done') {
+    return (
+      <div className={`${base} border-border bg-card/60`} data-testid="current-debate-strip">
+        <DebateLoadState state={load} />
       </div>
     );
   }
@@ -91,14 +118,15 @@ export function CurrentDebateStrip({ side, hidden = false, className = 'mb-6' }:
   }
 
   return (
-    <div className={`${base} border-primary/20 bg-primary/5`} data-testid="current-debate-strip">
-      <span className="min-w-0 flex-1 basis-48">
-        <span className="text-muted-foreground">{t('debate.workingIn', 'Working in:')} </span>
+    // On a phone the header row right above also names the motion and changes it, so one short line is enough here.
+    <div className={`${base} border-primary/20 bg-primary/5 max-md:flex-nowrap`} data-testid="current-debate-strip">
+      <span className="min-w-0 flex-1 basis-48 max-md:basis-0 max-md:truncate">
+        <span className="text-muted-foreground max-md:sr-only">{t('debate.workingIn', 'Working in:')} </span>
         <span className="wrap-break-word font-medium text-foreground">{debate.motion}</span>
       </span>
-      {side && <Badge variant="outline">{t(sideLabelKey(side))}</Badge>}
-      <div className="flex gap-2">
-        <Button size="sm" variant="ghost" onClick={() => openDialog('switch')}>{t('debate.change', 'Change')}</Button>
+      {side && <Badge variant="outline" className="max-md:hidden">{t(sideLabelKey(side))}</Badge>}
+      <div className="flex shrink-0 md:gap-2">
+        <Button size="sm" variant="ghost" className="max-md:hidden" onClick={() => openDialog('switch')}>{t('debate.change', 'Change')}</Button>
         <Button size="sm" variant="ghost" onClick={() => setOneOff(true)}>{t('debate.useOnceShort', 'Use once')}</Button>
       </div>
     </div>

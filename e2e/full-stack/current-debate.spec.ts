@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { admin, chooseForMotion, debateControl, expect, expectResult, fake, MARK, stackReady, startDebate, test } from "./stack";
+import { admin, chooseForMotion, debateControl, expect, expectResult, fake, MARK, stackReady, startDebate, switchDebate, test } from "./stack";
 
 test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
@@ -22,14 +22,6 @@ async function addSource(page: Page, title: string, content: string) {
   await page.getByRole("textbox", { name: "Content", exact: true }).fill(content);
   await page.getByRole("button", { name: "Save to Library" }).click();
   await expect(page.getByRole("switch", { name: `Toggle ${title}` })).toBeChecked();
-}
-
-async function switchDebate(page: Page, motion: string) {
-  await debateControl(page).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Switch debate" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: `Switch to ${motion}` }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(debateControl(page)).toHaveAttribute("aria-label", `Current debate: ${motion}`);
 }
 
 async function latestCall(feature: string) {
@@ -107,10 +99,8 @@ test("two debates keep their motions, sources, and results apart", async ({ sign
   await expect(page.getByRole("switch", { name: "Toggle Homework study" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Toggle Zoo study" })).toHaveCount(0);
   await page.goto("/app/history");
-  await page.getByRole("tab", { name: /Brainstorms/ }).click();
-  await expect(page.getByRole("tabpanel").getByText(HOMEWORK)).toBeVisible();
-  await page.getByRole("tab", { name: /Cases/ }).click();
-  await expect(page.getByRole("tabpanel").getByText("No saved cases yet")).toBeVisible();
+  await expect(page.getByTestId("history-item").filter({ hasText: "Brainstorm" })).toHaveCount(1);
+  await expect(page.getByTestId("history-item").filter({ hasText: "Case" })).toHaveCount(0);
   await snap(page, "5-history-back-in-homework");
 
   // The database agrees: every row sits in exactly the debate it came from.
@@ -127,4 +117,24 @@ test("two debates keep their motions, sources, and results apart", async ({ sign
   expect(brainstorms).toEqual([{ debate_id: idFor(HOMEWORK) }]);
   const { data: current } = await admin.from("current_debates").select("debate_id").eq("user_id", userId).single();
   expect(current?.debate_id).toBe(idFor(HOMEWORK));
+});
+
+test("a result that finishes after switching debate is saved where it started, not shown in the new one", async ({ signedIn: page, user }) => {
+  await startDebate(page, ZOOS);
+  await startDebate(page, HOMEWORK);
+  await page.goto("/app/generate");
+  await expect(page.getByRole("textbox", { name: "Motion / topic *" })).toHaveValue(HOMEWORK);
+  await fake.streamDelay(60);
+  await page.getByRole("button", { name: "Generate debate case" }).click();
+  await expect(page.getByTestId("live-draft")).toBeVisible({ timeout: 30_000 });
+
+  await switchDebate(page, ZOOS);
+  await expect(page.getByTestId("live-draft")).toHaveCount(0);
+  await expect(page.getByText(`Still working on “${HOMEWORK}”`)).toBeVisible();
+
+  await expect(page.getByText("Saved in the debate you started it in")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Generate debate case" })).toBeEnabled();
+  await expect(page.getByText(MARK)).toHaveCount(0);
+  const { data: rows } = await admin.from("cases").select("debates(motion)").eq("user_id", await user.userId());
+  expect(rows).toEqual([{ debates: { motion: HOMEWORK } }]);
 });

@@ -9,8 +9,8 @@ import { CountUp } from '@/components/ui/count-up';
 import type { FactoidsOutput, Factoid } from '@/lib/ai/schemas/factoids';
 import { validateUrl } from '@/lib/validation/url';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
-import { CopyResultButton, SaveResultAction } from '@/components/features/tools/result-actions';
-import { factoidsText } from '@/components/features/tools/result-text';
+import { factoidsDocument } from '@/lib/export/document';
+import { SaveResultAction } from '@/components/features/tools/result-actions';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
 import type { DiscoveredSource } from '@/lib/ai/client';
@@ -18,6 +18,8 @@ import type { DiscoveredSource } from '@/lib/ai/client';
 
 interface FactoidsResultsProps {
   result: FactoidsOutput;
+  /** The motion or claim it is about, for the exported file. */
+  motion?: string;
   discoveredSources?: DiscoveredSource[];
   onDiscuss?: () => void;
   onSave?: () => void;
@@ -131,7 +133,7 @@ function FactoidCard({ factoid, onSave }: { factoid: Factoid, onSave?: FactoidsR
   );
 }
 
-export function FactoidsResults({ result, discoveredSources, onDiscuss, onSave, saved = false, saving = false, onSaveSource, onUseSuggestion }: FactoidsResultsProps) {
+export function FactoidsResults({ result, motion, discoveredSources, onDiscuss, onSave, saved = false, saving = false, onSaveSource, onUseSuggestion }: FactoidsResultsProps) {
   const { t } = useTranslation();
   const factoids = Array.isArray(result.factoids) ? result.factoids : [];
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
@@ -146,12 +148,11 @@ export function FactoidsResults({ result, discoveredSources, onDiscuss, onSave, 
         title={t('factoidsResults.resultTitle', 'Evidence')}
         actions={(
           <ExportToolbar
-            pdf={async () => (await import('@/lib/pdf-export-utils')).exportFactoidsToPdf(result)}
-            docx={async () => (await import('@/lib/export-utils')).exportFactoidsToDocx(result)}
-            googleDocs={async () => (await import('@/lib/export-utils')).exportFactoidsToGoogleDocs(result)}
+            tool="factoids"
+            result={result}
+            document={() => factoidsDocument(result, motion)}
             onDiscuss={onDiscuss}
             discussLabel={t('factoidsResults.discuss')}
-            extraExports={<CopyResultButton getText={() => factoidsText(result, t)} />}
             secondaryActions={onSave || saved ? <SaveResultAction saved={saved} onSave={onSave} disabled={saving} /> : undefined}
           />
         )}

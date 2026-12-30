@@ -38,6 +38,28 @@ test("only active Library sources ground AI requests, and deletions persist", as
   expect(data?.map((row) => row.title)).toEqual(["Active study"]);
 });
 
+test("the Library lists a student's own sources before what research found, and a new page takes the focus", async ({ signedIn: page, user }) => {
+  await startDebate(page, "Public transport should be free");
+  await page.goto("/app/library");
+  await addSource(page, "My own notes", "What I read about fares.");
+  const { data } = await admin.from("sources").select("*").eq("user_id", await user.userId()).single();
+  await admin.from("sources").insert({
+    ...data,
+    id: crypto.randomUUID(),
+    title: "Found by research",
+    created_at: new Date(Date.now() + 60_000).toISOString(),
+    origin: "https://example.org/found",
+    metadata: { url: "https://example.org/found", capturedVia: "generate", semantic: { relevance: 1, importance: 3, strength: 3, lastUsedInCase: true, evaluatedAt: new Date().toISOString() } },
+  }).throwOnError();
+  await page.reload();
+  await expect(page.getByRole("switch", { name: /^Toggle / })).toHaveCount(2);
+  await expect(page.getByRole("switch", { name: /^Toggle / }).first()).toHaveAccessibleName("Toggle My own notes");
+
+  await page.getByRole("banner").getByRole("link", { name: "History" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
+  await expect(page.locator("main")).toBeFocused();
+});
+
 test("Delete all my data erases the account's saved work and nobody else's", async ({ signedIn: page, user }) => {
   const other = await createDemoUser("bystander");
   try {
@@ -113,4 +135,30 @@ test("a saved flowchart is stored on the account", async ({ signedIn: page, user
 
   const { data } = await admin.from("flowcharts").select("title").eq("user_id", await user.userId());
   expect(data?.map((row) => row.title)).toEqual([title]);
+});
+
+test("a link that cannot be imported is explained in the student's language", async ({ signedIn: page }) => {
+  await startDebate(page, "This House would ban homework");
+  await page.route("**/functions/v1/import-source", (route) => route.fulfill({ status: 422, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: JSON.stringify({ error: "This page did not contain enough readable text to import." }) }));
+  await page.goto("/app/library");
+  await page.getByRole("button", { name: "Language" }).click();
+  await page.getByRole("radiogroup", { name: "Interface language" }).getByRole("radio", { name: "Magyar" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Forrás hozzáadása" }).click();
+  await page.getByPlaceholder("https://example.com/cikk").fill("https://example.org/story");
+  await page.getByRole("button", { name: "URL importálása" }).click();
+  await expect(page.getByText("Ezen az oldalon túl kevés olvasható szöveg van. Illeszd be a szöveget kézzel.").first()).toBeVisible();
+});
+
+test("closing an edited source asks before dropping the edits", async ({ signedIn: page, user }) => {
+  await startDebate(page, "This House would ban homework");
+  const { data: debate } = await admin.from("debates").select("id").eq("user_id", await user.userId()).single();
+  await admin.from("sources").insert({ user_id: await user.userId(), debate_id: debate!.id, title: "Homework study", content: "Original text.", type: "text", is_active: true });
+  await page.goto("/app/library");
+  await page.getByText("Homework study").first().click();
+  await page.getByRole("dialog").getByText("Original text.").fill("Corrected text.");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect.poll(async () => (await admin.from("sources").select("content").eq("user_id", await user.userId())).data).toEqual([{ content: "Corrected text." }]);
 });

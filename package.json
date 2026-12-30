@@ -89,7 +89,6 @@
     "html-to-image": "^1.11.13",
     "i18next": "^26.3.4",
     "jspdf": "^4.1.0",
-    "jspdf-autotable": "^5.0.7",
     "lib0": "0.2.117",
     "lucide-react": "^0.462.0",
     "mammoth": "^1.12.0",

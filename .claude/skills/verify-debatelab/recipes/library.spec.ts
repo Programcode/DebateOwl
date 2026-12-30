@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { admin, expect, startDebate, test } from "./fixtures";
 
-// Feature map: features/library-sources.md. The Library belongs to the Current
+// Feature map: features/README.md#library-sources. The Library belongs to the Current
 // Debate: `Add source` stays disabled until one exists, so each test starts one.
 const motion = "Public transport should be free";
 
@@ -62,11 +62,11 @@ test("lib-edit-while-switching: the editor follows a switch that rolls back, and
   await page.getByRole("button", { name: "Race study", exact: true }).click();
   const sheet = page.getByRole("dialog");
   // The editor opened while the write was still running, so it shows the switch off.
-  await expect(sheet.getByRole("switch", { name: "Use for AI grounding" })).not.toBeChecked();
+  await expect(sheet.getByRole("switch", { name: "Use this source" })).not.toBeChecked();
   failWrite();
   await expect(page.getByText("Could not change this source")).toBeVisible();
   // The switch went back on; the editor shows that, since it was not edited there.
-  await expect(sheet.getByRole("switch", { name: "Use for AI grounding" })).toBeChecked();
+  await expect(sheet.getByRole("switch", { name: "Use this source" })).toBeChecked();
   await page.unroute("**/rest/v1/sources?**", failSwitch);
   await sheet.getByRole("textbox", { name: "Content" }).fill("Edited text.");
   await sheet.getByRole("button", { name: "Save" }).click();

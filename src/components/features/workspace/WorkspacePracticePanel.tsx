@@ -135,10 +135,10 @@ export function WorkspacePracticePanel({
     if (tool === "factoids") session.setFactoidsForm({ claim: documentText || motion, direction: side === "pro" ? "for" : "against" });
     if (tool === "brainstorm") session.setBrainstormForm({ context: documentText, motion, side });
     if (tool === "attack") session.setAttackForm({ caseText: documentText });
-    if (tool === "flowchart") session.setPendingFlowchartData({
+    if (tool === "flowchart") session.setPendingFlowchartData({ saved: null, data: {
       edges: [],
       nodes: [{ id: `workspace-${documentId}`, position: { x: 300, y: 80 }, data: { description: documentText, label: documentTitle, type: "thesis" }, type: "custom" }],
-    });
+    } });
     const workspaceContext = context();
     navigate(route, {
       state: {

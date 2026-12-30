@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { createDemoUser, debateControl, deleteDemoUser, expect, test } from "./fixtures";
 
-// Feature map: features/auth-demo-login.md. Demo-code sign-in, reload, rejection, and
+// Feature map: features/README.md#auth-and-sign-in. Demo-code sign-in, reload, rejection, and
 // sign-out are covered by e2e/full-stack/auth.spec.ts, which drive also runs.
 
 const mailer = process.env.WORKSPACE_TEST_MAILER_URL;

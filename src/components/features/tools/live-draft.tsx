@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, ThinkingDots } from '@/components/ui/button';
 import { OwlAvatar, type OwlPose } from '@/components/brand/Owl';
 import type { LivePhase } from '@/lib/ai/client';
+import { useDebateStore } from '@/lib/stores/debate-store';
 import { cn } from '@/lib/utils';
 import { ToolRunStatus, useElapsedSeconds, type LiveRunState } from './tool-run';
 import type { DraftBlock, DraftSection } from './live-sections';
@@ -35,7 +36,7 @@ function Block({ block, writing }: { block: DraftBlock; writing: boolean }) {
   return (
     <div>
       {/* Result labels read "Reasoning:" inline; as a heading the colon goes. */}
-      {block.label && <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{block.label.replace(/[:：]\s*$/, '')}</h4>}
+      {block.label && <h4 className="mb-1 text-sm font-semibold text-muted-foreground">{block.label.replace(/[:：]\s*$/, '')}</h4>}
       {block.items ? (
         <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-foreground/90">
           {block.items.map((item, index) => (
@@ -71,6 +72,20 @@ export function LiveToolRun({
   const { t } = useTranslation();
   const status = useLivePhaseLabel(live.phase, label);
   const elapsed = useElapsedSeconds();
+  const scope = useDebateStore((state) => state.oneOff ? null : state.currentDebateId);
+  const startedIn = useDebateStore((state) => state.debates.find((debate) => debate.id === live.startedIn));
+  // The student moved to another debate mid-run: its answer is not this debate's.
+  if (live.startedIn !== undefined && live.startedIn !== scope) {
+    return (
+      <ToolRunStatus
+        label={startedIn
+          ? t('tools.live.elsewhere', { motion: startedIn.motion, defaultValue: 'Still working on “{{motion}}”. The result will be saved there.' })
+          : t('tools.live.elsewhereOneOff', 'Still working on your one-off request. The result will be saved to History.')}
+        onCancel={onCancel}
+        pose={pose}
+      />
+    );
+  }
   // The owl looks things up while researching or checking sources, and has an idea before it writes.
   if (sections.length === 0) {
     return <ToolRunStatus label={status} onCancel={onCancel} pose={pose ?? (live.phase === 'research' || live.phase === 'checking' ? 'skeptical' : 'idea')} />;

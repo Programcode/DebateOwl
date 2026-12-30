@@ -4,7 +4,7 @@ import { useSessionStore, type AttachKind } from '@/lib/stores/session-store';
 import { useSparringStore } from '@/lib/stores/sparring-store';
 import type { DebateSide } from '@/lib/stores/debate-store';
 
-export type DebateItemKind = Exclude<AttachKind, 'source'> | 'sparring';
+export type DebateItemKind = AttachKind | 'sparring';
 
 /** One saved result, whatever tool produced it. */
 export interface DebateItem {
@@ -16,16 +16,19 @@ export interface DebateItem {
   side: DebateSide | null;
   debateId: string | null;
   createdAt: number;
+  /** Chats only. */
+  messageCount?: number;
+  /** Judged sparring rounds only. */
+  score?: { user: number; ai: number };
 }
 
-export const ITEM_ROUTES: Record<DebateItemKind, string> = {
+const ITEM_ROUTES: Record<Exclude<DebateItemKind, 'crossfire' | 'source'>, string> = {
   case: '/app/generate',
   attack: '/app/attack',
   brainstorm: '/app/brainstorm',
   factoids: '/app/factoids',
   chat: '/app/ask',
   flowchart: '/app/flowchart',
-  crossfire: '/app/crossfire',
   sparring: '/app/sparring',
 };
 
@@ -57,6 +60,7 @@ export function useAllDebateItems(): DebateItem[] {
           side: item.side ?? null,
           debateId: item.debateId ?? null,
           createdAt: item.createdAt,
+          ...(kind === 'chat' && Array.isArray(item.data) ? { messageCount: item.data.length } : {}),
         });
       }
     };
@@ -76,13 +80,14 @@ export function useAllDebateItems(): DebateItem[] {
         side: session.userSide,
         debateId: session.debateId ?? null,
         createdAt: session.updatedAt,
+        ...(session.scorecard ? { score: { user: session.scorecard.userScore, ai: session.scorecard.aiScore } } : {}),
       });
     }
     return items.sort((a, b) => b.createdAt - a.createdAt);
   }, [savedAttacks, savedBrainstorms, savedCases, savedChats, savedCrossfires, savedFactoids, savedFlowcharts, sparringSessions]);
 }
 
-/** Loads a saved item back into its tool. Does nothing when the tool cannot reopen it. */
+/** Loads a saved item back into its tool. A finished Crossfire round opens in History, to be read. */
 export function useOpenDebateItem() {
   const navigate = useNavigate();
   const session = useSessionStore();
@@ -91,18 +96,19 @@ export function useOpenDebateItem() {
   return (item: DebateItem) => {
     switch (item.kind) {
       case 'case': session.loadSavedCase(item.id); break;
-      case 'attack': session.loadSavedAttack(item.id); break;
-      case 'brainstorm': session.loadSavedBrainstorm(item.id); break;
-      case 'factoids': session.loadSavedFactoids(item.id); break;
+      case 'attack':
+      case 'brainstorm':
+      case 'factoids': session.loadSavedResult(item.kind, item.id); break;
       case 'chat': session.loadSavedChat(item.id); break;
       case 'flowchart': {
         const flowchart = session.savedFlowcharts.find((candidate) => candidate.id === item.id);
         if (!flowchart) return;
-        session.setPendingFlowchartData(flowchart.data);
+        session.setPendingFlowchartData({ data: flowchart.data, saved: { id: flowchart.id, title: flowchart.title, debateId: flowchart.debateId ?? null } });
         break;
       }
       case 'sparring': loadSparringSession(item.id); break;
-      case 'crossfire': return;
+      case 'crossfire': navigate(`/app/history?round=${item.id}`); return;
+      case 'source': return;
     }
     navigate(ITEM_ROUTES[item.kind]);
   };

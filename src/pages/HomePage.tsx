@@ -9,7 +9,7 @@ import { Owl } from '@/components/brand/Owl';
 import { PRACTICE_TOOLS, PREPARE_TOOLS, ToolLink, UTILITY_TOOLS, type Tool } from '@/components/features/tools/tool-links';
 import { formatRelativeDate } from '@/lib/date-format';
 import { useCurrentDebate, useDebateStore } from '@/lib/stores/debate-store';
-import { debateCountsLabel, useDebateCounts } from '@/components/features/debate/CurrentDebateStrip';
+import { debateCountsLabel, DebateLoadState, useDebateCounts, useDebateLoad } from '@/components/features/debate/CurrentDebateStrip';
 
 function ToolGroup({ title, tools }: { title: string; tools: readonly Tool[] }) {
   return (
@@ -29,10 +29,10 @@ function CurrentDebateSummary({ t }: { t: TFunction }) {
   const openDialog = useDebateStore((state) => state.openDialog);
   const oneOff = useDebateStore((state) => state.oneOff);
   // Until the server answers, an empty list means "not loaded yet", not "no debate".
-  const loading = useDebateStore((state) => !state.hydrated && !state.loadFailed);
+  const load = useDebateLoad();
   const counts = useDebateCounts(debate?.id);
 
-  if (!debate && loading) {
+  if (!debate && load === 'loading') {
     return (
       <Card className="mb-6 border-border/70 bg-card/60" data-testid="home-current-debate-loading" data-tour="current-debate" aria-busy="true">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -44,6 +44,14 @@ function CurrentDebateSummary({ t }: { t: TFunction }) {
           <div className="h-11 w-32 shrink-0 skeleton-shimmer rounded-lg" aria-hidden="true" />
           <span className="sr-only" role="status">{t('debate.loadingCurrent', 'Loading your current debate…')}</span>
         </CardContent>
+      </Card>
+    );
+  }
+
+  if (!debate && load === 'failed') {
+    return (
+      <Card className="mb-6 border-border/70 bg-card/60" data-tour="current-debate">
+        <CardContent className="flex flex-wrap items-center gap-3 p-5"><DebateLoadState state="failed" /></CardContent>
       </Card>
     );
   }
@@ -70,7 +78,7 @@ function CurrentDebateSummary({ t }: { t: TFunction }) {
     <Card className="mb-6 border-brand-tint-border bg-brand-tint" data-testid="home-current-debate" data-tour="current-debate">
       <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="text-xs font-extrabold uppercase tracking-[0.08em] text-primary">{t('nav.currentDebate', 'Current debate')}</p>
+          <p className="text-sm font-semibold text-primary">{t('nav.currentDebate', 'Current debate')}</p>
           <p className="wrap-break-word font-display text-xl font-[600] leading-snug text-heading">{debate.motion}</p>
           <p className="text-sm text-muted-foreground">
             {t('debate.lastActivity', { when: formatRelativeDate(debate.lastActivityAt), defaultValue: 'Last activity {{when}}' })}
@@ -93,7 +101,7 @@ export default function HomePage() {
   return (
     <div className="container px-4 py-8">
       {/* The header, current debate, tool groups and utilities follow each other in. */}
-      <div className="enter-stagger mx-auto min-h-[72vh] max-w-5xl">
+      <div className="enter-stagger mx-auto min-h-[72vh] max-w-6xl">
         <PageHeader title={t('home.heading', 'What are you working on?')} />
 
         <CurrentDebateSummary t={t} />

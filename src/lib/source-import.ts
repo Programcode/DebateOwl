@@ -1,6 +1,16 @@
 import { supabase } from '@/lib/supabase/client';
 import { SourceImportOutputSchema, type SourceImportOutput } from '@/lib/ai/schemas/source-import';
-import { getEdgeFunctionErrorMessage } from '@/lib/supabase/edge-function-error';
+
+/** Why a page could not be imported, for the texts under `libraryPage.importError`. */
+export type ImportFailure = 'tooSlow' | 'notText' | 'tooShort' | 'dailyLimit' | 'refused';
+
+const FAILURES: Record<number, ImportFailure> = { 408: 'tooSlow', 415: 'notText', 422: 'tooShort', 429: 'dailyLimit', 502: 'refused', 504: 'tooSlow' };
+
+export class SourceUrlImportError extends Error {
+  constructor(readonly reason: ImportFailure) {
+    super(`Source import failed: ${reason}`);
+  }
+}
 
 export async function importSourceFromUrl(url: string): Promise<SourceImportOutput> {
   const { data: sessionData } = await supabase.auth.getSession();
@@ -12,13 +22,8 @@ export async function importSourceFromUrl(url: string): Promise<SourceImportOutp
   });
 
   if (error) {
-    throw new Error(await getEdgeFunctionErrorMessage(error) || 'Failed to import source');
+    const reason = FAILURES[(error as { context?: { status?: number } }).context?.status ?? 0];
+    throw reason ? new SourceUrlImportError(reason) : error;
   }
-
-  const parsed = SourceImportOutputSchema.safeParse(data);
-  if (!parsed.success) {
-    throw new Error('Imported source response was invalid');
-  }
-
-  return parsed.data;
+  return SourceImportOutputSchema.parse(data);
 }

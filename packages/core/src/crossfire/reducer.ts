@@ -60,6 +60,12 @@ export function createCrossfireSetupState(prefill?: CrossfirePrefill): Crossfire
   };
 }
 
+/** When the round's clock stopped to wait for the opponent, or null while it runs. */
+export function waitingSince(state: Extract<CrossfireState, { phase: 'active' }>): number | null {
+  if (state.request.status === 'idle') return null;
+  return state.turns.at(-1)?.createdAt ?? state.startedAt;
+}
+
 function appendTurn(turns: CrossfireTurn[], turn: CrossfireTurn): CrossfireTurn[] | null {
   const parsed = CrossfireTurnSchema.safeParse(turn);
   if (!parsed.success) return null;
@@ -128,7 +134,9 @@ export function crossfireReducer(state: CrossfireState, action: CrossfireAction)
         turns = attachSignal(turns, action.signal);
         if (!turns) return state;
       }
-      return { ...state, turns, request: { status: 'idle' } };
+      // Time spent waiting for the opponent, retries included, is not the student's.
+      const waited = Math.max(0, action.turn.createdAt - (waitingSince(state) ?? action.turn.createdAt));
+      return { ...state, turns, endsAt: state.endsAt + waited, request: { status: 'idle' } };
     }
     case 'signal-received': {
       if (state.phase === 'setup') return state;

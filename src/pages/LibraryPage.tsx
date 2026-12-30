@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useTranslation } from 'react-i18next';
 import { DebateRequiredError, DuplicateSourceError, isPendingSource, useSessionStore, type Source } from '@/lib/stores/session-store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { formatEuropeanDate, formatNumber } from '@/lib/date-format';
-import { importSourceFromUrl } from '@/lib/source-import';
+import { importSourceFromUrl, SourceUrlImportError } from '@/lib/source-import';
 import { findSavedPage } from '@/lib/source-url';
 import { validateUrl } from '@/lib/validation/url';
 import { browserIsOffline, isBrowserNetworkFailure } from '@/lib/ai/client';
@@ -246,6 +247,7 @@ export default function LibraryPage() {
   const [importUrl, setImportUrl] = useState('');
   const [isImportingUrl, setIsImportingUrl] = useState(false);
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [leavingDraft, setLeavingDraft] = useState(false);
   const [sourceDraft, setSourceDraft] = useState<Pick<Source, 'title' | 'content' | 'type' | 'origin' | 'folder' | 'isActive'>>({
     title: '',
     content: '',
@@ -349,7 +351,7 @@ export default function LibraryPage() {
     } catch (error) {
       toast({
         title: t('libraryPage.importFailed'),
-        description: error instanceof Error ? error.message : t('libraryPage.importFailedDesc'),
+        description: error instanceof SourceUrlImportError ? t(`libraryPage.importError.${error.reason}`) : t('libraryPage.importFailedDesc'),
         variant: "destructive",
       });
     } finally {
@@ -488,7 +490,9 @@ export default function LibraryPage() {
       const bSemantic = b.metadata?.semantic;
       switch (sortBy) {
         case 'smart':
-          return Number(Boolean(bSemantic?.lastUsedInCase)) - Number(Boolean(aSemantic?.lastUsedInCase)) ||
+          // What the student added comes before what research found on its own.
+          return Number(Boolean(a.metadata?.capturedVia)) - Number(Boolean(b.metadata?.capturedVia)) ||
+            Number(Boolean(bSemantic?.lastUsedInCase)) - Number(Boolean(aSemantic?.lastUsedInCase)) ||
             (bSemantic?.importance ?? 0) - (aSemantic?.importance ?? 0) ||
             (bSemantic?.strength ?? 0) - (aSemantic?.strength ?? 0) ||
             (b.metadata?.qualityScore ?? 0) - (a.metadata?.qualityScore ?? 0) ||
@@ -654,12 +658,18 @@ export default function LibraryPage() {
     for (const key of Object.keys(patch) as Array<keyof typeof sourceDraft>) touched.set(key, (touched.get(key) ?? 0) + 1);
     setSourceDraft((draft) => ({ ...draft, ...patch }));
   };
-  const handleSaveSourceDraft = async () => {
-    if (!selectedSource || isSavingDraft) return;
+  const closeSource = () => {
+    if (touchedDraftFields.current.size > 0) setLeavingDraft(true);
+    else setSelectedSourceId(null);
+  };
+  const handleSaveSourceDraft = async (): Promise<boolean> => {
+    if (!selectedSource || isSavingDraft) return false;
     const errors = requiredErrors(sourceDraft.title, sourceDraft.content);
     setDraftErrors(errors);
-    if (errors.title) return draftTitleRef.current?.focus();
-    if (errors.content) return draftContentRef.current?.focus();
+    if (errors.title || errors.content) {
+      (errors.title ? draftTitleRef : draftContentRef).current?.focus();
+      return false;
+    }
 
     // Only what was edited here is written, so a change that reached this
     // source while the sheet was open (a switch, research) is not overwritten.
@@ -683,11 +693,12 @@ export default function LibraryPage() {
           : undefined,
         variant: 'destructive',
       });
-      return;
+      return false;
     } finally {
       setIsSavingDraft(false);
     }
     toast({ title: t('libraryPage.sourceUpdated', 'Source updated'), description: t('libraryPage.sourceUpdatedDesc', 'Your source changes were saved.') });
+    return true;
   };
   const handleCopySource = async () => {
     if (!selectedSource) return;
@@ -705,34 +716,33 @@ export default function LibraryPage() {
 
   return (
     <div className="container py-8 px-4">
-      <div className="max-w-5xl mx-auto">
-        <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-          <div>
-            <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground">{t('libraryPage.title')}</h1>
-            {currentDebate ? (
-              <>
-                <p className="mt-2 text-sm text-muted-foreground" data-testid="library-debate">
-                  {t('debate.librarySources', 'Sources for')}{' '}
-                  <span className="wrap-break-word font-medium text-foreground">{currentDebate.motion}</span>{' '}
-                  <Button variant="link" size="sm" className="h-auto p-0" onClick={() => openDebateDialog('switch')}>{t('debate.change', 'Change')}</Button>
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t('libraryPage.summary', {
-                    sources: t('libraryPage.sourceCount', { count: sourceLibrary.length }),
-                    active: t('libraryPage.activeCount', { count: activeSourceCount }),
-                    folders: t('libraryPage.folderCount', { count: folders.length }),
-                  })}
-                </p>
-              </>
-            ) : (
-              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3 text-sm" data-testid="library-debate">
-                <span className="text-muted-foreground">{t('debate.libraryNeedsDebate', 'Select or create a debate before adding or importing sources.')}</span>
-                <Button size="sm" onClick={() => openDebateDialog('create')}>{t('debate.startDebate', 'Start debate')}</Button>
-                <Button size="sm" variant="outline" onClick={() => openDebateDialog('switch')}>{t('debate.switch', 'Switch debate')}</Button>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
+      <div className="max-w-6xl mx-auto">
+        <PageHeader
+          title={t('libraryPage.title')}
+          meta={currentDebate ? (
+            <>
+              <p data-testid="library-debate">
+                {t('debate.librarySources', 'Sources for')}{' '}
+                <span className="wrap-break-word font-medium text-foreground">{currentDebate.motion}</span>{' '}
+                <Button variant="link" size="sm" className="h-auto p-0" onClick={() => openDebateDialog('switch')}>{t('debate.change', 'Change')}</Button>
+              </p>
+              <p className="mt-1">
+                {t('libraryPage.summary', {
+                  sources: t('libraryPage.sourceCount', { count: sourceLibrary.length }),
+                  active: t('libraryPage.activeCount', { count: activeSourceCount }),
+                  folders: t('libraryPage.folderCount', { count: folders.length }),
+                })}
+              </p>
+            </>
+          ) : (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3" data-testid="library-debate">
+              <span>{t('debate.libraryNeedsDebate', 'Select or create a debate before adding or importing sources.')}</span>
+              <Button size="sm" onClick={() => openDebateDialog('create')}>{t('debate.startDebate', 'Start debate')}</Button>
+              <Button size="sm" variant="outline" onClick={() => openDebateDialog('switch')}>{t('debate.switch', 'Switch debate')}</Button>
+            </div>
+          )}
+          actions={(
+            <>
               <Button variant="outline" size="sm" disabled={!currentDebate} onClick={() => setIsAdding(!isAdding)}>
                 <Plus className="h-4 w-4 mr-1" /> {isAdding ? t('libraryPage.cancel') : t('libraryPage.addSource')}
               </Button>
@@ -742,6 +752,7 @@ export default function LibraryPage() {
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={!currentDebate}
                     aria-label={t('libraryPage.newFolder', 'New folder')}
                   >
                     <FolderPlus className="h-4 w-4 mr-1" />
@@ -792,7 +803,7 @@ export default function LibraryPage() {
               </Select>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-destructive" disabled={isClearing}>
+                <Button variant="ghost" size="sm" className="text-destructive" disabled={isClearing || sourceLibrary.length === 0}>
                   <Trash2 className="h-4 w-4 mr-2" /> {isClearing ? t('libraryPage.clearing') : t('libraryPage.clearAll')}
                 </Button>
               </AlertDialogTrigger>
@@ -809,8 +820,9 @@ export default function LibraryPage() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-          </div>
-        </div>
+            </>
+          )}
+        />
 
         {isAdding && currentDebate && (
           <Card className="mb-8 border-primary/20 bg-primary/5">
@@ -919,7 +931,7 @@ export default function LibraryPage() {
 
               <div className="flex items-center gap-3 pt-2">
                 <div className="h-px flex-1 bg-border" />
-                <span className="text-xs font-medium uppercase text-muted-foreground">{t('libraryPage.manualSource', 'Manual source')}</span>
+                <span className="text-xs font-medium text-muted-foreground">{t('libraryPage.manualSource', 'Manual source')}</span>
                 <div className="h-px flex-1 bg-border" />
               </div>
 
@@ -1166,7 +1178,19 @@ export default function LibraryPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Sheet open={Boolean(selectedSource)} onOpenChange={(open) => !open && setSelectedSourceId(null)}>
+      <AlertDialog open={leavingDraft} onOpenChange={setLeavingDraft}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('libraryPage.unsavedTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{sourceDraft.title}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setSelectedSourceId(null)}>{t('libraryPage.discardChanges')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleSaveSourceDraft().then((saved) => { if (saved) setSelectedSourceId(null); })}>{t('common.save', 'Save')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <Sheet open={Boolean(selectedSource)} onOpenChange={(open) => !open && closeSource()}>
         <SheetContent side="right" className="flex w-full flex-col overflow-hidden p-0 sm:max-w-xl">
           {selectedSource && (
             <>
