@@ -1,4 +1,5 @@
 import { receiveSaved, withoutOlderDrafts } from '@/lib/stores/resilient-local-storage';
+import { readVersions } from '@/lib/stores/row-versions';
 import { useEffect } from 'react';
 import { useSessionStore, type SessionState } from '@/lib/stores/session-store';
 
@@ -14,6 +15,7 @@ export function persistedSessionFromStorage(newValue: string, currentOwner: stri
   if (!payload.state) return null;
   const incomingOwner = payload.state.ownerUserId ?? null;
   if (currentOwner && incomingOwner && incomingOwner !== currentOwner) return null;
+  readVersions(payload);
   return payload.state;
 }
 

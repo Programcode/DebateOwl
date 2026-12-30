@@ -38,6 +38,53 @@ test("only active Library sources ground AI requests, and deletions persist", as
   expect(data?.map((row) => row.title)).toEqual(["Active study"]);
 });
 
+test("a repeat visit downloads only the sources and results that changed elsewhere", async ({ signedIn: page, user }) => {
+  await startDebate(page, "Homework should be banned");
+  const userId = await user.userId();
+  const { data: debate } = await admin.from("debates").select("id").eq("user_id", userId).single();
+  const source = (title: string) => ({ user_id: userId, debate_id: debate!.id, title, content: `${title} text`, type: "text", folder: "General" });
+  const saved = await admin.from("sources").insert(["Edited", "Deleted", "Untouched"].map(source)).select("id,title");
+  expect(saved.error).toBeNull();
+  const id = (title: string) => saved.data!.find((row) => row.title === title)!.id as string;
+
+  const cases = await admin.from("cases").insert(["Case A", "Case B"].map((title) => ({ user_id: userId, debate_id: debate!.id, side: "pro", title, input: {}, output: { summary: `${title} text` } }))).select("id,title");
+  expect(cases.error).toBeNull();
+
+  const texts: string[] = [];
+  page.on("response", async (response) => {
+    if (response.request().method() === "GET" && /\/rest\/v1\/(sources|cases)\?/.test(response.url())) texts.push(await response.text().catch(() => ""));
+  });
+  const library = async () => {
+    texts.length = 0;
+    await page.goto("/app/library");
+    await page.waitForLoadState("networkidle");
+  };
+  await library();
+  await expect(page.getByText("Untouched text")).toBeVisible();
+
+  await library();
+  await expect(page.getByText("Untouched text")).toBeVisible();
+  expect(texts.join()).not.toContain("text");
+
+  // Another device: nothing in these rows but the text says that they changed.
+  await admin.from("sources").update({ content: "Rewritten elsewhere" }).eq("id", id("Edited"));
+  await admin.from("sources").delete().eq("id", id("Deleted"));
+  await admin.from("sources").insert(source("Added"));
+  await admin.from("cases").update({ output: { summary: "Regenerated elsewhere" } }).eq("id", cases.data!.find((row) => row.title === "Case A")!.id);
+  await library();
+  await expect(page.getByText("Rewritten elsewhere")).toBeVisible();
+  await expect(page.getByText("Added text")).toBeVisible();
+  await expect(page.getByText("Deleted text")).toHaveCount(0);
+  await expect(page.getByText("Untouched text")).toBeVisible();
+  expect(texts.join()).not.toContain("Untouched text");
+  expect(texts.join()).toContain("Regenerated elsewhere");
+  expect(texts.join()).not.toContain("Case B text");
+  const stored = () => page.evaluate(() => localStorage.getItem("debate-trainer-storage") ?? "");
+  await expect.poll(stored).toContain("Regenerated elsewhere");
+  expect(await stored()).toContain("Case B text");
+  expect(await stored()).not.toContain("Case A text");
+});
+
 test("Delete all my data erases the account's saved work and nobody else's", async ({ signedIn: page, user }) => {
   const other = await createDemoUser("bystander");
   try {

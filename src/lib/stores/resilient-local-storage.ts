@@ -23,6 +23,8 @@ function readState(serialized: string): { envelope: { state?: Record<string, unk
   try {
     const envelope = JSON.parse(serialized) as { state?: Record<string, unknown> };
     if (!envelope.state || typeof envelope.state !== 'object') return null;
+    // A smaller copy lacks texts, so it must not say which rows it holds (row-versions.ts).
+    delete (envelope as { rows?: unknown }).rows;
     return { envelope, state: envelope.state };
   } catch {
     return null;

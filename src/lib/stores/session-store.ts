@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { shallow } from 'zustand/shallow';
 import { resilientLocalStorage } from '@/lib/stores/resilient-local-storage';
+import { isUnchanged, loadRows, withRowVersions, withVersion } from '@/lib/stores/row-versions';
 import type { Node, Edge } from 'reactflow';
 import type { GenerateOutput, GenerateInput } from '../ai/schemas/generate';
 import type { AttackOutput, AttackInput } from '../ai/schemas/attack';
@@ -375,6 +377,7 @@ interface DebateColumns {
 }
 
 interface SupabaseSavedRow<T> extends DebateColumns {
+  xmin?: string;
   id: string;
   title: string;
   output: T;
@@ -405,6 +408,7 @@ interface SupabaseMessageRow {
 }
 
 interface SupabaseSourceRow {
+  xmin?: string;
   id: string;
   title: string;
   content: string;
@@ -522,15 +526,17 @@ export function isPendingSource(source: Pick<Source, 'id'>): boolean {
   return source.id.startsWith(PENDING_SOURCE_PREFIX);
 }
 
-function savedFromRow<T>(row: SupabaseSavedRow<T>): SavedItem<T> {
-  return {
+type SavedOrRow<T> = SupabaseSavedRow<T> | SavedItem<T>;
+
+function savedFromRow<T>(row: SavedOrRow<T>): SavedItem<T> {
+  return isUnchanged<SavedItem<T>>(row) ? row : withVersion({
     id: row.id,
     data: row.output,
     createdAt: toTimestamp(row.created_at),
     title: row.title,
     debateId: row.debate_id ?? null,
     side: row.side ?? null,
-  };
+  }, row.xmin);
 }
 
 function markDebateActivity(debateId: string | null | undefined) {
@@ -1217,16 +1223,17 @@ export const useSessionStore = create<SessionState>()(
         const hydrateSeq = sourceWriteSeq;
         // A switch write already running may land after this read; keep its value too.
         const writesInFlight = new Set(sourceToggles.keys());
+        const shown = get();
         const results = await Promise.allSettled([
-          supabase.from('cases').select('*').order('created_at', { ascending: false }),
-          supabase.from('attacks').select('*').order('created_at', { ascending: false }),
-          supabase.from('brainstorms').select('*').order('created_at', { ascending: false }),
-          supabase.from('factoids').select('*').order('created_at', { ascending: false }),
+          loadRows<SupabaseSavedRow<GenerateOutput>, SavedItem<GenerateOutput>>('cases', shown.savedCases),
+          loadRows<SupabaseSavedRow<AttackOutput>, SavedItem<AttackOutput>>('attacks', shown.savedAttacks),
+          loadRows<SupabaseSavedRow<BrainstormOutput>, SavedItem<BrainstormOutput>>('brainstorms', shown.savedBrainstorms),
+          loadRows<SupabaseSavedRow<FactoidsOutput>, SavedItem<FactoidsOutput>>('factoids', shown.savedFactoids),
           supabase.from('chats').select('*').order('created_at', { ascending: false }),
           supabase.from('flowcharts').select('*').order('created_at', { ascending: false }),
-          supabase.from('sources').select('*').order('created_at', { ascending: false }),
+          loadRows<SupabaseSourceRow, Source>('sources', shown.sourceLibrary),
           supabase.from('source_folders').select('*').order('created_at', { ascending: true }),
-          supabase.from('crossfires').select('id,title,output,created_at,debate_id,side').order('created_at', { ascending: false }),
+          loadRows<SupabaseSavedRow<unknown>, SavedItem<unknown>>('crossfires', shown.savedCrossfires, 'id,title,output,created_at,debate_id,side'),
         ]);
 
         const [
@@ -1241,15 +1248,15 @@ export const useSessionStore = create<SessionState>()(
           crossfiresRes,
         ] = results;
 
-        const casesData = settledData<SupabaseSavedRow<GenerateOutput>[]>('cases', casesRes);
-        const attacksData = settledData<SupabaseSavedRow<AttackOutput>[]>('attacks', attacksRes);
-        const brainstormsData = settledData<SupabaseSavedRow<BrainstormOutput>[]>('brainstorms', brainstormsRes);
-        const factoidsData = settledData<SupabaseSavedRow<FactoidsOutput>[]>('factoids', factoidsRes);
+        const casesData = settledData<SavedOrRow<GenerateOutput>[]>('cases', casesRes);
+        const attacksData = settledData<SavedOrRow<AttackOutput>[]>('attacks', attacksRes);
+        const brainstormsData = settledData<SavedOrRow<BrainstormOutput>[]>('brainstorms', brainstormsRes);
+        const factoidsData = settledData<SavedOrRow<FactoidsOutput>[]>('factoids', factoidsRes);
         const chatsData = settledData<SupabaseChatRow[]>('chats', chatsRes);
         const flowchartsData = settledData<SupabaseFlowchartRow[]>('flowcharts', flowchartsRes);
-        const sourcesData = settledData<SupabaseSourceRow[]>('sources', sourcesRes);
+        const sourcesData = settledData<Array<SupabaseSourceRow | Source>>('sources', sourcesRes);
         const sourceFoldersData = settledData<SupabaseSourceFolderRow[]>('source_folders', sourceFoldersRes);
-        const crossfiresData = settledData<SupabaseSavedRow<unknown>[]>('crossfires', crossfiresRes);
+        const crossfiresData = settledData<SavedOrRow<unknown>[]>('crossfires', crossfiresRes);
 
         const chatRows = chatsData || [];
         const chatIds = chatRows.map((c) => c.id);
@@ -1294,7 +1301,7 @@ export const useSessionStore = create<SessionState>()(
 
         const sourceRows = sourcesData || [];
         const sourceFolderRows = sourceFoldersData || [];
-        const serverSources = sourceRows.map((row): Source => ({
+        const serverSources = sourceRows.map((row): Source => isUnchanged<Source>(row) ? row : withVersion({
           id: row.id,
           title: row.title,
           content: row.content,
@@ -1305,30 +1312,32 @@ export const useSessionStore = create<SessionState>()(
           debateId: row.debate_id ?? null,
           isActive: row.is_active,
           createdAt: toTimestamp(row.created_at),
-        }));
+        }, row.xmin));
         const serverSourceFolders = sourceFolderRows.map((row) => normalizeFolder(row.name));
 
         // The server is the source of truth for signed-in users. Replacing (not
         // merging) keeps purged legacy rows and other accounts' rows out of
         // debates; a list whose query failed keeps its last known state.
+        // An unchanged list keeps its array, so nothing is drawn or saved for it.
+        const keepIfSame = <T>(shown: T[], loaded: T[]) => shallow(shown, loaded) ? shown : loaded;
         set((state) => ({
-          savedCases: casesData ? casesData.map(savedFromRow) : state.savedCases,
-          savedAttacks: attacksData ? attacksData.map(savedFromRow) : state.savedAttacks,
-          savedBrainstorms: brainstormsData ? brainstormsData.map(savedFromRow) : state.savedBrainstorms,
-          savedFactoids: factoidsData ? factoidsData.map(savedFromRow) : state.savedFactoids,
-          savedCrossfires: crossfiresData ? crossfiresData.map(savedFromRow) : state.savedCrossfires,
+          savedCases: casesData ? keepIfSame(state.savedCases, casesData.map(savedFromRow)) : state.savedCases,
+          savedAttacks: attacksData ? keepIfSame(state.savedAttacks, attacksData.map(savedFromRow)) : state.savedAttacks,
+          savedBrainstorms: brainstormsData ? keepIfSame(state.savedBrainstorms, brainstormsData.map(savedFromRow)) : state.savedBrainstorms,
+          savedFactoids: factoidsData ? keepIfSame(state.savedFactoids, factoidsData.map(savedFromRow)) : state.savedFactoids,
+          savedCrossfires: crossfiresData ? keepIfSame(state.savedCrossfires, crossfiresData.map(savedFromRow)) : state.savedCrossfires,
           savedChats: chatsData ? serverChats : state.savedChats,
           savedFlowcharts: flowchartsData ? serverFlowcharts : state.savedFlowcharts,
           sourceFolders: mergeSourceFolders([...(sourceFoldersData ? [] : state.sourceFolders), ...serverSourceFolders], sourcesData ? serverSources : state.sourceLibrary),
           // Rows still saving stay, and a switch flipped after this read began keeps its value.
           sourceLibrary: sourcesData
-            ? [
+            ? keepIfSame(state.sourceLibrary, [
               ...state.sourceLibrary.filter(isPendingSource),
               ...serverSources.map((source) => {
                 const toggle = lastSourceToggle.get(source.id);
-                return toggle && (toggle.seq > hydrateSeq || writesInFlight.has(source.id)) ? { ...source, isActive: toggle.value } : source;
+                return toggle && toggle.value !== source.isActive && (toggle.seq > hydrateSeq || writesInFlight.has(source.id)) ? { ...source, isActive: toggle.value } : source;
               }),
-            ]
+            ])
             : state.sourceLibrary,
           serverHydration: casesData && attacksData && brainstormsData && factoidsData && chatsData && crossfiresData ? 'complete' : 'partial',
         }));
@@ -1387,7 +1396,7 @@ export const useSessionStore = create<SessionState>()(
     }),
     {
       name: 'debate-trainer-storage',
-      storage: resilientLocalStorage(['generateForm', 'attackForm', 'brainstormForm', 'factoidsForm'] satisfies Array<keyof SessionState>),
+      storage: withRowVersions(resilientLocalStorage(['generateForm', 'attackForm', 'brainstormForm', 'factoidsForm'] satisfies Array<keyof SessionState>)),
       // v1 scopes saved work and sources to debates. Drop lists persisted by
       // older clients: the server replaces them on hydrate, and keeping them
       // would resurrect purged legacy rows and debate-less sources.
