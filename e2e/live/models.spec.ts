@@ -58,7 +58,7 @@ test("a live sparring round is judged and saved", async ({ signedIn: page, user 
     await page.getByRole("button", { name: "Submit speech" }).click();
   }
 
-  await expect(page.getByRole("heading", { name: "Here is what happened in the room." })).toBeVisible({ timeout: LIVE_TIMEOUT });
+  await expect(page.getByRole("heading", { name: "Round review" })).toBeVisible({ timeout: LIVE_TIMEOUT });
   await expect.poll(async () => {
     const { data } = await admin.from("sparring_sessions").select("status").eq("user_id", await user.userId());
     return data?.map((row) => row.status);
