@@ -25,10 +25,10 @@ type CacheableMessage = ChatMessage | {
 
 /**
  * Mark the system prompt, and any message that asks for it, cacheable for
- * Anthropic models; other models get the text unchanged. OpenRouter passes the breakpoint to Anthropic, which
- * bills a repeat of the same prefix within five minutes at a tenth of the input
- * price. Prompts below the model's minimum cacheable length are sent uncached
- * at the normal price.
+ * Anthropic models; other models get the text unchanged. OpenRouter passes the
+ * breakpoint to Anthropic, which bills a repeat of the same prefix within five
+ * minutes at a tenth of the input price. Prompts below the model's minimum
+ * cacheable length are sent uncached at the normal price.
  */
 export function withPromptCaching(model: string, messages: ChatMessage[]): CacheableMessage[] {
   const claude = model.startsWith("anthropic/");

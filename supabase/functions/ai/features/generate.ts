@@ -104,8 +104,9 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
     }
     const systemPrompt = await buildSystemPromptFor(feature, research);
     const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
-    // R2 is the longest reply by far, so on every other model it is planned and written in parts at
-    // the same time to finish well inside the request budget (see r2-case.ts).
+    // R2 is the longest reply by far, so on every other model it is planned and
+    // written in parts at the same time to finish well inside the request
+    // budget (see r2-case.ts).
     if (role === "r2") return await writeR2Case({ callAI, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
     return await callAI(model, systemPrompt, [{ role: "user", content: userPrompt }], reasoningEffort, "generate", workSignal, ctx.stream);
   };
