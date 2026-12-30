@@ -17,7 +17,7 @@ import {
 } from "../../_shared/research.ts";
 import { researchCountryForLanguage } from "../../_shared/source-quality.ts";
 import { enforceGenerateControls, enforceGenerateSources } from "../../_shared/control-enforcement.ts";
-import { canPlanCase } from "../../_shared/model-catalog.ts";
+import { canPlanCase, CASE_PLAN_MODEL } from "../../_shared/model-catalog.ts";
 import { boundPromptSources } from "../../_shared/prompts.ts";
 import { CASE_PLAN_PROMPT, CASE_WRITER_PROMPT } from "../../_shared/prompts/generate.ts";
 import { JEV_MODEL } from "../../_shared/jev.ts";
@@ -97,20 +97,24 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
     if (planned && canPlanCase(model, reasoningEffort)) {
       const [planSystemPrompt, writerSystemPrompt] = await Promise.all([CASE_PLAN_PROMPT, CASE_WRITER_PROMPT]
         .map((task) => buildSystemPromptFor(feature, research, sources, task)));
-      return await (role === "r2" ? writePlannedR2Case : writePlannedCase)({
+      const request = {
         callAI, model, searchContext,
         planSystemPrompt,
         writerSystemPrompt,
         input: { ...sanitizedInput, motion, side, role, length },
         signal: workSignal,
         stream: ctx.stream,
-      });
+      };
+      if (role !== "r2") return await writePlannedCase(request);
+      // When that does not work out, the R2 case is written as below.
+      const written = await writePlannedR2Case(request, (usage) =>
+        logUsage(userId, feature, provider, CASE_PLAN_MODEL, usage, Date.now() - startTime, "error", "planned_r2_fallback"));
+      if (written) return written;
     }
     const systemPrompt = await buildSystemPromptFor(feature, research);
     const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
-    // R2 is the longest reply by far, so every other R2 case is planned and
-    // written in parts at the same time to finish well inside the request
-    // budget (see r2-case.ts).
+    // R2 is the longest reply by far, so it is planned and written in parts at
+    // the same time to finish well inside the request budget (see r2-case.ts).
     if (role === "r2") return await writeR2Case({ callAI, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
     return await callAI(model, systemPrompt, [{ role: "user", content: userPrompt }], reasoningEffort, "generate", workSignal, ctx.stream);
   };
