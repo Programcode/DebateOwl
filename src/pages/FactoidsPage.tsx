@@ -20,14 +20,14 @@ import { factoidsDraftSections } from '@/components/features/tools/live-sections
 import { factoidsDiscussPrompt, openDiscussion } from '@/components/features/tools/discuss';
 import { markResultSaved, useResultSaved } from '@/components/features/tools/result-actions';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
-import { recordInDebate } from '@/lib/debate/record';
+import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
 import { activeDebateId } from '@/lib/stores/debate-store';
 import { DebateRequiredError } from '@/lib/stores/session-store';
 
 export default function FactoidsPage() {
   const workspace = useWorkspaceToolScope('factoids');
-  const { factoidsResult, factoidsLoading, factoidsForm, setFactoidsResult, setFactoidsLoading, addSource, setFactoidsForm, recordResult, saveCurrentFactoids } = useSessionStore(useShallow((state) => ({
+  const { factoidsResult, factoidsLoading, factoidsForm, setFactoidsResult, setFactoidsLoading, addSource, setFactoidsForm, saveCurrentFactoids } = useSessionStore(useShallow((state) => ({
     factoidsResult: state.factoidsResult,
     factoidsLoading: state.factoidsLoading,
     factoidsForm: state.factoidsForm,
@@ -35,7 +35,6 @@ export default function FactoidsPage() {
     setFactoidsLoading: state.setFactoidsLoading,
     addSource: state.addSource,
     setFactoidsForm: state.setFactoidsForm,
-    recordResult: state.recordResult,
     saveCurrentFactoids: state.saveCurrentFactoids,
   })));
   const { getFeatureConfig } = useSettingsStore();
@@ -53,21 +52,21 @@ export default function FactoidsPage() {
 
   const handleSubmit = async (data: FactoidsInput) => {
     lastInput.current = data;
+    // Factoids research a claim, not the motion, so it follows the Current Debate directly.
+    const debateId = workspace.context ? null : activeDebateId();
     const signal = run.start();
     setDiscoveredSources([]);
     setFactoidsLoading(true);
-    // Factoids research a claim, not the motion, so it follows the Current Debate directly.
-    const debateId = workspace.context ? null : activeDebateId();
     try {
       const { result, discoveredSources: sources } = await factoids(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      setDiscoveredSources(sources);
-      setFactoidsResult(result);
+      const saved = await publishResult('factoids', { title: data.claim, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+        setDiscoveredSources(sources);
+        setFactoidsResult(result);
+      });
+      if (saved) markResultSaved(result);
       await workspace.attach(data, result);
-      if (debateId) {
-        if (await recordInDebate(() => recordResult('factoids', { title: data.claim, input: data, output: result, debateId, side: 'neutral' }))) markResultSaved(result);
-      }
       results.reveal();
     } catch (error) {
       if (isCanceled(error, signal)) return;

@@ -21,19 +21,18 @@ import { attackDiscussPrompt, openDiscussion } from '@/components/features/tools
 import { prefillFromAttack } from '@/lib/crossfire/prefill';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
 import { workspaceRouteState } from '@/lib/workspace/tool-context';
-import { recordInDebate } from '@/lib/debate/record';
+import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
 import { activeDebateId } from '@/lib/stores/debate-store';
 
 export default function AttackPage() {
   const workspace = useWorkspaceToolScope('attack');
-  const { attackResult, attackLoading, attackForm, setAttackResult, setAttackLoading, recordResult } = useSessionStore(useShallow((state) => ({
+  const { attackResult, attackLoading, attackForm, setAttackResult, setAttackLoading } = useSessionStore(useShallow((state) => ({
     attackResult: state.attackResult,
     attackLoading: state.attackLoading,
     attackForm: state.attackForm,
     setAttackResult: state.setAttackResult,
     setAttackLoading: state.setAttackLoading,
-    recordResult: state.recordResult,
   })));
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('attack');
@@ -54,23 +53,22 @@ export default function AttackPage() {
 
   const handleSubmit = async (data: AttackInput) => {
     lastInput.current = data;
-    const signal = run.start();
-    setAttackLoading(true);
     // Attack critiques pasted text, not a motion, so it follows the Current Debate directly.
     const debateId = workspace.context ? null : activeDebateId();
+    const signal = run.start();
+    setAttackLoading(true);
     try {
       const { result, discoveredSources } = await attackCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      setDiscoveredSources(discoveredSources);
-      setAttackResult(result);
-      critiquedText.current = data.caseText;
-      setStaleCritique(null);
+      const title = result.overallAssessment?.summary?.slice(0, 80) || data.caseText.slice(0, 80);
+      await publishResult('attack', { title, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+        setDiscoveredSources(discoveredSources);
+        setAttackResult(result);
+        critiquedText.current = data.caseText;
+        setStaleCritique(null);
+      });
       await workspace.attach(data, result);
-      if (debateId) {
-        const title = result.overallAssessment?.summary?.slice(0, 80) || data.caseText.slice(0, 80);
-        await recordInDebate(() => recordResult('attack', { title, input: data, output: result, debateId, side: 'neutral' }));
-      }
       results.reveal();
     } catch (error) {
       const shown = useSessionStore.getState().attackResult;

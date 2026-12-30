@@ -132,7 +132,9 @@ export function GenerateResults({ result, discoveredSources, onRegenerateSection
   const { opening, legacy } = view;
   const durationText = formatDuration(result.metadata?.durationMs, t);
   // Without web research, evidence is the model's own claim and is labelled that way.
-  const researched = Boolean(discoveredSources?.length);
+  // The server keeps a source's link only when research or the Library supplied it, so a
+  // reopened case shows its research by its links.
+  const researched = Boolean(discoveredSources?.length || result.sources?.some((source) => source.url));
   const modelName = result.metadata?.model || result.metadata?.provider;
   const modelText = modelName ? t('generateResults.modelLabel', { value: modelName }) : null;
 
