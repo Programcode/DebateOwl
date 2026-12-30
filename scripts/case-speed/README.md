@@ -44,4 +44,19 @@ Learned on the way:
 - Sonnet 5.6 as the planner reasoned for about 1,200 tokens at low effort. On the same four motions the first text took 17.7 s instead of 9.8 and the case 23.5 s instead of 18.1, so the plan stays on Sonnet 5.5. Its cases were not judged.
 - Holding a writer to a strict JSON schema while its reasoning is off put stray markup or a second version of the sentence at the end of 5 of 20 opening hooks. As plain JSON it was 0 of 24.
 - Word limits in a planning prompt make Haiku count words in its reasoning: up to 5,000 tokens for a plan of 1,200.
-- R2 speeches already use a plan of their own (`supabase/functions/ai/r2-case.ts`) and still take about 45 s. The Conclusor's one call takes about 17 s. Neither changed.
+- The Conclusor's one call takes about 17 s and did not change.
+
+## R2, December 2026
+
+The same benchmark on 12 made-up R2 requests (6 English, 3 Hungarian, 3 Spanish; "Zoos should be closed" for and against), one run each. Medians, with the range in brackets. "Judges" is blind votes won, two Claude Sonnet 5.6 judges a pair.
+
+| Version | First text | Finished | Cost | Judges | |
+| --- | --- | --- | --- | --- | --- |
+| Haiku plan, four parts that each reason (`r2-case.ts`) | 41.4 (32.4-78.6) | 53.5 (39.1-119.7) | $0.023 | 10 of 24 | Before |
+| One Sonnet plan with all 12 answers, Haiku writers | 8-9 on 3 motions, 23-26 on the 4th | 24-33 and 37-38 | $0.05-0.07 | | The planner reasoned for 16-23 s first on one motion, in 3 of 3 runs |
+| **Three short Sonnet plans, Haiku writers (`r2-planned-case.ts`)** | **9.6 (7.8-13.1)** | **25.5 (21.4-35.9)** | **$0.076** | **14 of 24** | Shipped |
+
+The judges counted 59 serious errors in the shipped version and 83 in the one before. It won 6 of 6 votes in Hungarian and 4 of 6 in Spanish, but only 4 of 12 in English, where they missed the wider range of claims.
+
+- Whether Sonnet 5.5 reasons before it plans depends on how much one call asks for. On the same motion and research, a plan with 12 answers took 12-23 s to its first character, whatever the wording. Two arguments, or six answers, took under 1 s.
+- A streamed Haiku reply without reasoning broke its JSON in 6 of 32 speeches, always where a paragraph's object ended without the `source` its neighbours have. With that field it was 0 of 32. The same prompts sent without streaming never broke, so test a shape the way production sends it.
