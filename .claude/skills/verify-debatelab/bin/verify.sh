@@ -149,6 +149,7 @@ cmd_up() {
   fi
 
   stack_slot_acquire 600 || fail "no local Supabase slot available"
+  require_free_disk || { lock_release "$DB_LOCK"; exit 1; }
   # Other projects may run in the other slot; never adopt this project's stack.
   if docker ps --format '{{.Names}}' | grep -qxF "supabase_db_$PROJECT_ID"; then
     lock_release "$DB_LOCK"; fail "Supabase containers for this worktree are already running"

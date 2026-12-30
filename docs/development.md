@@ -149,6 +149,8 @@ scripts/agent-stack.sh --name my-task serve fn.env  # Edge Functions with fn.env
 scripts/agent-stack.sh --name my-task destroy  # always, including after failures
 ```
 
+`start`, `db-gate.sh` and `verify.sh up` refuse to run with under 8 GB of free disk, because a cold start downloads gigabytes. The message says what to clear; `DEBATELAB_MIN_FREE_GB` changes the limit. `destroy` keeps the 1.6 GB of downloaded services in `~/.supabase/cache/stack`, which every agent stack shares.
+
 Ports are assigned by the CLI; read them from the env file `start` prints. The stack cannot serve the magic-link email template, so the script runs the project from an overlay directory under `~/.cache/debatelab-stacks/` that drops that block and symlinks everything else. Use it for migrations, pgTAP, the concurrency scripts and RLS queries. The full-stack browser journeys still need `scripts/dev/db-gate.sh`, which is also what CI runs.
 
 Never point local tests at staging or production. Never apply a migration to an unverified project.
