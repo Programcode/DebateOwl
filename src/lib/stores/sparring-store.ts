@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { shallow } from 'zustand/shallow';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase/client';
 import { restoredSessionsBlocked } from '@/lib/supabase/session-expiry';
@@ -20,6 +21,7 @@ import { captureProductEvent } from '@/lib/observability';
 import type { SpeechDelivery } from '@/lib/voice/delivery';
 import { useDebateStore } from './debate-store';
 import { useDebateContextStore } from './debate-context-store';
+import { resilientLocalStorage } from './resilient-local-storage';
 
 export type SparringPhase = 'round' | 'judging' | 'complete';
 
@@ -130,64 +132,29 @@ const PersistedSparringStateSchema = z.object({
   savedSessions: z.array(PersistedSparringSessionSchema).optional(),
 });
 
+type Clock = Pick<SparringSession, 'timerRemainingSeconds' | 'timerRunning' | 'timerDeadline'>;
 type PersistedSparringState = Pick<SparringStoreState, 'ownerUserId' | 'currentSession' | 'privateSessionBackup' | 'savedSessions'>;
 const MAX_SAVED_SESSIONS = 50;
-const PERSIST_DELAY_MS = 250;
-let pendingStorageWrite: { name: string; value: string } | null = null;
-let storageWriteTimer: ReturnType<typeof setTimeout> | null = null;
 
-function flushPendingStorageWrite() {
-  if (!pendingStorageWrite || typeof sessionStorage === 'undefined') return;
-  sessionStorage.setItem(pendingStorageWrite.name, pendingStorageWrite.value);
-  pendingStorageWrite = null;
-  if (storageWriteTimer) clearTimeout(storageWriteTimer);
-  storageWriteTimer = null;
+/** What a running clock shows at `now`, worked out from when it ends. It stops at zero. */
+function clockAt(session: Clock, now: number): Clock {
+  const { timerRemainingSeconds, timerRunning, timerDeadline } = session;
+  if (!timerRunning || timerDeadline === null) return { timerRemainingSeconds, timerRunning, timerDeadline };
+  const remaining = Math.max(0, Math.ceil((timerDeadline - now) / 1000));
+  return { timerRemainingSeconds: remaining, timerRunning: remaining > 0, timerDeadline: remaining > 0 ? timerDeadline : null };
 }
 
-function withoutVolatileDraftFields(value: string): string | null {
-  try {
-    const parsed = JSON.parse(value) as { state?: { currentSession?: { draft?: string; updatedAt?: number } | null } };
-    if (parsed.state?.currentSession) {
-      parsed.state.currentSession.draft = '';
-      parsed.state.currentSession.updatedAt = 0;
-    }
-    return JSON.stringify(parsed);
-  } catch {
-    return null;
-  }
+/** The round as it was last saved, while only its running clock moves: `clockAt` finds the time again after a reload. */
+let savedRound: SparringSession | null = null;
+function roundToSave(round: SparringSession | null): SparringSession | null {
+  if (!round?.timerRunning || !savedRound || !shallow({ ...savedRound, timerRemainingSeconds: 0 }, { ...round, timerRemainingSeconds: 0 })) savedRound = round;
+  return savedRound;
 }
-
-const debouncedSessionStorage = {
-  getItem: (name: string) => sessionStorage.getItem(name),
-  setItem: (name: string, value: string) => {
-    const persistedValue = sessionStorage.getItem(name);
-    const draftOnlyChange = persistedValue !== null
-      && withoutVolatileDraftFields(persistedValue) === withoutVolatileDraftFields(value);
-    if (!draftOnlyChange) {
-      if (storageWriteTimer) clearTimeout(storageWriteTimer);
-      storageWriteTimer = null;
-      pendingStorageWrite = null;
-      sessionStorage.setItem(name, value);
-      return;
-    }
-    pendingStorageWrite = { name, value };
-    if (storageWriteTimer) clearTimeout(storageWriteTimer);
-    storageWriteTimer = setTimeout(flushPendingStorageWrite, PERSIST_DELAY_MS);
-  },
-  removeItem: (name: string) => {
-    if (pendingStorageWrite?.name === name) pendingStorageWrite = null;
-    if (storageWriteTimer) clearTimeout(storageWriteTimer);
-    storageWriteTimer = null;
-    sessionStorage.removeItem(name);
-  },
-};
-
-if (typeof window !== 'undefined') window.addEventListener('pagehide', flushPendingStorageWrite);
 
 function rebuildSession(session: z.output<typeof PersistedSparringSessionSchema>): SparringSession {
   return {
     ...session,
-    timerDeadline: session.timerDeadline ?? null,
+    ...clockAt({ ...session, timerDeadline: session.timerDeadline ?? null }, Date.now()),
     turns: buildSparringTurns(session.format, session.userSide),
   };
 }
@@ -357,16 +324,9 @@ export const useSparringStore = create<SparringStoreState>()(
       tickTimer: (now = Date.now()) => set((state) => {
         const session = state.currentSession;
         if (!session?.timerRunning || session.timerDeadline === null) return state;
-        const remaining = Math.max(0, Math.ceil((session.timerDeadline - now) / 1000));
-        if (remaining === session.timerRemainingSeconds) return state;
-        return {
-          currentSession: {
-            ...session,
-            timerRemainingSeconds: remaining,
-            timerRunning: remaining > 0,
-            timerDeadline: remaining > 0 ? session.timerDeadline : null,
-          },
-        };
+        const clock = clockAt(session, now);
+        if (clock.timerRemainingSeconds === session.timerRemainingSeconds) return state;
+        return { currentSession: { ...session, ...clock } };
       }),
 
       pauseTimer: (now = Date.now()) => set((state) => {
@@ -528,7 +488,8 @@ export const useSparringStore = create<SparringStoreState>()(
     }),
     {
       name: 'debate-sparring-storage',
-      storage: createJSONStorage(() => debouncedSessionStorage),
+      // A letter or a clock second changes only the round that is open, not the saved ones.
+      storage: resilientLocalStorage(['currentSession'] satisfies Array<keyof PersistedSparringState>, () => sessionStorage),
       version: 4,
       migrate: (persistedState) => migratePersistedSparringState(persistedState),
       merge: (persistedState, currentState) => ({
@@ -537,9 +498,10 @@ export const useSparringStore = create<SparringStoreState>()(
       }),
       partialize: (state) => ({
         ownerUserId: state.ownerUserId,
-        currentSession: state.currentSession,
+        currentSession: roundToSave(state.currentSession),
         privateSessionBackup: state.privateSessionBackup,
-        savedSessions: state.savedSessions.slice(0, MAX_SAVED_SESSIONS),
+        // The same list when none are cut off, so an unchanged one is not saved again.
+        savedSessions: state.savedSessions.length > MAX_SAVED_SESSIONS ? state.savedSessions.slice(0, MAX_SAVED_SESSIONS) : state.savedSessions,
       }),
     },
   ),
