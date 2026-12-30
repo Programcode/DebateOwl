@@ -373,7 +373,15 @@ export default function FlowchartPage() {
     const canvas = useRef<{ scope: string | null; draft: FlowchartDraft }>({ scope: flowchartScope, draft: { data: { nodes, edges }, saved: savedChart } });
     const keepChart = useCallback(() => {
         const { scope, draft } = canvas.current;
-        if (!workspace.context) setFlowchartDraft(scope, sameChart(draft.data, starter) ? null : draft);
+        if (workspace.context) return;
+        const { saved } = draft;
+        if (!saved || saved.debateId === undefined || saved.debateId === scope) {
+            setFlowchartDraft(scope, sameChart(draft.data, starter) ? null : draft);
+            return;
+        }
+        // Another debate's chart, opened from History: only its unsaved edits are kept, for the next time it is opened.
+        const row = useSessionStore.getState().savedFlowcharts.find((item) => item.id === saved.id);
+        setFlowchartDraft(saved.id, row && !sameChart(draft.data, row.data) ? draft : null);
     }, [setFlowchartDraft, starter, workspace.context]);
     useEffect(() => {
         if (canvas.current.scope !== flowchartScope) {
@@ -393,7 +401,8 @@ export default function FlowchartPage() {
         if (!pendingFlowchartData) return;
         setPendingFlowchartData(null);
         const { data, saved } = pendingFlowchartData;
-        openChartRef.current(saved ? t('flowchart.loadedToast') : t('flowchart.builtFromCase'), data, saved);
+        const edited = saved && useSessionStore.getState().flowchartDrafts[saved.id];
+        openChartRef.current(saved ? t('flowchart.loadedToast') : t('flowchart.builtFromCase'), edited?.data ?? data, saved);
     }, [pendingFlowchartData, setPendingFlowchartData, t]);
 
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -478,8 +487,10 @@ export default function FlowchartPage() {
 
         try {
             const title = saveTitle.trim();
-            const id = await saveFlowchart(title, { nodes, edges }, workspace.context ? null : undefined, asCopy ? undefined : savedChart?.id);
-            setSavedChart({ id, title });
+            // A chart opened from another debate stays that debate's, also as a copy.
+            const debateId = workspace.context ? null : savedChart?.debateId !== undefined ? savedChart.debateId : flowchartScope;
+            const id = await saveFlowchart(title, { nodes, edges }, debateId, asCopy ? undefined : savedChart?.id);
+            setSavedChart({ id, title, debateId });
             await workspace.attach({ title }, { nodes, edges });
             setIsSaveDialogOpen(false);
             toast.success(t('flowchart.savedToast'));
@@ -512,7 +523,7 @@ export default function FlowchartPage() {
     };
 
     const handleLoadFlowchart = (item: (typeof savedFlowcharts)[number]) => {
-        openChart(t('flowchart.loadedToast'), item.data, { id: item.id, title: item.title });
+        openChart(t('flowchart.loadedToast'), item.data, { id: item.id, title: item.title, debateId: item.debateId ?? null });
         setIsLoadDialogOpen(false);
     };
 

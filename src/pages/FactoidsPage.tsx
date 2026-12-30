@@ -18,7 +18,7 @@ import { ToolRunErrorPanel, isCanceled, toolRunError, useRevealResults, useToolR
 import { LiveToolRun } from '@/components/features/tools/live-draft';
 import { factoidsDraftSections } from '@/components/features/tools/live-sections';
 import { factoidsDiscussPrompt, openDiscussion } from '@/components/features/tools/discuss';
-import { markResultSaved, useSaveResult } from '@/components/features/tools/result-actions';
+import { useSaveResult } from '@/components/features/tools/result-actions';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
 import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
@@ -27,11 +27,11 @@ import { DebateRequiredError } from '@/lib/stores/session-store';
 
 export default function FactoidsPage() {
   const workspace = useWorkspaceToolScope('factoids');
-  const { factoidsResult, factoidsLoading, factoidsForm, setFactoidsResult, setFactoidsLoading, addSource, setFactoidsForm } = useSessionStore(useShallow((state) => ({
+  const { factoidsResult, factoidsLoading, factoidsForm, showResult, setFactoidsLoading, addSource, setFactoidsForm } = useSessionStore(useShallow((state) => ({
     factoidsResult: state.factoidsResult,
     factoidsLoading: state.factoidsLoading,
     factoidsForm: state.factoidsForm,
-    setFactoidsResult: state.setFactoidsResult,
+    showResult: state.showResult,
     setFactoidsLoading: state.setFactoidsLoading,
     addSource: state.addSource,
     setFactoidsForm: state.setFactoidsForm,
@@ -46,7 +46,7 @@ export default function FactoidsPage() {
   const subError = useSubscriptionError('factoids');
   const { t } = useTranslation();
   const [discoveredSources, setDiscoveredSources] = useState<DiscoveredSource[]>([]);
-  const { saved, saving, save } = useSaveResult('factoids', factoidsResult);
+  const { saved, saving, save } = useSaveResult('factoids', () => factoidsResult && { input: {}, output: factoidsResult });
 
   const handleSubmit = async (data: FactoidsInput) => {
     lastInput.current = data;
@@ -59,11 +59,10 @@ export default function FactoidsPage() {
       const { result, discoveredSources: sources } = await factoids(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      const recorded = await publishResult('factoids', { title: data.claim, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+      await publishResult('factoids', { title: data.claim, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
         setDiscoveredSources(sources);
-        setFactoidsResult(result);
+        showResult('factoids', result, { debateId, side: debateId ? 'neutral' : null });
       });
-      if (recorded) markResultSaved(result);
       await workspace.attach(data, result);
       results.reveal();
     } catch (error) {
@@ -138,7 +137,7 @@ export default function FactoidsPage() {
                   motion={lastInput.current?.claim || factoidsForm?.claim}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
-                  onSave={() => void save(lastInput.current?.claim || factoidsForm?.claim || t('generatedArtifacts.factoidsTitle'), workspace.context ? null : activeDebateId())}
+                  onSave={() => void save(lastInput.current?.claim || factoidsForm?.claim || t('generatedArtifacts.factoidsTitle'))}
                   saved={saved}
                   saving={saving}
                   onSaveSource={handleSaveToLibrary}
