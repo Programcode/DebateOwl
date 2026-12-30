@@ -198,7 +198,7 @@ async function loadSentry(): Promise<SentryModule | null> {
     sentryModulePromise = import("@/lib/sentry-client").then((Sentry) => {
       Sentry.init({
       dsn: sentryDsn,
-      release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
+      release: document.querySelector<HTMLMetaElement>('meta[name="release"]')?.content || undefined,
       environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
       ignoreErrors: [
         /^Synthetic observability verification$/,
