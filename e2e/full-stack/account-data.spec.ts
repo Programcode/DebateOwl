@@ -47,6 +47,7 @@ test("the Library lists a student's own sources before what research found, and 
     ...data,
     id: crypto.randomUUID(),
     title: "Found by research",
+    created_at: new Date(Date.now() + 60_000).toISOString(),
     origin: "https://example.org/found",
     metadata: { url: "https://example.org/found", capturedVia: "generate", semantic: { relevance: 1, importance: 3, strength: 3, lastUsedInCase: true, evaluatedAt: new Date().toISOString() } },
   }).throwOnError();

@@ -488,8 +488,12 @@ export default function FlowchartPage() {
         try {
             const title = saveTitle.trim();
             // A chart opened from another debate stays that debate's, also as a copy.
-            const debateId = workspace.context ? null : savedChart?.debateId !== undefined ? savedChart.debateId : flowchartScope;
+            const { debates, hydrated } = useDebateStore.getState();
+            const debateGone = hydrated && savedChart?.debateId && !debates.some((debate) => debate.id === savedChart.debateId);
+            const debateId = workspace.context ? null : savedChart?.debateId !== undefined && !debateGone ? savedChart.debateId : flowchartScope;
             const id = await saveFlowchart(title, { nodes, edges }, debateId, asCopy ? undefined : savedChart?.id);
+            // The edits went into the copy, so the first chart opens again as it was saved.
+            if (asCopy && savedChart) setFlowchartDraft(savedChart.id, null);
             setSavedChart({ id, title, debateId });
             await workspace.attach({ title }, { nodes, edges });
             setIsSaveDialogOpen(false);

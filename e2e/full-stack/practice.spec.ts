@@ -62,6 +62,9 @@ test("Crossfire answers a question and produces a debrief", async ({ signedIn: p
     const { data } = await admin.from("crossfires").select("title,debates(motion)").eq("user_id", await user.userId());
     return data;
   }).toEqual([{ title: "Resolved: cities should ban private cars downtown.", debates: { motion: "Resolved: cities should ban private cars downtown." } }]);
+  // The round stays on screen when the student moves on, and still counts as saved.
+  await startDebate(page, "This House would ban homework");
+  await expect(page.getByTestId("result-saved")).toBeVisible();
 });
 
 test("one-off work can be saved, opened again and deleted", async ({ signedIn: page, user }) => {
@@ -146,11 +149,22 @@ test("a flowchart is kept while the student works elsewhere, and saving it again
   await page.getByRole("option", { name: "This House would ban homework" }).click();
   await page.getByTestId("history-item").getByRole("button", { name: /^Open/ }).click();
   await expect(page.locator(".react-flow__node").getByText("Sleep comes first")).toBeVisible();
+  await addNode("Only in the copy");
+  // Long enough for the unsaved change to be kept under the first chart.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("debate-trainer-storage")?.includes("Only in the copy"))).toBe(true);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("Homework map, short");
   await page.getByRole("dialog").getByRole("button", { name: "Save as a new chart" }).click();
   await expect.poll(async () => (await admin.from("flowcharts").select("debates(motion)").eq("user_id", await user.userId()).eq("title", "Homework map, short")).data)
     .toEqual([{ debates: { motion: "This House would ban homework" } }]);
+  // The first chart opens as it was saved.
+  await page.getByRole("link", { name: "History" }).first().click();
+  await page.getByRole("combobox", { name: "Show work from" }).click();
+  await page.getByRole("option", { name: "This House would ban homework" }).click();
+  await page.getByRole("button", { name: "Open Homework map", exact: true }).click();
+  await expect(page.locator(".react-flow__node").getByText("Sleep comes first")).toBeVisible();
+  await expect(page.locator(".react-flow__node").getByText("Only in the copy")).toHaveCount(0);
+
   await page.getByRole("link", { name: "Library" }).first().click();
   await page.goto("/app/flowchart");
   await expect(page.locator(".react-flow__node").getByText("Animals need space")).toBeVisible();
@@ -172,17 +186,19 @@ test("the timer survives a reload, and a stray key never skips a running speech"
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });
 
-test("a sparring draft is still there after the tab was closed", async ({ signedIn: page }) => {
+test("a sparring draft is still there after the tab was closed, also in a tab that was open all along", async ({ signedIn: page }) => {
+  const other = await page.context().newPage();
+  await other.goto("/app/history");
   await page.goto("/app/sparring");
   await page.getByLabel("Motion").fill("This House would make public transport free at the point of use.");
   await page.getByRole("button", { name: "Start round" }).click();
   await chooseForMotion(page, "once");
   const draft = "Free transport removes the price barrier for every trip.";
   await page.getByRole("textbox", { name: /^Draft for/ }).fill(draft);
-  // Closing a tab runs its pagehide handlers; a new one has its own empty session storage.
-  const other = await page.context().newPage();
+  // Closing a tab runs its pagehide handlers.
   await page.goto("/privacy");
-  await other.goto("/app/sparring");
+  await other.getByRole("link", { name: "Tools" }).first().click();
+  await other.locator('main a[href="/app/sparring"]').first().click();
   await expect(other.getByRole("textbox", { name: /^Draft for/ })).toHaveValue(draft);
   await other.close();
 });
