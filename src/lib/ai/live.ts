@@ -4,6 +4,7 @@
 
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { parsePartialJson } from '@debatelab/core/ai/partial-json';
+import { parseDiscoveredSources, type DiscoveredSource } from './sources';
 import { consumeSSEChunk, type ParsedSSEEvent } from './sse';
 
 export type LivePhase = 'research' | 'writing' | 'checking';
@@ -13,8 +14,8 @@ export interface LiveGeneration {
   onDraft: (draft: Record<string, unknown>) => void;
   /** A step that writes nothing yet started, such as web research. */
   onPhase?: (phase: LivePhase) => void;
-  /** The web pages the answer is being written from, unchecked. Arrives before any text. */
-  onSources?: (sources: unknown) => void;
+  /** The web pages the answer is being written from. Arrives before any text. */
+  onSources?: (sources: DiscoveredSource[]) => void;
 }
 
 const DRAFT_INTERVAL_MS = 50;
@@ -167,7 +168,7 @@ export async function readLiveResponse<T>(
         showDraft();
         live.onPhase?.(payload.phase);
       } else if (event === 'sources') {
-        live.onSources?.(payload.sources);
+        live.onSources?.(parseDiscoveredSources(payload.sources));
       } else if (event === 'result') {
         // A result that is not the {status, body} the function sends was
         // damaged on the way; the stored copy may still be read.

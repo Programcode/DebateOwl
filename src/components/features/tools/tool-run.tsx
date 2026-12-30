@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle, X } from 'lucide-react';
 import { Button, ThinkingDots } from '@/components/ui/button';
 import type { DiscoveredSource, LiveGeneration, LivePhase } from '@/lib/ai/client';
-import { parseDiscoveredSources } from '@/lib/ai/sources';
 import { activeDebateId, useDebateStore } from '@/lib/stores/debate-store';
 import { useSessionStore } from '@/lib/stores/session-store';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
@@ -116,7 +115,7 @@ export function useToolRun(tool: string) {
         if (current()) setLiveState(tool, { ...liveStates.get(tool), phase });
       },
       onSources: (sources) => {
-        if (current()) setLiveState(tool, { ...liveStates.get(tool), sources: parseDiscoveredSources(sources) });
+        if (current()) setLiveState(tool, { ...liveStates.get(tool), sources });
       },
     };
   }, [tool]);
