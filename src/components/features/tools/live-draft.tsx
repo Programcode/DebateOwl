@@ -115,8 +115,8 @@ export function LiveToolRun({
           {sources.map((source) => (
             <li key={source.url}>
               <a href={source.url} target="_blank" rel="noopener noreferrer" className="flex items-baseline gap-2 hover:underline">
-                <span className="truncate font-medium text-foreground">{source.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{new URL(source.url).hostname.replace(/^www\./, '')}</span>
+                <span className="line-clamp-2 font-medium text-foreground">{source.title}</span>
+                <span className="max-w-1/2 shrink-0 break-all text-xs text-muted-foreground">{new URL(source.url).hostname.replace(/^www\./, '')}</span>
               </a>
             </li>
           ))}

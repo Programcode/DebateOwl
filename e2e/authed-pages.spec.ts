@@ -86,7 +86,7 @@ test.describe('authed pages', { tag: '@smoke' }, () => {
     await expect(page.getByText('Researching sources…')).toBeVisible();
 
     await send('sources', { sources: [
-      { title: 'Lunch and learning', url: 'https://www.example.edu/lunch' },
+      { title: 'Lunch and learning: what a long study of free school meals in many countries found out', url: 'https://www.example.edu/lunch' },
       { title: 'Not a page', url: 'javascript:alert(1)' },
     ] });
     // An event this version does not know changes nothing.
@@ -96,6 +96,9 @@ test.describe('authed pages', { tag: '@smoke' }, () => {
     await expect(link).toContainText('example.edu');
     await expect(page.getByText('Not a page')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+
+    // A long title does not make a phone page wider than its screen.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
     // The answer starts below the list, which stays where it was.
     await send('phase', { phase: 'writing' });
