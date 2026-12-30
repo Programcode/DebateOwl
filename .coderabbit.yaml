@@ -6,12 +6,10 @@ knowledge_base:
     enabled: true
     filePatterns:
       - "CODING_STANDARDS.md"
-      - "docs/standards/*.md"
 reviews:
   path_instructions:
     - path: "**/*"
       instructions: >-
-        Follow the review steps in CODING_STANDARDS.md and apply the area files
-        in docs/standards/ that match the changed files. Report a rule violation
-        as a finding with the rule's link. Skip what lint, typecheck, the test
-        suites and npm run docs:check already catch.
+        Follow CODING_STANDARDS.md for the changed files. Report a rule
+        violation as a finding citing the section. Skip what lint, typecheck,
+        the test suites and npm run docs:check already catch.

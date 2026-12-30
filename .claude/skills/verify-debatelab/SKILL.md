@@ -123,7 +123,7 @@ Selectors: use accessible names and roles as the feature files list them (`getBy
 
 ## Agentic tests and exploration
 
-`$H e2e` runs [e2e](https://e2e.tester.army/docs) against this stack: an AI agent drives goals and judges screens, and exact assertions pin the result. The tests are `agentic/*.e2e.ts`, the config is `e2e.config.ts`, and the API is in the `e2e` skill (`.claude/skills/e2e/SKILL.md`). docs/testing.md, under "Agentic browser tests", says what the suite covers and what a pass proves.
+`$H e2e` runs [e2e](https://e2e.tester.army/docs) against this stack: an AI agent drives goals and judges screens, and exact assertions pin the result. The tests are `agentic/*.e2e.ts`, the config is `e2e.config.ts`, and the upstream API is in `node_modules/e2e/skills/e2e/SKILL.md` (`npx e2e guide <topic>`). docs/testing.md, under "Agentic browser tests", says what the suite covers and what a pass proves.
 
 ```bash
 $H e2e run                                                  # the suite, desktop and mobile targets

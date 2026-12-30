@@ -16,7 +16,7 @@ Start with the smallest document that answers the task instead of loading every 
 
 ## Write and review code
 
-- [Coding standards](../CODING_STANDARDS.md), current. Review rules drawn from accepted review findings, split by area under [`standards/`](standards/). Read by reviewers; open an area file when a review finding cites it.
+- [Coding standards](../CODING_STANDARDS.md): repo-specific rules for writing and reviewing changes.
 
 ## Set up and develop
 
