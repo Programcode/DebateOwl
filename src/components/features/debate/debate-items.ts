@@ -98,7 +98,7 @@ export function useOpenDebateItem() {
       case 'flowchart': {
         const flowchart = session.savedFlowcharts.find((candidate) => candidate.id === item.id);
         if (!flowchart) return;
-        session.setPendingFlowchartData(flowchart.data);
+        session.setPendingFlowchartData({ data: flowchart.data, saved: { id: flowchart.id, title: flowchart.title } });
         break;
       }
       case 'sparring': loadSparringSession(item.id); break;

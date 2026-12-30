@@ -345,8 +345,6 @@
     "timeout": "Időtúllépés",
     "timeoutDesc": "Az MI túl sokáig válaszolt. Próbáld újra.",
     "authRequired": "Bejelentkezés szükséges",
-    "flowchartImported": "Eset importálva",
-    "flowchartImportedDesc": "Az eseted átkerült a folyamatábrákhoz.",
     "flowchartImportFailed": "Import sikertelen",
     "flowchartImportFailedDesc": "Nem sikerült folyamatábrát építeni az eset adataiból.",
     "flowchartNoData": "Nincs érvényes esetadat az importhoz.",
@@ -1517,6 +1515,7 @@
     "exportPng": "PNG exportálás",
     "saveChanges": "Változások mentése",
     "saveFlowchart": "Folyamatábra mentése",
+    "saveAsNew": "Mentés új ábraként",
     "savedFlowcharts": "Mentett folyamatábrák",
     "savedFlowchartsDesc": "Nyiss meg egy korábban mentett folyamatábrát",
     "saveFlowchartDialog": "Folyamatábra mentése",
@@ -1595,8 +1594,7 @@
       "argument": "{{n}}. érv",
       "attack": "{{n}}. támadás",
       "rebuttal": "{{n}}. cáfolat"
-    },
-    "resetForDebate": "Vitát váltottál, ezért a folyamatábra visszaállt a sablonra. A nem mentett módosítások elvesztek."
+    }
   },
   "historyPage": {
     "title": "Előzmények",

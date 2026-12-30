@@ -345,8 +345,6 @@
     "timeout": "Tiempo agotado",
     "timeoutDesc": "La IA tardó demasiado en responder. Inténtalo de nuevo.",
     "authRequired": "Inicia sesión para continuar",
-    "flowchartImported": "Caso importado",
-    "flowchartImportedDesc": "Tu caso se importó a Diagramas.",
     "flowchartImportFailed": "Error al importar",
     "flowchartImportFailedDesc": "No se pudo construir el diagrama con los datos del caso.",
     "flowchartNoData": "No hay datos de caso válidos para importar.",
@@ -1517,6 +1515,7 @@
     "exportPng": "Exportar PNG",
     "saveChanges": "Guardar cambios",
     "saveFlowchart": "Guardar diagrama",
+    "saveAsNew": "Guardar como diagrama nuevo",
     "savedFlowcharts": "Diagramas guardados",
     "savedFlowchartsDesc": "Carga un diagrama guardado anteriormente",
     "saveFlowchartDialog": "Guardar diagrama",
@@ -1595,8 +1594,7 @@
       "argument": "Argumento {{n}}",
       "attack": "Ataque {{n}}",
       "rebuttal": "Refutación {{n}}"
-    },
-    "resetForDebate": "Cambiaste de debate, así que el diagrama volvió a la plantilla. Los cambios sin guardar no se conservaron."
+    }
   },
   "historyPage": {
     "title": "Historial",

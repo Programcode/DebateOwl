@@ -18,8 +18,7 @@ import { ToolRunErrorPanel, isCanceled, toolRunError, useRevealResults, useToolR
 import { LiveToolRun } from '@/components/features/tools/live-draft';
 import { brainstormDraftSections } from '@/components/features/tools/live-sections';
 import { brainstormDiscussPrompt, openDiscussion } from '@/components/features/tools/discuss';
-import { markResultSaved, useResultSaved } from '@/components/features/tools/result-actions';
-import { useToast } from '@/hooks/use-toast';
+import { markResultSaved, useSaveResult } from '@/components/features/tools/result-actions';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
 import { publishResult } from '@/lib/debate/record';
 import { activeDebateId } from '@/lib/stores/debate-store';
@@ -28,13 +27,12 @@ import { useDebateMotionGate } from '@/components/features/debate/DebateMotionGa
 
 export default function BrainstormPage() {
   const workspace = useWorkspaceToolScope('brainstorm');
-  const { brainstormResult, brainstormLoading, brainstormForm, setBrainstormResult, setBrainstormLoading, saveCurrentBrainstorm } = useSessionStore(useShallow((state) => ({
+  const { brainstormResult, brainstormLoading, brainstormForm, setBrainstormResult, setBrainstormLoading } = useSessionStore(useShallow((state) => ({
     brainstormResult: state.brainstormResult,
     brainstormLoading: state.brainstormLoading,
     brainstormForm: state.brainstormForm,
     setBrainstormResult: state.setBrainstormResult,
     setBrainstormLoading: state.setBrainstormLoading,
-    saveCurrentBrainstorm: state.saveCurrentBrainstorm,
   })));
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
   const { getFeatureConfig } = useSettingsStore();
@@ -46,9 +44,7 @@ export default function BrainstormPage() {
   const subError = useSubscriptionError('brainstorm');
   const [discoveredSources, setDiscoveredSources] = useState<DiscoveredSource[]>([]);
   const { t } = useTranslation();
-  const { toast } = useToast();
-  const resultSaved = useResultSaved(brainstormResult);
-  const [saving, setSaving] = useState(false);
+  const { saved, saving, save } = useSaveResult('brainstorm', brainstormResult);
 
   const handleSubmit = (data: BrainstormInput) => debateGate.run(data.motion, (target) => void submitBrainstorm(data, target.debateId));
 
@@ -61,11 +57,11 @@ export default function BrainstormPage() {
       const { result, discoveredSources } = await brainstorm(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      const saved = await publishResult('brainstorm', { title: data.motion, input: data, output: result, debateId, side: data.side }, startedIn, () => {
+      const recorded = await publishResult('brainstorm', { title: data.motion, input: data, output: result, debateId, side: data.side }, startedIn, () => {
         setDiscoveredSources(discoveredSources);
         setBrainstormResult(result);
       });
-      if (saved) markResultSaved(result);
+      if (recorded) markResultSaved(result);
       await workspace.attach(data, result);
       results.reveal();
     } catch (error) {
@@ -76,23 +72,6 @@ export default function BrainstormPage() {
       }
     } finally {
       setBrainstormLoading(false);
-    }
-  };
-
-  // One-off results are not saved automatically; Save puts them in History.
-  const handleSave = async () => {
-    const result = brainstormResult;
-    if (!result || saving) return;
-    setSaving(true);
-    try {
-      await saveCurrentBrainstorm((lastRun.current?.data.motion || brainstormForm?.motion || t('generatedArtifacts.brainstormTitle')).slice(0, 300));
-      markResultSaved(result);
-      toast({ title: t('resultActions.savedToHistory', 'Saved to history') });
-    } catch (error) {
-      console.error('Failed to save brainstorm:', error);
-      toast({ title: t('resultActions.saveFailed', 'Could not save. Try again.'), variant: 'destructive' });
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -126,7 +105,7 @@ export default function BrainstormPage() {
               <LiveToolRun label={t('brainstorm.working', 'Finding angles…')} live={run.liveState} sections={run.liveState.draft ? brainstormDraftSections(run.liveState.draft, t) : []} onCancel={run.cancel} />
             ) : brainstormResult ? (
               <div key="brainstorm-results">
-                <BrainstormResults result={brainstormResult} discoveredSources={discoveredSources} onDiscuss={handleDiscuss} onSave={() => void handleSave()} saved={resultSaved} saving={saving} />
+                <BrainstormResults result={brainstormResult} discoveredSources={discoveredSources} onDiscuss={handleDiscuss} onSave={() => void save(lastRun.current?.data.motion || brainstormForm?.motion || t('generatedArtifacts.brainstormTitle'), lastRun.current?.debateId ?? null)} saved={saved} saving={saving} />
               </div>
             ) : (
               <EmptyState size="compact-below-lg" icon={Lightbulb} title={t('brainstorm.emptyTitle')} description={t('brainstorm.emptyDesc')} />

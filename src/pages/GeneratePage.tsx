@@ -271,9 +271,8 @@ export default function GeneratePage() {
     }
 
     try {
-      setPendingFlowchartData(flowchartFromCase(generateResult, t));
+      setPendingFlowchartData({ data: flowchartFromCase(generateResult, t), saved: null });
       navigate('/app/flowchart');
-      toast({ title: t('generate.flowchartImported'), description: t('generate.flowchartImportedDesc') });
     } catch (error) {
       console.error('Failed to import flowchart:', error);
       toast({ title: t('generate.flowchartImportFailed'), description: t('generate.flowchartImportFailedDesc'), variant: "destructive" });

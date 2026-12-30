@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { OwlLoader } from '@/components/ui/loading-spinner';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -50,6 +50,7 @@ import {
   saveCrossfireDraft,
 } from '@/lib/crossfire/storage';
 import { useSessionStore } from '@/lib/stores/session-store';
+import { SaveResultAction, useSaveResult } from '@/components/features/tools/result-actions';
 import { readableLiveText } from '@/lib/voice/live-text';
 import { DebriefFindings } from '@/components/features/crossfire/DebriefFindings';
 import { LiveCaret, LiveToolRun } from '@/components/features/tools/live-draft';
@@ -65,7 +66,6 @@ import { DebateContextControl } from '@/components/features/debate/DebateContext
 import { useDebateContextStore } from '@/lib/stores/debate-context-store';
 import { useDebateMotionGate } from '@/components/features/debate/DebateMotionGate';
 import { activeDebateId, sameMotion, selectCurrentDebate, useDebateStore } from '@/lib/stores/debate-store';
-import { toast } from '@/hooks/use-toast';
 import { saveWorkspaceArtifact } from '@/lib/workspace/practice-client';
 import { createArtifactSaveQueue } from '@/lib/workspace/artifact-save-queue';
 import { useSpeechCapture } from '@/hooks/use-speech-capture';
@@ -202,7 +202,7 @@ function nextTurn(sequence: number, speaker: 'user' | 'ai', kind: 'question' | '
   };
 }
 
-function CrossfireDebriefView({ debrief, turns, onRestart }: { debrief: CrossfireDebrief; turns: CrossfireTurn[]; onRestart: () => void }) {
+function CrossfireDebriefView({ debrief, turns, onRestart, saveAction }: { debrief: CrossfireDebrief; turns: CrossfireTurn[]; onRestart: () => void; saveAction?: ReactNode }) {
   const { t } = useTranslation();
   // Measured facts from the turns the student spoke aloud; typed rounds have none.
   const spokenDelivery = combineDelivery(turns.flatMap((turn) => turn.delivery ? [turn.delivery] : []));
@@ -213,10 +213,13 @@ function CrossfireDebriefView({ debrief, turns, onRestart }: { debrief: Crossfir
           <h2 className="text-2xl font-bold tracking-tight">{t('crossfire.debriefTitle')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('crossfire.debriefSubtitle')}</p>
         </div>
-        <Button data-testid="new-crossfire" variant="outline" onClick={onRestart}>
-          <RotateCcw className="mr-2 h-4 w-4" />
-          {t('crossfire.restart')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {saveAction}
+          <Button data-testid="new-crossfire" variant="outline" size="sm" onClick={onRestart}>
+            <RotateCcw className="mr-2 h-4 w-4" />
+            {t('crossfire.restart')}
+          </Button>
+        </div>
       </div>
 
       <DebriefFindings debrief={debrief} twoColumns />
@@ -289,7 +292,6 @@ export default function CrossfirePage() {
   const activeSourceCount = useSessionStore((session) => sourceDebateId
     ? session.sourceLibrary.filter((source) => source.isActive && source.debateId === sourceDebateId).length
     : 0);
-  const recordResult = useSessionStore((session) => session.recordResult);
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
   // Debate chosen when the round started; undefined after a reload.
   const debateTargetRef = useRef<string | null | undefined>(undefined);
@@ -374,20 +376,18 @@ export default function CrossfirePage() {
 
   // A round that finishes on this page is recorded in its debate once.
   const recordedPhaseRef = useRef(state.phase);
+  const { saved: roundSaved, saving: savingRound, save: saveRound } = useSaveResult('crossfire', state.phase === 'complete' ? state.debrief : null, () => state.phase === 'complete' ? {
+    input: state.config,
+    output: { turns: state.turns, debrief: state.debrief, endedReason: state.endedReason },
+  } : null);
   useEffect(() => {
     const finishedHere = recordedPhaseRef.current === 'debriefing' && state.phase === 'complete';
     recordedPhaseRef.current = state.phase;
     if (!finishedHere || state.phase !== 'complete' || workspace.context) return;
     const debateId = roundDebateId(state.config.resolution);
     if (!debateId) return;
-    void recordResult('crossfire', {
-      title: state.config.resolution,
-      input: state.config,
-      output: { turns: state.turns, debrief: state.debrief, endedReason: state.endedReason },
-      debateId,
-      side: 'neutral',
-    }).catch(() => toast({ title: t('debate.recordFailed', 'Could not save this result to the debate'), variant: 'destructive' }));
-  }, [recordResult, roundDebateId, state, t, workspace.context]);
+    void saveRound(state.config.resolution, debateId, true);
+  }, [roundDebateId, saveRound, state, workspace.context]);
 
 
   const runNextTurn = useCallback(async (
@@ -895,7 +895,14 @@ export default function CrossfirePage() {
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
         <div className="mx-auto max-w-5xl space-y-10">
-          <CrossfireDebriefView debrief={state.debrief} turns={state.turns} onRestart={restart} />
+          <CrossfireDebriefView
+            debrief={state.debrief}
+            turns={state.turns}
+            onRestart={restart}
+            saveAction={workspace.context ? undefined : (
+              <SaveResultAction saved={roundSaved} disabled={savingRound} onSave={() => void saveRound(state.config.resolution, roundDebateId(state.config.resolution))} />
+            )}
+          />
           <Transcript turns={state.turns} />
         </div>
       </div>
