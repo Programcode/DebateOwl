@@ -29,26 +29,19 @@ This is an npm workspace (`packages/core` links as `@debatelab/core`); run all s
 
 `scripts/dev/db-gate.sh` and `.claude/skills/verify-debatelab/bin/verify.sh` share two local Supabase slots across worktrees ([`scripts/dev/lib/slot.sh`](../scripts/dev/lib/slot.sh)):
 
-- **Slot 1:** API `24321`, DB `24322`, app `18081`, fake provider `18090`, collab `12345`, Docker subnet `10.254.231.0/24`.
-- **Slot 2:** +100 to all ports, fake provider `debatelab-fake-openrouter-s2`, subnet `10.254.232.0/24`.
-- Subnets are reserved to avoid overlapping the Pi's Tailscale route (`192.168.0.0/20`). `DEBATELAB_STACK_SLOTS=1` restricts to slot 1. Stale locks (>120 s or dead PID) reclaim automatically via Python 3 kernel locks; leave persistent `.guard` files in place. Always stop the stack you started, including after failures.
-- Memory-heavy jobs (`npm run verify` build, full gate browser phase, Expo export) share one machine lock via `bash scripts/dev/heavy.sh` (skipped in CI or without `flock`).
+- **Slot 1:** API `24321`, DB `24322`, app `18081`, fake `18090`, collab `12345`, subnet `10.254.231.0/24`. **Slot 2:** +100 ports, `debatelab-fake-openrouter-s2`, subnet `10.254.232.0/24` (avoids Pi Tailscale overlap with Docker's `192.168.0.0/20`). `DEBATELAB_STACK_SLOTS=1` pins slot 1. Leave `.guard` files in place; always stop your stack on exit.
+- Memory-heavy jobs share `bash scripts/dev/heavy.sh` (skipped in CI or without `flock`).
 
 ### Private Docker-free database per agent
 
-When multiple agents need DB/migration/pgTAP checks without waiting for a slot, use [`scripts/agent-stack.sh`](../scripts/agent-stack.sh) (experimental native stack engine, ~20 s cold start, no shared ports):
+For parallel DB/migration/pgTAP work without waiting on slots, use [`scripts/agent-stack.sh`](../scripts/agent-stack.sh) (~20 s cold start, overlay under `~/.cache/debatelab-stacks/` dropping magic-link template; full-stack browser tests still need `db-gate.sh`):
 
 ```bash
-scripts/agent-stack.sh --name my-task start    # applies migrations; prints API_URL and DB_URL
-scripts/agent-stack.sh --name my-task test     # pgTAP + concurrency scripts (npm run test:db)
-scripts/agent-stack.sh --name my-task psql -c 'select 1'
-scripts/agent-stack.sh --name my-task advisors # Supabase security advisors
-scripts/agent-stack.sh --name my-task reset
+scripts/agent-stack.sh --name my-task start|test|psql|advisors|reset|destroy
 scripts/agent-stack.sh --name my-task serve fn.env
-scripts/agent-stack.sh --name my-task destroy  # always run when done
 ```
 
-`start`, `db-gate.sh`, and `verify.sh up` refuse to run with <8 GB free disk (`DEBATELAB_MIN_FREE_GB` overrides); `destroy` keeps the shared 1.6 GB cache in `~/.supabase/cache/stack`. The script uses an overlay under `~/.cache/debatelab-stacks/` that drops the magic-link email template block. Full-stack browser journeys still need `scripts/dev/db-gate.sh`.
+`start`, `db-gate.sh`, and `verify.sh up` refuse <8 GB free disk (`DEBATELAB_MIN_FREE_GB` overrides); `destroy` keeps the shared 1.6 GB cache in `~/.supabase/cache/stack`. Always run `destroy` when done.
 
 ## Browser runs and troubleshooting
 

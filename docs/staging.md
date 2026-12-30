@@ -5,8 +5,8 @@ Staging is Supabase project `brifeyypjauyusmkptkx`; production is `uziwdtkzofpti
 ## Access
 
 - **Hosted site:** `https://debatelab-staging.vercel.app` (deployed from `main` at most every 3 hours by the VPS sync).
-- **PR preview:** request an opt-in `debatelab-staging` Vercel preview ([operations.md](operations.md#vercel-hosting-and-opt-in-previews)). Behind Vercel login; CI/agents pass `VERCEL_STAGING_BYPASS` in `x-vercel-protection-bypass`.
-- **Uncommitted changes:** `npm run dev:preview` on the tailnet ([development.md](development.md#preview-on-the-tailnet)).
+- **PR preview:** request an opt-in `debatelab-staging` Vercel preview ([operations.md](operations.md#vercel-hosting-and-previews)). Behind Vercel login; CI/agents pass `VERCEL_STAGING_BYPASS` in `x-vercel-protection-bypass`.
+- **Uncommitted changes:** `npm run dev:preview` on the tailnet ([development.md](development.md#dev-servers-and-tailnet-previews)).
 - **Sign in:**
   - Owner: **Continue with Google** (`STAGING_OWNER_EMAIL`, seeded as Pro admin with 3 debates).
   - Agents/tests: demo code `STAGING_SEED_PRO_CODE` in `~/.config/debatelab/staging-access.env` on the VPS (mode 600; never paste into GitHub, docs, or screenshots).
@@ -14,28 +14,22 @@ Staging is Supabase project `brifeyypjauyusmkptkx`; production is `uziwdtkzofpti
 
 ## Seeded data and missing secrets
 
-`node scripts/staging/seed.mjs` (fixtures in [`scripts/staging/fixtures.mjs`](../scripts/staging/fixtures.mjs)) is idempotent with fixed `5eed*` IDs and reruns after each `main` sync:
+`node scripts/staging/seed.mjs` ([`fixtures.mjs`](../scripts/staging/fixtures.mjs)) is idempotent (`5eed*` IDs) and reruns after each `main` sync: `seed-admin` (Pro admin), `seed-pro` (Pro, 3 debates, `STAGING_SEED_PRO_CODE`), `seed-trial` (5-day trial), `seed-expired` (expired), `STAGING_OWNER_EMAIL` (Pro admin, 3 debates) — all `@staging.debatelab.test` except owner.
 
-- `seed-admin@staging.debatelab.test` (Pro, admin), `seed-pro@staging.debatelab.test` (Pro, 3 debates, `STAGING_SEED_PRO_CODE`), `seed-trial@staging.debatelab.test` (5-day trial, 1 debate), `seed-expired@staging.debatelab.test` (expired trial, 1 debate), `STAGING_OWNER_EMAIL` (Pro, admin, 3 debates).
-- Demo codes turn an account into lifetime Pro, so trial/expired accounts have none. Test those tiers with:
-  - Owner: `node scripts/staging/seed.mjs --owner-tier trial|expired|pro` on the VPS, then reload (next sync resets to Pro).
-  - Agents: `node scripts/staging/seed.mjs --session admin|pro|trial|expired|owner > "$tmp/session.json"` (mode 600, delete afterwards) and load into localStorage key `debate-auth-staging` before app load (see [`e2e/staging/auth.setup.ts`](../e2e/staging/auth.setup.ts)).
-- Staging deliberately has **no Stripe or ElevenLabs secrets**: checkout, billing portal, `stripe-webhook`, and the Stripe step of account deletion fail there; voice rounds fall back to browser speech. Staging has its own OpenRouter and Exa keys.
+- Demo codes grant lifetime Pro, so trial/expired accounts have none:
+  - Owner: `node scripts/staging/seed.mjs --owner-tier trial|expired|pro` on VPS, reload (next sync resets to Pro).
+  - Agents: `node scripts/staging/seed.mjs --session admin|pro|trial|expired|owner > "$tmp/session.json"` (mode 600, delete after) -> load into localStorage `debate-auth-staging` ([`e2e/staging/auth.setup.ts`](../e2e/staging/auth.setup.ts)).
+- Staging deliberately lacks Stripe and ElevenLabs secrets (billing/Stripe account-deletion fail; voice falls back to browser speech). Has its own OpenRouter and Exa keys.
 
 ## VPS sync timer
 
-`debatelab-staging-sync.timer` on the VPS runs [`ops/staging-sync/run.sh`](../ops/staging-sync/run.sh) every 5 minutes using dedicated clone `~/ops/debatelab-staging-sync/repo` (never runs `npm install`):
+`debatelab-staging-sync.timer` runs [`ops/staging-sync/run.sh`](../ops/staging-sync/run.sh) every 5 min in `~/ops/debatelab-staging-sync/repo` (no `npm install`): runs [`scripts/staging-sync.mjs`](../scripts/staging-sync.mjs) (refuses unless ref is `brifeyypjauyusmkptkx`, applies migrations, deploys changed functions by git or byte diff skipping hidden `workspace-invites`), reruns `seed.mjs`, sets `staging-sync` commit status (opens/closes **Staging is out of sync with main** issue on failure), and deploys `debatelab-staging` via Vercel CLI if >=3 h since `last-site-try`.
 
-1. Runs [`scripts/staging-sync.mjs`](../scripts/staging-sync.mjs): refuses unless ref is `brifeyypjauyusmkptkx`, applies pending migrations, deploys changed functions (by git diff or downloaded byte diff, skipping hidden `workspace-invites`), and verifies nothing remains pending.
-2. Reruns `seed.mjs`.
-3. Sets the `staging-sync` commit status and opens/comments on **Staging is out of sync with main** on failure (closed on next pass).
-4. Deploys `debatelab-staging` via Vercel CLI if at least 3 hours passed since `last-site-try`.
-
-Synced commits are rechecked hourly (catching hand-deploy drift) and failed commits retry hourly. The sync stops if staging has a migration the commit lacks, or a deployed function removed from the commit (delete manually with `supabase functions delete <name> --project-ref brifeyypjauyusmkptkx`). Sync pauses while `Protected staging E2E` is running. PRs touching `supabase/` test against `main`'s backend on staging until merged; use `verify-debatelab` locally before merging.
+Rechecks drift and retries failures hourly. Stops on extra staging migrations or removed deployed functions (`supabase functions delete <name> --project-ref brifeyypjauyusmkptkx`). Pauses while `Protected staging E2E` runs. PRs touching `supabase/` test against `main`'s backend on staging until merge; use `verify-debatelab` locally first.
 
 ### Credential blast radius
 
-The timer currently uses `~/.supabase/access-token` (a classic PAT that also reaches production). Script ref checks are not a security boundary against a malicious/broken merge to `main`. Mitigation: replace it with a staging-scoped `SUPABASE_ACCESS_TOKEN` limited to `brifeyypjauyusmkptkx` (Database + Edge Functions RW).
+Currently uses `~/.supabase/access-token` (classic PAT reaching prod too); ref checks are not a security boundary against a bad merge to `main`. Mitigation: replace with a staging-scoped `SUPABASE_ACCESS_TOKEN` (`brifeyypjauyusmkptkx` Database + Edge Functions RW).
 
 ### Operate it
 
