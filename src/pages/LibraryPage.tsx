@@ -490,7 +490,9 @@ export default function LibraryPage() {
       const bSemantic = b.metadata?.semantic;
       switch (sortBy) {
         case 'smart':
-          return Number(Boolean(bSemantic?.lastUsedInCase)) - Number(Boolean(aSemantic?.lastUsedInCase)) ||
+          // What the student added comes before what research found on its own.
+          return Number(Boolean(a.metadata?.capturedVia)) - Number(Boolean(b.metadata?.capturedVia)) ||
+            Number(Boolean(bSemantic?.lastUsedInCase)) - Number(Boolean(aSemantic?.lastUsedInCase)) ||
             (bSemantic?.importance ?? 0) - (aSemantic?.importance ?? 0) ||
             (bSemantic?.strength ?? 0) - (aSemantic?.strength ?? 0) ||
             (b.metadata?.qualityScore ?? 0) - (a.metadata?.qualityScore ?? 0) ||

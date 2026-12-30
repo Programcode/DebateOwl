@@ -31,24 +31,29 @@ const KIND = { generate: 'case', attack: 'attack', brainstorm: 'brainstorm', fac
 
 type Part = ExportBlock | false | null | undefined | '';
 
+// Results saved by older versions can miss any part, or hold something else there.
+const written = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
+const all = <T,>(items: T[] | null | undefined): T[] => Array.isArray(items) ? items : [];
+
 /** A labelled or plain paragraph, or nothing when there is no text. */
-const text = (value: string | null | undefined, label?: string): Part => value?.trim() ? { text: value.trim(), label } : null;
-const list = (items: Array<string | null | undefined> | undefined): Part => {
-  const written = (items ?? []).filter((item): item is string => Boolean(item?.trim()));
-  return written.length > 0 && { list: written };
+const text = (value: unknown, label?: string): Part => written(value) ? { text: written(value), label } : null;
+const subheading = (value: unknown): Part => written(value) ? { subheading: written(value) } : null;
+const list = (items: unknown[] | null | undefined): Part => {
+  const lines = all(items).map(written).filter(Boolean);
+  return lines.length > 0 && { list: lines };
 };
 /** A heading with what is under it, or nothing when that is empty. */
-function section(heading: string, parts: Part[]): ExportBlock[] {
+function section(heading: unknown, parts: Part[]): ExportBlock[] {
   const blocks = parts.filter((part): part is ExportBlock => Boolean(part));
-  return blocks.length ? [{ heading }, ...blocks] : [];
+  return blocks.length && written(heading) ? [{ heading: written(heading) }, ...blocks] : blocks;
 }
 
 function exportDocument(tool: ExportTool, title: string | undefined, about: Array<string | false | null | undefined>, blocks: ExportBlock[]): ExportDocument {
   const kind = i18n.t(`debate.kinds.${KIND[tool]}`);
   return {
     tool,
-    title: title?.trim() || kind,
-    subtitle: [title?.trim() && kind, ...about].filter(Boolean).join(' · '),
+    title: written(title) || kind,
+    subtitle: [written(title) && kind, ...about].filter(Boolean).join(' · '),
     blocks,
   };
 }
@@ -103,18 +108,18 @@ export function attackDocument(result: AttackOutput, motion?: string): ExportDoc
   return exportDocument('attack', motion, [overall?.score !== undefined && `${overall.score}/100`, formatEuropeanDate(new Date())], [
     ...section(t('attackResults.overall'), [text(overall?.summary)]),
     ...section(t('attackResults.strengths'), [list(overall?.strengthAreas)]),
-    ...section(t('attackResults.weaknesses'), (result.weaknesses ?? []).flatMap((weakness, i) => [
+    ...section(t('attackResults.weaknesses'), all(result.weaknesses).flatMap((weakness, i) => [
       { subheading: `${i + 1}. ${weakness.description} (${t(`attackResults.${weakness.severity}`)})` },
       text(weakness.whyWeak),
       text(weakness.howOpponentAttacks, t('export.howOpponentAttacks')),
       text(weakness.improvedVersion, t('attackResults.improvedVersion')),
     ])),
-    ...section(t('attackResults.fallacies'), (result.fallaciesDetected ?? []).flatMap((fallacy) => [
-      { subheading: fallacy.name },
+    ...section(t('attackResults.fallacies'), all(result.fallaciesDetected).flatMap((fallacy) => [
+      subheading(fallacy.name),
       text(fallacy.location && `“${fallacy.location}”`),
       text(fallacy.explanation),
     ])),
-    ...section(t('attackResults.crossEx'), (result.crossExQuestions ?? []).flatMap((item, i) => [
+    ...section(t('attackResults.crossEx'), all(result.crossExQuestions).flatMap((item, i) => [
       { subheading: `${i + 1}. ${item.question}` },
       text(item.purpose, t('export.purpose')),
       text(item.expectedTrap, t('export.expectedTrap')),
@@ -136,13 +141,13 @@ export function brainstormDocument(result: BrainstormOutput, motion?: string): E
     return exportDocument('brainstorm', motion, [], section(t('brainstormResults.clarification'), [list(result.clarifyingQuestions)]));
   }
   return exportDocument('brainstorm', motion, [formatEuropeanDate(new Date())], [
-    ...section(t('brainstormResults.top5'), (result.topFive ?? []).flatMap((item) => [
+    ...section(t('brainstormResults.top5'), all(result.topFive).flatMap((item) => [
       { subheading: `${item.rank}. ${item.idea?.title ?? ''}` },
       text(item.idea?.description),
       text(item.whyTop, t('export.whyTop')),
     ])),
-    ...(result.mindmap ?? []).flatMap((category) => section(category.category, [list(category.items?.map(idea))])),
-    ...(result.buckets ?? []).flatMap((bucket) => section(bucket.name, [text(bucket.keyInsight), list(bucket.ideas?.map(idea))])),
+    ...all(result.mindmap).flatMap((category) => section(category.category, [list(all(category.items).map(idea))])),
+    ...all(result.buckets).flatMap((bucket) => section(bucket.name, [text(bucket.keyInsight), list(all(bucket.ideas).map(idea))])),
     ...section(t('brainstormResults.nextSteps'), [list(result.nextSteps)]),
     ...section(t('brainstormResults.warnings'), [list(result.warningsAndTradeoffs)]),
   ]);
@@ -151,7 +156,7 @@ export function brainstormDocument(result: BrainstormOutput, motion?: string): E
 /** Only verified evidence, as the result view shows it. */
 export function factoidsDocument(result: FactoidsOutput, motion?: string): ExportDocument {
   const t = i18n.t.bind(i18n);
-  const verified = (result.factoids ?? []).filter((factoid) => factoid.citation?.verified === 'verified');
+  const verified = all(result.factoids).filter((factoid) => factoid.citation?.verified === 'verified');
   return exportDocument('factoids', motion, [formatEuropeanDate(new Date())], [
     ...verified.flatMap((factoid) => section(factoid.shortClaim, [
       text(factoid.keyFigure, t('export.keyFigure')),
@@ -181,7 +186,7 @@ export function sparringDocument(session: SparringSession): ExportDocument {
       text(scorecard.verdict),
       text(scorecard.overallFeedback),
     ] : [text(t('export.sparringScorecardUnavailable'))]),
-    ...section(t('export.sparringCategories'), (scorecard?.categories ?? []).flatMap((category) => [
+    ...section(t('export.sparringCategories'), all(scorecard?.categories).flatMap((category) => [
       { subheading: `${t(`sparring.category.${category.name}`, category.name)}: ${t('export.sparringUser')} ${category.userScore}/25, ${t('export.sparringOpponent')} ${category.aiScore}/25` },
       text(category.feedback),
     ])),

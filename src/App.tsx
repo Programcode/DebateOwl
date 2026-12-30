@@ -24,6 +24,8 @@ import site from "@/config/site.json";
 import type { PrerenderedRoute } from "@/lib/seo/pages";
 import { PageLabelProvider, usePrivateRouteHead } from "@/lib/seo/use-page-head";
 import { RouteSkeleton, type RouteSkeletonVariant } from "@/components/loading/RouteSkeleton";
+import { MAIN_CONTENT_ID } from "@/components/layout/SkipLink";
+import { focusLandmark } from "@/components/layout/focus-landmark";
 import { useTranslation } from "react-i18next";
 import { COLLABORATION_URL } from "@/lib/workspace/collaboration-config";
 import { AUTH_CALLBACK_PATH } from "@/lib/auth-callback";
@@ -339,6 +341,9 @@ function ScrollToTopOnNavigate(): null {
     if (!changed || navigationType === "POP" || hash) return;
     // Instant: the page's own smooth scrolling would glide a new page up from the old position.
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    // Tab and screen readers go on from the new page, not from the link that opened it.
+    const main = document.getElementById(MAIN_CONTENT_ID);
+    if (main && !main.contains(document.activeElement)) focusLandmark(main);
   }, [pathname, hash, navigationType]);
   return null;
 }

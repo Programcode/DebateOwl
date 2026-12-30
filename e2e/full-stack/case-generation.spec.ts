@@ -110,6 +110,12 @@ test("regenerating a section of a reopened case keeps its speaker and updates th
   await page.goto("/app/history");
   await page.getByRole("button", { name: /^Open/ }).first().click();
   await expect(page.getByText("OLD reason one")).toBeVisible();
+  // Cancel leaves the section as it was and lets the student start again.
+  await page.route("**/functions/v1/ai", () => { /* never answers */ });
+  await page.getByRole("button", { name: "Regenerate Why we win" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("OLD reason one")).toBeVisible();
+  await page.unroute("**/functions/v1/ai");
   await page.getByRole("button", { name: "Regenerate Why we win" }).click();
 
   await expect(page.getByText("Only our side showed who actually gets to work")).toBeVisible({ timeout: 30_000 });

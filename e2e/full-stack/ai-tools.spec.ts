@@ -1,4 +1,4 @@
-import { admin, chooseForMotion, expect, expectResult, fake, MARK, providerCall, stackReady, startDebate, switchDebate, test } from "./stack";
+import { admin, chooseForMotion, debateControl, expect, expectResult, fake, MARK, providerCall, stackReady, startDebate, switchDebate, test } from "./stack";
 
 test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
@@ -126,4 +126,28 @@ test("a result that could not be saved is saved to the debate it was made in", a
   await expect(page.getByTestId("result-saved")).toBeVisible();
   expect((await admin.from("brainstorms").select("side,debates(motion)").eq("user_id", await user.userId())).data)
     .toEqual([{ side: "both", debates: { motion: "This House would ban homework" } }]);
+});
+
+test("a result whose debate was deleted can be saved again", async ({ signedIn: page, user }) => {
+  await startDebate(page, "This House would abolish zoos");
+  await page.goto("/app/brainstorm");
+  await page.getByRole("button", { name: "Start brainstorming" }).click();
+  await expectResult(page, `${MARK} idea 1`);
+  await expect(page.getByTestId("result-saved")).toBeVisible();
+  await startDebate(page, "This House would ban homework");
+  await page.getByRole("link", { name: "History" }).first().click();
+  await page.getByRole("combobox", { name: "Show work from" }).click();
+  await page.getByRole("option", { name: "This House would abolish zoos" }).click();
+  await page.getByTestId("history-item").getByRole("button", { name: /^Open/ }).click();
+  await expectResult(page, `${MARK} idea 1`);
+
+  await debateControl(page).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Switch debate" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete This House would abolish zoos" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Delete This House would abolish zoos" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("result-saved")).toBeVisible();
+  expect((await admin.from("brainstorms").select("debate_id").eq("user_id", await user.userId())).data).toEqual([{ debate_id: null }]);
 });

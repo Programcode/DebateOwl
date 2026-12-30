@@ -222,7 +222,7 @@ export interface SessionState {
   resultPlaces: Partial<Record<ToolResultKind, ResultPlace>>;
   setResultPlace: (kind: ToolResultKind, place: ResultPlace) => void;
   /** Notes the row a result went into, unless its page shows another one (another `place`) by then. */
-  resultSaved: (kind: ToolResultKind, place: ResultPlace | undefined, id: string) => void;
+  resultSaved: (kind: ToolResultKind, place: ResultPlace, id: string) => void;
   /** Puts a result on its tool's page, not saved yet. */
   showResult: <K extends keyof ToolResults>(kind: K, result: ToolResults[K], place: Omit<ResultPlace, 'id'>) => void;
   loadSavedResult: (kind: keyof ToolResults, id: string) => void;
@@ -353,6 +353,9 @@ async function loadMessages(): Promise<SupabaseMessageRow[] | null> {
 export const SERVER_LISTS = [
   'savedCases', 'savedAttacks', 'savedBrainstorms', 'savedFactoids', 'savedChats', 'savedFlowcharts', 'savedCrossfires', 'sourceLibrary',
 ] as const;
+
+const mapValues = <T extends object>(record: T, change: (value: NonNullable<T[keyof T]>) => T[keyof T]): T =>
+  Object.fromEntries(Object.entries(record).map(([key, value]) => [key, change(value)])) as T;
 
 function normalizeFolder(folder?: string | null) {
   const trimmed = folder?.trim();
@@ -1112,7 +1115,7 @@ export const useSessionStore = create<SessionState>()(
 
       setResultPlace: (kind, place) => set((state) => ({ resultPlaces: { ...state.resultPlaces, [kind]: place } })),
       resultSaved: (kind, place, id) => {
-        if (get().resultPlaces[kind] === place) get().setResultPlace(kind, { debateId: null, side: null, ...place, id });
+        if (get().resultPlaces[kind] === place) get().setResultPlace(kind, { ...place, id });
       },
       showResult: (kind, result, place) => set((state) => ({
         [`${kind}Result`]: result,
@@ -1262,6 +1265,11 @@ export const useSessionStore = create<SessionState>()(
         set((state) => ({
           [list]: (state[list] as Array<{ id: string; side?: DebateSide | null }>).map((item) =>
             item.id === id ? { ...item, debateId, ...(kind !== 'source' ? { side: side ?? item.side ?? null } : {}) } : item),
+          // What is still open on its page moves along, so its next save goes there too.
+          resultPlaces: mapValues(state.resultPlaces, (place) => place.id === id ? { ...place, debateId, side: side ?? place.side } : place),
+          ...(state.generateResultCaseId === id ? { generateResultDebateId: debateId } : {}),
+          ...(state.askChatId === id ? { askChatDebateId: debateId } : {}),
+          flowchartDrafts: mapValues(state.flowchartDrafts, (draft) => draft.saved?.id === id ? { ...draft, saved: { ...draft.saved, debateId } } : draft),
         }) as Partial<SessionState>);
         markDebateActivity(debateId);
       },
@@ -1427,12 +1435,13 @@ export const useSessionStore = create<SessionState>()(
         set(sessionWorkForAccount(userId));
       },
 
-      clearSession: () => set({
+      clearSession: () => set((state) => ({
         generateResult: null,
         attackResult: null,
         brainstormResult: null,
         factoidsResult: null,
-        resultPlaces: {},
+        // A finished Crossfire round stays on its page, so it also keeps its place.
+        resultPlaces: state.resultPlaces.crossfire ? { crossfire: state.resultPlaces.crossfire } : {},
         askMessages: [],
         askStreamingAssistant: null,
         askChatId: null,
@@ -1446,7 +1455,7 @@ export const useSessionStore = create<SessionState>()(
         attackForm: {},
         brainstormForm: {},
         factoidsForm: {},
-      }),
+      })),
     }),
     {
       name: 'debate-trainer-storage',
@@ -1575,6 +1584,9 @@ useDebateStore.subscribe((state, previous) => {
       savedCrossfires: keep(current.savedCrossfires),
       flowchartDrafts: Object.fromEntries(Object.entries(current.flowchartDrafts).filter(([scope]) => !removed.has(scope))),
       sourceLibrary: keep(current.sourceLibrary),
+      // A result still open on its page can be saved again, outside debates.
+      resultPlaces: mapValues(current.resultPlaces, (place) => place.debateId && removed.has(place.debateId) ? { id: null, debateId: null, side: null } : place),
+      ...(current.generateResultDebateId && removed.has(current.generateResultDebateId) ? { generateResultCaseId: null, generateResultDebateId: null } : {}),
     } : {}),
     ...(leftAskScope ? { askMessages: [], askStreamingAssistant: null, askLoading: false, askChatId: null, askChatDebateId: null, askPersistedCount: 0 } : {}),
   }));

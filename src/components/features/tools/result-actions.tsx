@@ -26,10 +26,12 @@ export function useSaveResult(kind: ToolResultKind, row: () => { input: unknown;
     if (!stored || busy.current) return;
     busy.current = true;
     setSaving(true);
-    const { recordResult, resultPlaces, resultSaved } = useSessionStore.getState();
-    const place = resultPlaces[kind];
+    const { recordResult, resultPlaces, resultSaved, setResultPlace } = useSessionStore.getState();
+    // A result from before places were kept gets one now, so a save that lands after another result took over is told apart.
+    const place = resultPlaces[kind] ?? { id: null, debateId: null, side: null };
+    if (!resultPlaces[kind]) setResultPlace(kind, place);
     try {
-      resultSaved(kind, place, await recordResult(kind, { title, ...stored, debateId: place?.debateId ?? null, side: place?.side ?? null }));
+      resultSaved(kind, place, await recordResult(kind, { title, ...stored, debateId: place.debateId, side: place.side }));
       if (!quiet) toastMessage({ title: t('resultActions.savedToHistory', 'Saved to history') });
     } catch (error) {
       console.error(`Failed to save ${kind}:`, error);

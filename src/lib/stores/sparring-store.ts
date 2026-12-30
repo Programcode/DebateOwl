@@ -21,7 +21,7 @@ import { captureProductEvent } from '@/lib/observability';
 import type { SpeechDelivery } from '@/lib/voice/delivery';
 import { useDebateStore } from './debate-store';
 import { useDebateContextStore } from './debate-context-store';
-import { resilientLocalStorage, resilientSetItem } from './resilient-local-storage';
+import { receiveSaved, resilientLocalStorage, resilientSetItem } from './resilient-local-storage';
 
 export type SparringPhase = 'round' | 'judging' | 'complete';
 
@@ -267,11 +267,20 @@ function parseSavedRows(value: unknown): SparringSession[] {
   });
 }
 
+const STORAGE_KEY = 'debate-sparring-storage';
+
 // Rounds from before January 2027 were kept per tab. Bring this tab's along once.
-if (typeof window !== 'undefined') {
-  const perTab = sessionStorage.getItem('debate-sparring-storage');
-  if (perTab !== null && localStorage.getItem('debate-sparring-storage') === null) resilientSetItem(localStorage, 'debate-sparring-storage', perTab);
-  sessionStorage.removeItem('debate-sparring-storage');
+try {
+  const keys = [STORAGE_KEY, `${STORAGE_KEY}:drafts`];
+  if (localStorage.getItem(STORAGE_KEY) === null) {
+    for (const key of keys) {
+      const perTab = sessionStorage.getItem(key);
+      if (perTab !== null) resilientSetItem(localStorage, key, perTab);
+    }
+  }
+  if (localStorage.getItem(STORAGE_KEY) !== null) keys.forEach((key) => sessionStorage.removeItem(key));
+} catch {
+  // This browser blocks storage, so there is nothing to bring.
 }
 
 export const useSparringStore = create<SparringStoreState>()(
@@ -494,7 +503,7 @@ export const useSparringStore = create<SparringStoreState>()(
       },
     }),
     {
-      name: 'debate-sparring-storage',
+      name: STORAGE_KEY,
       // A letter or a clock second changes only the round that is open, not the saved ones.
       storage: resilientLocalStorage(['currentSession'] satisfies Array<keyof PersistedSparringState>),
       version: 4,
@@ -525,3 +534,18 @@ useDebateStore.subscribe((state, previous) => {
       : current.currentSession,
   }));
 });
+
+// Tabs share one round. A tab that did not take in what another saved would later save its older copy over it.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (!event.key?.startsWith(STORAGE_KEY) || !event.newValue) return;
+    const { ownerUserId } = useSparringStore.getState();
+    try {
+      const saved = JSON.parse(event.newValue) as { state?: { ownerUserId?: string | null } };
+      if (!ownerUserId || saved.state?.ownerUserId !== ownerUserId) return;
+      receiveSaved(() => void useSparringStore.persist.rehydrate());
+    } catch (error) {
+      console.warn('[SparringStore] Could not take in a round from another tab:', error);
+    }
+  });
+}

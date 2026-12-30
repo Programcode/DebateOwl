@@ -18,6 +18,7 @@ interface GenerateResultsProps {
   result: GenerateOutput;
   discoveredSources?: DiscoveredSource[];
   onRegenerateSection?: (section: string) => void;
+  onCancelRegenerate?: () => void;
   /** The section being regenerated; the rest of the results stay on screen. */
   regeneratingSection?: string | null;
   onDiscuss?: () => void;
@@ -100,12 +101,13 @@ function LegacyList({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-export function GenerateResults({ result, discoveredSources, onRegenerateSection, regeneratingSection = null, onDiscuss, onSave, saved = false, onUndo, onImportFlowchart, onPracticeCrossfire }: GenerateResultsProps) {
+export function GenerateResults({ result, discoveredSources, onRegenerateSection, onCancelRegenerate, regeneratingSection = null, onDiscuss, onSave, saved = false, onUndo, onImportFlowchart, onPracticeCrossfire }: GenerateResultsProps) {
   const { t } = useTranslation();
   // Read-only views (a shared link) pass no handler, so the cards show no regenerate button.
   const regenerate = (section: string) => (onRegenerateSection ? () => onRegenerateSection(section) : undefined);
   const regenerateState = (section: string) => ({
     isLoading: regeneratingSection === section,
+    onCancelRegenerate,
     regenerateDisabled: regeneratingSection !== null,
   });
 
