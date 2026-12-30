@@ -173,7 +173,7 @@ export default function GeneratePage() {
     // One section at a time: each regeneration merges into the result it started from.
     const base = generateResult;
     setGenerateRegeneratingSection(section);
-    void generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId)
+    void generateCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, undefined, undefined, { section, current: base, discoveredSources })
       .then(async ({ result: next, discoveredSources: sources }) => {
         // Undo or a new generation replaced the case meanwhile; merging now would revert it.
         if (useSessionStore.getState().generateResult !== base) return;
