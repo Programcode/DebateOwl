@@ -20,6 +20,7 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { ListeningIndicator } from '@/components/features/voice/ListeningIndicator';
 import { useDebateMotionPrefill } from '@/components/features/debate/CurrentDebateStrip';
 import { useSessionStore } from '@/lib/stores/session-store';
+import { redrawnAlone } from '@/components/features/tools/redrawn-alone';
 import { MAX_MOTION_LENGTH, selectCurrentDebate, useDebateStore } from '@/lib/stores/debate-store';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
 import { ModelSelector } from '@/components/ModelSelector';
@@ -64,9 +65,10 @@ function OptionSelect<V extends string>({ id, labelId, value, onValueChange, opt
   );
 }
 
-export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: GenerateFormProps) {
+export const GenerateForm = redrawnAlone(function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: GenerateFormProps) {
   const { t } = useTranslation();
-  const { generateForm, setGenerateForm } = useSessionStore();
+  // Read, not followed: every letter changes the store, and following it would redraw the whole form.
+  const { generateForm, setGenerateForm } = useSessionStore.getState();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advancedOptionsRef = useRef<HTMLDivElement>(null);
 
@@ -122,7 +124,8 @@ export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: Gene
     }
   };
 
-  const currentValues = watch();
+  const [side, role, length, audience, tone] = watch(['side', 'role', 'length', 'audience', 'tone']);
+  const currentValues = { side, role, length, audience, tone };
 
   return (
     <Card className="border-primary/20">
@@ -311,4 +314,4 @@ export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: Gene
       </CardContent>
     </Card>
   );
-}
+});

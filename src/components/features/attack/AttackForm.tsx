@@ -20,6 +20,7 @@ import { AttackInputSchema, type AttackInput } from '@/lib/ai/schemas/attack';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 import { useSessionStore } from '@/lib/stores/session-store';
+import { redrawnAlone } from '@/components/features/tools/redrawn-alone';
 import { ModelSelector } from '@/components/ModelSelector';
 import { DebateContextControl } from '@/components/features/debate/DebateContextControl';
 import { requestSide } from '../../../../supabase/functions/_shared/debate-context';
@@ -31,9 +32,10 @@ interface AttackFormProps {
   isLoading: boolean;
 }
 
-export function AttackForm({ onSubmit, isLoading, debateContext = true }: AttackFormProps) {
+export const AttackForm = redrawnAlone(function AttackForm({ onSubmit, isLoading, debateContext = true }: AttackFormProps) {
   const { t } = useTranslation();
-  const { attackForm, setAttackForm } = useSessionStore();
+  // Read, not followed: every letter changes the store, and following it would redraw the whole form.
+  const { attackForm, setAttackForm } = useSessionStore.getState();
   const [optionsOpen, setOptionsOpen] = useState(false);
   const advancedOptionsRef = useRef<HTMLDivElement>(null);
 
@@ -60,7 +62,8 @@ export function AttackForm({ onSubmit, isLoading, debateContext = true }: Attack
     return () => subscription.unsubscribe();
   }, [watch, setAttackForm]);
 
-  const currentValues = watch();
+  const [aggressiveness, judgeParadigm, detectFallacies, analyzeWeighing] = watch(['aggressiveness', 'judgeParadigm', 'detectFallacies', 'analyzeWeighing']);
+  const currentValues = { aggressiveness, judgeParadigm, detectFallacies, analyzeWeighing };
 
   return (
     <Card className="border-destructive/20">
@@ -203,4 +206,4 @@ export function AttackForm({ onSubmit, isLoading, debateContext = true }: Attack
       </CardContent>
     </Card>
   );
-}
+});

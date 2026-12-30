@@ -20,6 +20,7 @@ import { FactoidsInputSchema, type FactoidsInput } from '@/lib/ai/schemas/factoi
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 import { useSessionStore } from '@/lib/stores/session-store';
+import { redrawnAlone } from '@/components/features/tools/redrawn-alone';
 import { useEffect } from 'react';
 import { ModelSelector } from '@/components/ModelSelector';
 import { DebateContextControl } from '@/components/features/debate/DebateContextControl';
@@ -32,9 +33,10 @@ interface FactoidsFormProps {
   isLoading: boolean;
 }
 
-export function FactoidsForm({ onSubmit, isLoading, debateContext = true }: FactoidsFormProps) {
+export const FactoidsForm = redrawnAlone(function FactoidsForm({ onSubmit, isLoading, debateContext = true }: FactoidsFormProps) {
   const { t } = useTranslation();
-  const { factoidsForm, setFactoidsForm } = useSessionStore();
+  // Read, not followed: every letter changes the store, and following it would redraw the whole form.
+  const { factoidsForm, setFactoidsForm } = useSessionStore.getState();
 
   // The schema coerces and defaults fields, so the form's input type differs from what submit receives.
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<z.input<typeof FactoidsInputSchema>, unknown, FactoidsInput>({
@@ -58,8 +60,9 @@ export function FactoidsForm({ onSubmit, isLoading, debateContext = true }: Fact
     return () => subscription.unsubscribe();
   }, [watch, setFactoidsForm]);
 
-  const currentValues = watch();
-  const sourceCount = Number(currentValues.sourceCount) || 5;
+  const [direction, sourceType, chosenCount] = watch(['direction', 'sourceType', 'sourceCount']);
+  const currentValues = { direction, sourceType };
+  const sourceCount = Number(chosenCount) || 5;
 
   return (
     <Card className="border-secondary/30">
@@ -186,4 +189,4 @@ export function FactoidsForm({ onSubmit, isLoading, debateContext = true }: Fact
       </CardContent>
     </Card>
   );
-}
+});
