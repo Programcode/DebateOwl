@@ -13,6 +13,8 @@ export interface LiveGeneration {
   onDraft: (draft: Record<string, unknown>) => void;
   /** A step that writes nothing yet started, such as web research. */
   onPhase?: (phase: LivePhase) => void;
+  /** The web pages the answer is being written from, unchecked. Arrives before any text. */
+  onSources?: (sources: unknown) => void;
 }
 
 const DRAFT_INTERVAL_MS = 50;
@@ -164,6 +166,8 @@ export async function readLiveResponse<T>(
         // cannot arrive after it and look like writing again.
         showDraft();
         live.onPhase?.(payload.phase);
+      } else if (event === 'sources') {
+        live.onSources?.(payload.sources);
       } else if (event === 'result') {
         // A result that is not the {status, body} the function sends was
         // damaged on the way; the stored copy may still be read.

@@ -87,13 +87,14 @@ export function LiveToolRun({
     );
   }
   // The owl looks things up while researching or checking sources, and has an idea before it writes.
-  if (sections.length === 0) {
+  const sources = live.sources ?? [];
+  if (sections.length === 0 && sources.length === 0) {
     return <ToolRunStatus label={status} onCancel={onCancel} pose={pose ?? (live.phase === 'research' || live.phase === 'checking' ? 'skeptical' : 'idea')} />;
   }
 
   const lastSection = sections.length - 1;
-  const lastBlock = sections[lastSection].blocks.length - 1;
-  const writing = live.phase === 'writing';
+  const lastBlock = (sections[lastSection]?.blocks.length ?? 0) - 1;
+  const writing = live.phase === 'writing' && sections.length > 0;
   return (
     <div data-testid="live-draft" className="space-y-4" aria-busy="true">
       <div className="flex items-center gap-3 rounded-lg border-2 border-brand-tint-border bg-brand-tint px-3 py-2.5">
@@ -109,6 +110,18 @@ export function LiveToolRun({
           </Button>
         )}
       </div>
+      {sources.length > 0 && (
+        <ul className="space-y-2 px-1 text-sm motion-safe:animate-in fade-in-0 duration-300" aria-label={t('tools.researchedSources', { total: sources.length, defaultValue: 'Researched sources ({{total}})' })}>
+          {sources.map((source) => (
+            <li key={source.url}>
+              <a href={source.url} target="_blank" rel="noopener noreferrer" className="flex items-baseline gap-2 hover:underline">
+                <span className="truncate font-medium text-foreground">{source.title}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{new URL(source.url).hostname.replace(/^www\./, '')}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       {sections.map((section, sectionIndex) => (
         <section key={section.id} className="space-y-3 rounded-lg border-2 border-border bg-card p-4 motion-safe:animate-in fade-in-0 slide-in-from-bottom-1 duration-300 sm:p-5" aria-label={section.title}>
           <h3 className="text-base font-extrabold text-heading">{section.title}</h3>

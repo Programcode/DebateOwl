@@ -3,7 +3,8 @@ import { Owl, type OwlPose } from '@/components/brand/Owl';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, X } from 'lucide-react';
 import { Button, ThinkingDots } from '@/components/ui/button';
-import type { LiveGeneration, LivePhase } from '@/lib/ai/client';
+import type { DiscoveredSource, LiveGeneration, LivePhase } from '@/lib/ai/client';
+import { parseDiscoveredSources } from '@/lib/ai/sources';
 import { activeDebateId, useDebateStore } from '@/lib/stores/debate-store';
 import { useSessionStore } from '@/lib/stores/session-store';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
@@ -31,6 +32,8 @@ const controllers = new Map<string, AbortController>();
 export interface LiveRunState {
   phase?: LivePhase;
   draft?: Record<string, unknown>;
+  /** The web pages the answer is being written from. */
+  sources?: DiscoveredSource[];
   /** The debate open when the run started, null for one-off work. */
   startedIn?: string | null;
 }
@@ -111,6 +114,9 @@ export function useToolRun(tool: string) {
       },
       onPhase: (phase) => {
         if (current()) setLiveState(tool, { ...liveStates.get(tool), phase });
+      },
+      onSources: (sources) => {
+        if (current()) setLiveState(tool, { ...liveStates.get(tool), sources: parseDiscoveredSources(sources) });
       },
     };
   }, [tool]);

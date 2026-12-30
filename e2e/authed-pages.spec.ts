@@ -61,4 +61,48 @@ test.describe('authed pages', { tag: '@smoke' }, () => {
     await reopened.goto('/app/generate');
     await expect(motion(reopened)).toHaveValue('This House would ban homework');
   });
+
+  test('the chosen sources show while the answer is still being written', async ({ page }) => {
+    // The server's events arrive only as the test sends them.
+    await page.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (!url.endsWith('/functions/v1/ai')) return original(input, init);
+        const encoder = new TextEncoder();
+        return new Response(new ReadableStream({
+          start(controller) {
+            Object.assign(window, { serverSends: (event: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)) });
+          },
+        }), { headers: { 'content-type': 'text/event-stream' } });
+      };
+    });
+    const send = (event: string, data: unknown) => page.evaluate(([name, value]) => (window as unknown as { serverSends: (event: unknown, data: unknown) => void }).serverSends(name, value), [event, data]);
+    await page.goto('/app/brainstorm');
+    await page.locator('#motion').fill('Schools should offer free lunches');
+    await page.locator('form button[type=submit]').click();
+    await page.waitForFunction(() => 'serverSends' in window);
+    await send('phase', { phase: 'research' });
+    await expect(page.getByText('Researching sources…')).toBeVisible();
+
+    await send('sources', { sources: [
+      { title: 'Lunch and learning', url: 'https://www.example.edu/lunch' },
+      { title: 'Not a page', url: 'javascript:alert(1)' },
+    ] });
+    // An event this version does not know changes nothing.
+    await send('something-new', { sources: [] });
+    const link = page.getByRole('link', { name: /Lunch and learning/ });
+    await expect(link).toHaveAttribute('href', 'https://www.example.edu/lunch');
+    await expect(link).toContainText('example.edu');
+    await expect(page.getByText('Not a page')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+
+    // The answer starts below the list, which stays where it was.
+    await send('phase', { phase: 'writing' });
+    const top = async () => (await link.evaluate((element) => element.getBoundingClientRect().top - document.querySelector('[data-testid=live-draft]')!.getBoundingClientRect().top));
+    const before = await top();
+    await send('delta', { text: '{"clarifyingQuestions":["Meals help students focus."' });
+    await expect(page.getByText('Meals help students focus.')).toBeVisible();
+    expect(await top()).toBe(before);
+  });
 });
