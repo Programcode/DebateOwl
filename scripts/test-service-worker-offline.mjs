@@ -7,6 +7,9 @@ import { chromium } from '@playwright/test';
 const ROOT = process.cwd();
 const SERVER_TIMEOUT_MS = 30_000;
 const CONTENT_TIMEOUT_MS = 15_000;
+// Chromium reports the machine's own input devices, and the app only prefetches on
+// hover when there is a mouse. A cloud machine may have none, so always report one.
+const REPORT_A_MOUSE = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4';
 const V2_WORKER = `
 const CACHE = 'debate-lab-v2-shell';
 self.addEventListener('install', (event) => {
@@ -90,11 +93,13 @@ async function cachePaths(page) {
 /**
  * Polls an async check in the page until it is true. page.waitForFunction
  * treats the Promise an async function returns as truthy and passes at once.
+ * An action given as `repeat` runs before every check.
  */
-async function waitFor(page, check, arg, label) {
+async function waitFor(page, check, arg, label, repeat) {
   const started = Date.now();
   while (Date.now() - started < CONTENT_TIMEOUT_MS) {
     try {
+      await repeat?.();
       if (await page.evaluate(check, arg)) return;
     } catch {
       // A navigation replaced the page mid-check; try again.
@@ -141,7 +146,7 @@ async function main() {
 
   try {
     await waitForServer(origin);
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, args: [REPORT_A_MOUSE] });
     const createContext = async () => {
       const nextContext = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 1280, height: 800 } });
       await nextContext.addInitScript((session) => {
@@ -297,13 +302,14 @@ async function main() {
     await prefetchedPage.goto(`${origin}/app`, { waitUntil: 'load' });
     await homeHeading(prefetchedPage).waitFor({ timeout: CONTENT_TIMEOUT_MS });
     const attackLink = prefetchedPage.locator('main [data-tour="mode-attack"]');
-    await attackLink.hover();
+    // The links can still slide away from under the mouse while the page settles,
+    // which cancels the prefetch, so hover again until it has happened.
     await waitFor(prefetchedPage, async (path) => {
       const urls = (await Promise.all((await caches.keys()).map(async (key) =>
         (await (await caches.open(key)).keys()).map((request) => new URL(request.url).pathname)
       ))).flat();
       return urls.includes(path);
-    }, attackPath, 'the hovered Attack chunk to be cached');
+    }, attackPath, 'the hovered Attack chunk to be cached', () => attackLink.hover({ timeout: 1_000 }));
     await prefetchedPage.waitForTimeout(500);
     await context.setOffline(true);
     await attackLink.click();

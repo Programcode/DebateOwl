@@ -1,3 +1,4 @@
+import { receiveSaved, withoutOlderDrafts } from '@/lib/stores/resilient-local-storage';
 import { useEffect } from 'react';
 import { useSessionStore, type SessionState } from '@/lib/stores/session-store';
 
@@ -19,11 +20,14 @@ export function persistedSessionFromStorage(newValue: string, currentOwner: stri
 export function useSessionStorageSync() {
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
-      if (event.key !== SESSION_STORAGE_KEY || !event.newValue) return;
+      // The store's own key, or the small one that holds form text between full saves.
+      if (!event.key?.startsWith(SESSION_STORAGE_KEY) || !event.newValue) return;
+      // Already replaced by a newer save, which has its own event.
+      if (localStorage.getItem(event.key) !== event.newValue) return;
 
       try {
         const next = persistedSessionFromStorage(event.newValue, useSessionStore.getState().ownerUserId);
-        if (next) useSessionStore.setState(next);
+        if (next) receiveSaved(() => useSessionStore.setState(event.key === SESSION_STORAGE_KEY ? withoutOlderDrafts(SESSION_STORAGE_KEY, next) : next));
       } catch (error) {
         console.warn('[SessionStore] Failed to sync persisted state from another tab:', error);
       }

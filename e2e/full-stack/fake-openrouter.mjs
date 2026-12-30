@@ -132,6 +132,11 @@ const casePart = (user) => {
   return { opening: all.opening, caseStructure: all.caseStructure, closingLine: all.closingLine, contentions: own, sources: all.sources };
 };
 
+// An opening or a closing line on its own (supabase/functions/ai/case-section.ts).
+const caseSection = (user) => user.includes('{"closingLine"')
+  ? { closingLine: `${MARK} new closing line` }
+  : { opening: { hook: `${MARK} new hook: the last bus leaves half empty.` }, caseStructure: { thesis: `${MARK} new roadmap for the same arguments` } };
+
 // The role decides the shape, as the real prompt asks: the Introductor may
 // define an unclear term, R2 backs up the team's arguments and then answers
 // theirs, and the Conclusor brings reasons why we win. Neither R2 nor the
@@ -311,6 +316,7 @@ const routes = [
   ["generate", "Generate a tournament-ready debate case", (user) => generate(user)],
   ["generate", "You plan debate cases for school debaters", casePlan],
   ["generate", "You write one part of a school debate case", casePart],
+  ["generate", "asked for a different version of one section", caseSection],
   ["attack", "Analyze the opponent's case clearly", attack],
   ["brainstorm", "Brainstorm arguments like experienced competitive debaters", brainstorm],
   ["factoids", "You are a debate research specialist", factoids],

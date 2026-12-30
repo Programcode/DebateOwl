@@ -37,7 +37,7 @@ const KIND_LABELS: Record<DebateContextOutputKind, string> = {
   sparring: "sparring round",
 };
 
-const STRUCTURE_TAG = /<(\/?)(current-debate|motion|prepared-side|settings|student-instructions|saved-result|source)\b/gi;
+const STRUCTURE_TAG = /<(\/?)(current-debate|motion|prepared-side|settings|student-instructions|saved-result|source|current-case)\b/gi;
 
 /** Stops stored text from closing or opening the blocks that delimit it. */
 export function neutralizeStructureTags(value: string): string {

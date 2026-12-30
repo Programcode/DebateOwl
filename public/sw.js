@@ -17,7 +17,7 @@ const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 
-// Unhashed files, fetched past the HTTP cache on every install. The two HTML
+// Unhashed files, checked with the server on every install. The two HTML
 // documents are required; an install that cannot store them fails and retries.
 const REQUIRED_DOCUMENTS = ['/', '/app-shell.html'];
 const APP_SHELL = [
@@ -75,7 +75,7 @@ self.addEventListener('install', (event) => {
       ...REQUIRED_DOCUMENTS.map((url) => store(cache, url, { cache: 'reload' })),
       ...BUILD.assets.map((url) => store(cache, url)),
     ]);
-    await Promise.allSettled(APP_SHELL.map((url) => store(cache, url, { cache: 'reload' })));
+    await Promise.allSettled(APP_SHELL.map((url) => store(cache, url, { cache: 'no-cache' })));
   })());
 });
 
@@ -111,8 +111,8 @@ async function cacheFirst(request) {
   try {
     const response = await fetch(request);
     if (response.ok && !htmlMislabeledAsAsset(response, request)) {
-      const cache = await caches.open(RUNTIME_CACHE);
-      await cache.put(request, response.clone());
+      // A full storage must not turn a file that arrived into the 504 below.
+      await caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, response.clone())).catch(() => undefined);
     }
     return response;
   } catch {
