@@ -231,7 +231,8 @@
     "discuss": "Discutir",
     "retry": "Reintentar",
     "undo": "Deshacer",
-    "notAvailable": "N/D"
+    "notAvailable": "N/D",
+    "moreOptions": "Más opciones"
   },
   "aiClient": {
     "inputShortened": "La entrada se acortó",
@@ -1061,7 +1062,6 @@
     "roleR1": "R1 - Refutación/Arg (6 min)",
     "roleR2": "R2 - Refutación/Construcción (6 min)",
     "roleConc": "Conclusor (3 min)",
-    "moreOptions": "Más opciones",
     "length": "Extensión del caso",
     "lengthBrief": "Breve",
     "lengthStandard": "Estándar",
@@ -1135,8 +1135,6 @@
   "attackForm": {
     "argument": "Tu argumento",
     "argumentPlaceholder": "Pega tu caso o argumento de debate aquí...",
-    "options": "Opciones",
-    "moreOptions": "Más opciones",
     "intensity": "Intensidad del ataque",
     "intensityMild": "Leve (constructivo)",
     "intensityModerate": "Moderado (equilibrado)",

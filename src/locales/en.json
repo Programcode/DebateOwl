@@ -231,7 +231,8 @@
     "discuss": "Discuss",
     "retry": "Retry",
     "undo": "Undo",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "moreOptions": "More options"
   },
   "aiClient": {
     "inputShortened": "Input was shortened",
@@ -1061,7 +1062,6 @@
     "roleR1": "R1 - Rebuttal/Arg (6 min)",
     "roleR2": "R2 - Rebuttal/Build (6 min)",
     "roleConc": "Conclusor (3 min)",
-    "moreOptions": "More options",
     "length": "Case length",
     "lengthBrief": "Brief",
     "lengthStandard": "Standard",
@@ -1135,8 +1135,6 @@
   "attackForm": {
     "argument": "Your argument",
     "argumentPlaceholder": "Paste your debate case or argument here...",
-    "options": "Options",
-    "moreOptions": "More options",
     "intensity": "Attack intensity",
     "intensityMild": "Mild (constructive)",
     "intensityModerate": "Moderate (balanced)",
