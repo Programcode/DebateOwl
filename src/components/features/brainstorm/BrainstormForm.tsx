@@ -62,7 +62,7 @@ export const BrainstormForm = redrawnAlone(function BrainstormForm({ onSubmit, i
   const currentValues = { side, outputMode };
 
   return (
-    <Card className="border-amber-500/20">
+    <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Motion Input */}

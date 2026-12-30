@@ -472,7 +472,7 @@ export default function AskPage() {
   return (
     <div className="container px-4 py-8 max-md:flex max-md:h-[max(27rem,calc(100dvh-var(--app-main-top,7.25rem)-var(--phone-tab-reserve,4.5rem)))] max-md:flex-col max-md:py-3">
       <WorkspaceToolScope context={workspace.context} />
-      <div className="mx-auto w-full max-w-5xl max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
+      <div className="mx-auto w-full max-w-6xl max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
         <PageHeader className="max-md:mb-2" title={t('nav.ask')} meta={<DailyUsage />} />
         {/* A phone's header already names the debate, and the chat needs the room. */}
         <div className={oneOff ? undefined : 'max-md:hidden'}>

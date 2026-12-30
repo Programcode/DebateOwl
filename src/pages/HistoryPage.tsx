@@ -135,7 +135,7 @@ export default function HistoryPage() {
 
   return (
     <div className="container py-8 px-4">
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         <PageHeader title={t('historyPage.title')} />
         <Select value={scope} onValueChange={setScopeChoice}>
           <SelectTrigger className="w-full" aria-label={t('debate.historyScope')}>

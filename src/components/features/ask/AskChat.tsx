@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
 import { useToast } from '@/hooks/use-toast';
 import { validateSingleFile, MAX_FILE_COUNT, MAX_FILE_SIZE } from '@/lib/validation/file';
-import { formatDecimal, formatEuropeanDate, formatEuropeanTime } from '@/lib/date-format';
+import { formatEuropeanDate, formatEuropeanTime } from '@/lib/date-format';
 import { useElapsedSeconds } from '@/components/features/tools/tool-run';
 import { ModelSelector } from '@/components/ModelSelector';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -276,14 +276,6 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
             try {
               const parts: string[] = [];
               if (message.timestamp) parts.push(formatEuropeanTime(message.timestamp));
-              if (message.role === 'assistant' && message.output?.model) {
-                parts.push(message.output.model);
-              } else if (message.role === 'assistant' && message.output?.provider) {
-                parts.push(message.output.provider);
-              }
-              if (message.role === 'assistant' && message.output?.durationMs) {
-                parts.push(t('askChat.elapsed', { seconds: formatDecimal(message.output.durationMs / 1000, 1) }));
-              }
               return parts.join(' • ');
             } catch (e) {
               return '';

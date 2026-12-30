@@ -7,13 +7,15 @@ import { PageHeader } from '@/components/layout/PageHeader';
 export default function TimerPage() {
   const { t } = useTranslation();
   return (
-    <div className="container max-w-4xl px-4 py-8">
-      <PageHeader title={<span className="inline-flex items-center gap-3"><Owl pose="timekeeper" size={60} priority className="-my-3" />{t('timer.title')}</span>} />
-      <DebateTimer
-        storageKey="debatelab-app-timer-v1"
-        variant="app"
-        footer={(session, setChoice) => <CustomFormatEditor key={session.choice.id} choice={session.choice} onApply={setChoice} />}
-      />
+    <div className="container px-4 py-8">
+      <div className="mx-auto max-w-6xl">
+        <PageHeader title={<span className="inline-flex items-center gap-3"><Owl pose="timekeeper" size={60} priority className="-my-3" />{t('timer.title')}</span>} />
+        <DebateTimer
+          storageKey="debatelab-app-timer-v1"
+          variant="app"
+          footer={(session, setChoice) => <CustomFormatEditor key={session.choice.id} choice={session.choice} onApply={setChoice} />}
+        />
+      </div>
     </div>
   );
 }

@@ -233,7 +233,7 @@ function CustomNode({ data }: { data: FlowNodeData }) {
             <Handle type="target" position={Position.Top} className={HANDLE_CLASS} />
             <div className="flex items-center gap-2 mb-1">
                 {nodeIcons[data.type]}
-                <Badge variant="secondary" className="text-xs uppercase border-current bg-transparent text-inherit hover:bg-transparent">
+                <Badge variant="secondary" className="text-xs border-current bg-transparent text-inherit hover:bg-transparent">
                     {t(typeLabelKey)}
                 </Badge>
             </div>
@@ -686,6 +686,7 @@ export default function FlowchartPage() {
         <div className="container space-y-6 px-4 py-8">
             <WorkspaceToolScope context={workspace.context} />
             <PageHeader className="mb-0" title={t('flowchart.title')} />
+            <CurrentDebateStrip hidden={Boolean(workspace.context)} className="mb-0" />
             <Card>
                 <CardHeader className="pb-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -909,7 +910,6 @@ export default function FlowchartPage() {
                             )}
                         </div>
                     </div>
-                    <CurrentDebateStrip hidden={Boolean(workspace.context)} className="mt-3" />
                 </CardHeader>
                 <CardContent className="p-0">
                     {/* Stats Bar */}
@@ -1019,37 +1019,6 @@ export default function FlowchartPage() {
                 </CardContent>
             </Card>
 
-
-            {/* Legend */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-sm">{t('flowchart.legend')}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex flex-wrap gap-4 text-sm">
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-primary" />
-                            <span>{t('flowchart.legendThesis')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-emerald-700" />
-                            <span>{t('flowchart.legendArgument')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-red-700" />
-                            <span>{t('flowchart.legendAttack')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-blue-700" />
-                            <span>{t('flowchart.legendRebuttal')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="h-4 w-4 rounded bg-amber-700" />
-                            <span>{t('flowchart.legendDropped')}</span>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
         </div>
     );
 }

@@ -79,6 +79,7 @@ import { useVoiceAvailability } from '@/lib/voice/availability';
 import { combineDelivery, measureDelivery } from '@/lib/voice/delivery';
 import { opponentVoice } from '@/lib/voice/opponent-voice';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { DailyUsage, SessionCostNote, SubscriptionErrorModals } from '@/components/features/subscription';
 import { useSessionQuota } from '@/hooks/use-session-quota';
 
@@ -684,14 +685,8 @@ export default function CrossfirePage() {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
-        <div className="mx-auto max-w-5xl space-y-6">
-          <header className="max-w-2xl">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Flame className="h-5 w-5" />
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight">{t('crossfire.title')}</h1>
-            <DailyUsage className="mt-1" />
-          </header>
+        <div className="mx-auto max-w-6xl space-y-6">
+          <PageHeader className="mb-0" title={t('crossfire.title')} meta={<DailyUsage />} />
           <CurrentDebateStrip hidden={Boolean(workspace.context)} />
           {debateGate.dialog}
           <SubscriptionErrorModals subError={subError} />
@@ -913,7 +908,7 @@ export default function CrossfirePage() {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
-        <div className="mx-auto max-w-5xl space-y-10">
+        <div className="mx-auto max-w-6xl space-y-10">
           <CrossfireDebriefView
             debrief={state.debrief}
             turns={state.turns}
@@ -933,7 +928,7 @@ export default function CrossfirePage() {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8')}>
         <WorkspaceToolScope context={workspace.context} />
-        <div className="mx-auto max-w-4xl space-y-6">
+        <div className="mx-auto max-w-6xl space-y-6">
           <Transcript turns={state.turns} />
           {state.requestStatus === 'pending' && debriefSections.length > 0 ? (
             <LiveToolRun label={t('crossfire.debriefLoading')} live={liveDebrief} sections={debriefSections} />
@@ -980,14 +975,14 @@ export default function CrossfirePage() {
   return (
     <div className={cn(stateMotionClass, 'container px-4 py-6 md:py-8')}>
       <WorkspaceToolScope context={workspace.context} />
-      <div className="mx-auto max-w-5xl space-y-5">
+      <div className="mx-auto max-w-6xl space-y-5">
         <header className="flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Badge variant="outline">{state.config.mode === 'question-ai' ? t('crossfire.modeQuestionAi') : t('crossfire.modeAiQuestionsUser')}</Badge>
               <Badge variant="secondary">{t(`crossfire.style${state.config.style[0].toUpperCase()}${state.config.style.slice(1)}`)}</Badge>
             </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight">{t('crossfire.title')}</h1>
+            <h1 className="mt-3 font-display text-2xl font-[600] tracking-[-0.015em] text-heading">{t('crossfire.title')}</h1>
             <p className="mt-1 max-w-3xl wrap-break-word text-sm text-muted-foreground">{state.config.resolution}</p>
           </div>
           <div className="flex items-center gap-3">
