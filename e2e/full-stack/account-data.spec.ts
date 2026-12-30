@@ -114,3 +114,15 @@ test("a saved flowchart is stored on the account", async ({ signedIn: page, user
   const { data } = await admin.from("flowcharts").select("title").eq("user_id", await user.userId());
   expect(data?.map((row) => row.title)).toEqual([title]);
 });
+
+test("a link that cannot be imported is explained in the student's language", async ({ signedIn: page }) => {
+  await startDebate(page, "This House would ban homework");
+  await page.route("**/functions/v1/import-source", (route) => route.fulfill({ status: 422, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: JSON.stringify({ error: "This page did not contain enough readable text to import." }) }));
+  await page.goto("/app/library");
+  await page.getByRole("button", { name: "Language" }).click();
+  await page.getByRole("menuitemradio", { name: "Magyar" }).or(page.getByRole("menuitem", { name: "Magyar" })).click();
+  await page.getByRole("button", { name: "Forrás hozzáadása" }).click();
+  await page.getByPlaceholder("https://example.com/cikk").fill("https://example.org/story");
+  await page.getByRole("button", { name: "URL importálása" }).click();
+  await expect(page.getByText("Ezen az oldalon túl kevés olvasható szöveg van. Illeszd be a szöveget kézzel.").first()).toBeVisible();
+});

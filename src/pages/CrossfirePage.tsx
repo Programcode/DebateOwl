@@ -186,8 +186,8 @@ function classifyError(error: unknown): {
   kind: 'timeout' | 'response' | 'request';
   message: string;
 } {
-  if (isTimeoutError(error)) return { kind: 'timeout', message: error.message };
-  if (error instanceof AIResponseError) return { kind: 'response', message: error.message };
+  if (isTimeoutError(error)) return { kind: 'timeout', message: getUserFacingAIError(error) };
+  if (error instanceof AIResponseError) return { kind: 'response', message: getUserFacingAIError(error) };
   return { kind: 'request', message: getUserFacingAIError(error) };
 }
 

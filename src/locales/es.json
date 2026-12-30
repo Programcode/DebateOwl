@@ -1566,6 +1566,13 @@
     "crossfireNoDebrief": "Esta ronda no tiene análisis."
   },
   "libraryPage": {
+    "importError": {
+      "tooSlow": "La página tardó demasiado en responder. Inténtalo de nuevo o pega su texto.",
+      "notText": "Desde un enlace solo se pueden importar páginas web y texto. Si es un PDF, descárgalo e importa el archivo.",
+      "tooShort": "Esta página tiene muy poco texto legible. Pega el texto tú mismo.",
+      "dailyLimit": "Hoy ya has importado todos los enlaces posibles. Pega el texto o inténtalo mañana.",
+      "refused": "El sitio web no nos dejó leer esta página. Pega su texto."
+    },
     "title": "Biblioteca",
     "addSource": "Añadir fuente",
     "cancel": "Cancelar",
@@ -2195,6 +2202,8 @@
     "usageExplanation_other": "Usada en {{count}} casos guardados. Importancia: {{importance}}. Fuerza de la evidencia: {{strength}}."
   },
   "debate": {
+    "noDebates": "Aún no tienes debates.",
+    "loadFailed": "No se pudieron cargar tus debates.",
     "motion": "Moción",
     "motionPlaceholder": "Esta Casa haría…",
     "motionRequired": "Escribe la moción que estás preparando.",
@@ -2259,7 +2268,7 @@
     "outsideDebates": "Trabajo puntual y sin clasificar",
     "unsortedDesc": "Estos resultados no están en ningún debate. Nada se mueve hasta que lo confirmes.",
     "unsortedEmpty": "Nada fuera de tus debates",
-    "unsortedEmptyDesc": "Aquí aparecen los resultados puntuales y el trabajo antiguo sin clasificar.",
+    "unsortedEmptyDesc": "Aquí aparecen los resultados puntuales que guardas y el trabajo antiguo sin debate.",
     "attachTo": "Añadir al debate",
     "chooseDebate": "Elige un debate",
     "attachConfirm": "Añadir al debate",
@@ -2410,11 +2419,13 @@
     }
   },
   "aiErrors": {
+    "rateLimited": "Demasiadas solicitudes a la vez. Espera un minuto e inténtalo de nuevo.",
+    "timeout": "Tardó demasiado. Inténtalo de nuevo.",
     "genericProvider": "El proveedor de IA",
     "unavailable": "{{provider}} no está disponible por ahora. Inténtalo de nuevo en un minuto.",
     "unexpectedProvider": "El proveedor de IA devolvió un error inesperado. Inténtalo de nuevo en un minuto.",
-    "invalidOutput": "La respuesta de la IA llegó con un formato incorrecto. Inténtalo de nuevo.",
-    "unexpected": "Se produjo un error inesperado",
+    "invalidOutput": "La respuesta llegó incompleta. Inténtalo de nuevo.",
+    "unexpected": "Algo salió mal. Inténtalo de nuevo.",
     "offline": "Comprueba tu conexión e inténtalo de nuevo.",
     "notCharged": "No se te ha cobrado esta solicitud.",
     "signInAgain": "Vuelve a iniciar sesión"
@@ -2526,7 +2537,6 @@
     "messageTooLarge": "El mensaje es demasiado largo. Acórtalo antes de enviarlo.",
     "usageCheckFailed": "No se pudo comprobar tu cuota. Inténtalo de nuevo.",
     "accessCheckFailed": "No se pudo comprobar el acceso de tu cuenta. Inténtalo de nuevo.",
-    "aiService": "Error del servicio de IA: {{message}}. Inténtalo de nuevo.",
     "portalFailed": "No se pudo abrir el portal de facturación. Inténtalo de nuevo.",
     "alreadySubscribed": "Ya tienes una suscripción. Gestiónala desde Ajustes.",
     "promoExpired": "Este código promocional ha caducado",

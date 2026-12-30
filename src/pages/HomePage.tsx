@@ -9,7 +9,7 @@ import { Owl } from '@/components/brand/Owl';
 import { PRACTICE_TOOLS, PREPARE_TOOLS, ToolLink, UTILITY_TOOLS, type Tool } from '@/components/features/tools/tool-links';
 import { formatRelativeDate } from '@/lib/date-format';
 import { useCurrentDebate, useDebateStore } from '@/lib/stores/debate-store';
-import { debateCountsLabel, useDebateCounts } from '@/components/features/debate/CurrentDebateStrip';
+import { debateCountsLabel, DebateLoadState, useDebateCounts, useDebateLoad } from '@/components/features/debate/CurrentDebateStrip';
 
 function ToolGroup({ title, tools }: { title: string; tools: readonly Tool[] }) {
   return (
@@ -29,10 +29,10 @@ function CurrentDebateSummary({ t }: { t: TFunction }) {
   const openDialog = useDebateStore((state) => state.openDialog);
   const oneOff = useDebateStore((state) => state.oneOff);
   // Until the server answers, an empty list means "not loaded yet", not "no debate".
-  const loading = useDebateStore((state) => !state.hydrated && !state.loadFailed);
+  const load = useDebateLoad();
   const counts = useDebateCounts(debate?.id);
 
-  if (!debate && loading) {
+  if (!debate && load === 'loading') {
     return (
       <Card className="mb-6 border-border/70 bg-card/60" data-testid="home-current-debate-loading" data-tour="current-debate" aria-busy="true">
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -44,6 +44,14 @@ function CurrentDebateSummary({ t }: { t: TFunction }) {
           <div className="h-11 w-32 shrink-0 skeleton-shimmer rounded-lg" aria-hidden="true" />
           <span className="sr-only" role="status">{t('debate.loadingCurrent', 'Loading your current debate…')}</span>
         </CardContent>
+      </Card>
+    );
+  }
+
+  if (!debate && load === 'failed') {
+    return (
+      <Card className="mb-6 border-border/70 bg-card/60" data-tour="current-debate">
+        <CardContent className="flex flex-wrap items-center gap-3 p-5"><DebateLoadState state="failed" /></CardContent>
       </Card>
     );
   }

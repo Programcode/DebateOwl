@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { formatEuropeanDate, formatNumber } from '@/lib/date-format';
-import { importSourceFromUrl } from '@/lib/source-import';
+import { importSourceFromUrl, SourceUrlImportError } from '@/lib/source-import';
 import { findSavedPage } from '@/lib/source-url';
 import { validateUrl } from '@/lib/validation/url';
 import { browserIsOffline, isBrowserNetworkFailure } from '@/lib/ai/client';
@@ -349,7 +349,7 @@ export default function LibraryPage() {
     } catch (error) {
       toast({
         title: t('libraryPage.importFailed'),
-        description: error instanceof Error ? error.message : t('libraryPage.importFailedDesc'),
+        description: error instanceof SourceUrlImportError ? t(`libraryPage.importError.${error.reason}`) : t('libraryPage.importFailedDesc'),
         variant: "destructive",
       });
     } finally {
@@ -742,6 +742,7 @@ export default function LibraryPage() {
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={!currentDebate}
                     aria-label={t('libraryPage.newFolder', 'New folder')}
                   >
                     <FolderPlus className="h-4 w-4 mr-1" />
@@ -792,7 +793,7 @@ export default function LibraryPage() {
               </Select>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-destructive" disabled={isClearing}>
+                <Button variant="ghost" size="sm" className="text-destructive" disabled={isClearing || sourceLibrary.length === 0}>
                   <Trash2 className="h-4 w-4 mr-2" /> {isClearing ? t('libraryPage.clearing') : t('libraryPage.clearAll')}
                 </Button>
               </AlertDialogTrigger>

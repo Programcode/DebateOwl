@@ -1566,6 +1566,13 @@
     "crossfireNoDebrief": "Ehhez a körhöz nincs értékelés."
   },
   "libraryPage": {
+    "importError": {
+      "tooSlow": "Az oldal túl lassan válaszolt. Próbáld újra, vagy illeszd be a szövegét.",
+      "notText": "Linkről csak weboldal és sima szöveg importálható. PDF esetén töltsd le, és importáld a fájlt.",
+      "tooShort": "Ezen az oldalon túl kevés olvasható szöveg van. Illeszd be a szöveget kézzel.",
+      "dailyLimit": "Mára elérted az importálható linkek számát. Illeszd be a szöveget, vagy próbáld újra holnap.",
+      "refused": "A weboldal nem engedte beolvasni ezt az oldalt. Illeszd be inkább a szövegét."
+    },
     "title": "Könyvtár",
     "addSource": "Forrás hozzáadása",
     "cancel": "Mégse",
@@ -2195,6 +2202,8 @@
     "usageExplanation_other": "Felhasználva {{count}} mentett esetben. Fontosság: {{importance}}. Bizonyíték ereje: {{strength}}."
   },
   "debate": {
+    "noDebates": "Még nincs vitád.",
+    "loadFailed": "Nem sikerült betölteni a vitáidat.",
     "motion": "Tétel",
     "motionPlaceholder": "A Ház úgy döntene, hogy…",
     "motionRequired": "Add meg a tételt, amelyre készülsz.",
@@ -2259,7 +2268,7 @@
     "outsideDebates": "Egyszeri és rendezetlen munka",
     "unsortedDesc": "Ezek az eredmények egyetlen vitához sem tartoznak. Semmi sem mozdul, amíg meg nem erősíted.",
     "unsortedEmpty": "Nincs semmi a vitáidon kívül",
-    "unsortedEmptyDesc": "Itt jelennek meg az egyszeri eredmények és a régebbi rendezetlen munkák.",
+    "unsortedEmptyDesc": "Itt jelennek meg az általad mentett egyszeri eredmények és a régebbi, vita nélküli munkáid.",
     "attachTo": "Hozzáadás vitához",
     "chooseDebate": "Válassz vitát",
     "attachConfirm": "Hozzáadás a vitához",
@@ -2410,11 +2419,13 @@
     }
   },
   "aiErrors": {
+    "rateLimited": "Túl sok kérés érkezett egyszerre. Várj egy percet, és próbáld újra.",
+    "timeout": "Ez túl sokáig tartott. Próbáld újra.",
     "genericProvider": "Az MI-szolgáltató",
     "unavailable": "{{provider}}: átmenetileg nem érhető el. Próbáld újra egy perc múlva.",
     "unexpectedProvider": "Az MI-szolgáltató váratlan hibát adott. Próbáld újra egy perc múlva.",
-    "invalidOutput": "Az MI válasza hibás formátumban érkezett. Próbáld újra.",
-    "unexpected": "Váratlan hiba történt",
+    "invalidOutput": "A válasz hiányosan érkezett meg. Próbáld újra.",
+    "unexpected": "Valami hiba történt. Próbáld újra.",
     "offline": "Ellenőrizd a kapcsolatot, és próbáld újra.",
     "notCharged": "Ezt a kérést nem számoltuk el.",
     "signInAgain": "Jelentkezz be újra"
@@ -2526,7 +2537,6 @@
     "messageTooLarge": "Az üzenet túl hosszú. Rövidítsd le küldés előtt.",
     "usageCheckFailed": "Nem sikerült ellenőrizni a keretedet. Próbáld újra.",
     "accessCheckFailed": "Nem sikerült ellenőrizni a fiókod hozzáférését. Próbáld újra.",
-    "aiService": "MI-szolgáltatási hiba: {{message}}. Próbáld újra.",
     "portalFailed": "Nem sikerült megnyitni a számlázási portált. Próbáld újra.",
     "alreadySubscribed": "Már van előfizetésed. A Beállításokban kezelheted.",
     "promoExpired": "Ez a promóciós kód lejárt",

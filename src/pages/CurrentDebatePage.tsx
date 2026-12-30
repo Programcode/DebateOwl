@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PRACTICE_TOOLS, PREPARE_TOOLS, ToolLink } from '@/components/features/tools/tool-links';
 import { DebateForm } from '@/components/features/debate/DebateForm';
-import { debateCountsLabel, sideLabelKey, useDebateCounts } from '@/components/features/debate/CurrentDebateStrip';
+import { debateCountsLabel, DebateLoadState, sideLabelKey, useDebateCounts, useDebateLoad } from '@/components/features/debate/CurrentDebateStrip';
 import { useAllDebateItems, useOpenDebateItem, type DebateItem } from '@/components/features/debate/debate-items';
 import { useToast } from '@/hooks/use-toast';
 import { formatEuropeanDateTime, formatRelativeDate } from '@/lib/date-format';
@@ -81,11 +81,13 @@ export default function CurrentDebatePage() {
   const allItems = useAllDebateItems();
   const sourceCounts = useDebateCounts(debate?.id);
   const [editing, setEditing] = useState(false);
+  const load = useDebateLoad();
 
   if (!debate) {
     return (
       <div className="container px-4 py-8">
         <div className="mx-auto max-w-3xl">
+          {load !== 'done' ? <div className="flex flex-wrap items-center gap-3 py-8"><DebateLoadState state={load} /></div> : (
           <EmptyState
             icon={Sparkles}
             title={t('debate.noCurrentTitle', 'No current debate')}
@@ -93,6 +95,7 @@ export default function CurrentDebatePage() {
             actionLabel={t('debate.startDebate', 'Start debate')}
             onAction={() => openDialog('create')}
           />
+          )}
         </div>
       </div>
     );
