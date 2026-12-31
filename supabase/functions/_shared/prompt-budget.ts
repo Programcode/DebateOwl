@@ -4,9 +4,6 @@
 /** Characters kept from each fetched web page: research reads and links pasted into Ask. */
 export const MAX_FETCHED_PAGE_CHARS = 2_000;
 
-/** Search snippets rendered into a research prompt, besides the pages read in full. */
-export const MAX_RESEARCH_SNIPPETS = 12;
-
 /** Earlier chat messages an Ask request sends to the model. */
 export const MAX_ASK_HISTORY_MESSAGES = 6;
 
