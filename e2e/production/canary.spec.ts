@@ -93,6 +93,35 @@ test("the canary account signs in and loads its account", async ({ page }) => {
   await expect(page.getByText("Pro", { exact: true })).toBeVisible();
 });
 
+// A repeat visit downloads only what changed, going by the row numbers the
+// database gives (src/lib/stores/row-versions.ts). It has to end up with the
+// same saved work as a browser that never saw the account.
+test("the canary account's repeat visit holds what a first visit downloads", async ({ page }) => {
+  await signInAsCanary(page, { aiRequest: false });
+  const refused: string[] = [];
+  let asked = 0;
+  page.on("response", (response) => {
+    if (!response.url().includes("/rest/v1/") || !decodeURIComponent(response.url()).includes("xmin")) return;
+    asked += 1;
+    if (!response.ok()) refused.push(`${new URL(response.url()).pathname} ${response.status()}`);
+  });
+  const visit = async () => {
+    await page.goto("/app/library");
+    await page.waitForLoadState("networkidle");
+    return await page.evaluate(() => {
+      const { state } = JSON.parse(localStorage.getItem("debate-trainer-storage") ?? "{}") as { state?: Record<string, unknown> };
+      return Object.fromEntries(["savedCases", "savedAttacks", "savedBrainstorms", "savedFactoids", "savedChats", "savedFlowcharts", "savedCrossfires", "sourceLibrary"].map((list) => [list, state?.[list]]));
+    });
+  };
+  const first = await visit();
+  expect(asked, "requests for row numbers").toBeGreaterThan(0);
+  expect(Object.values(first).every(Array.isArray), "every list was loaded").toBe(true);
+  const repeat = await visit();
+  expect(refused, "refused requests for row numbers").toEqual([]);
+  // Compared as true or false: a failure must not print the account's work.
+  expect(JSON.stringify(repeat) === JSON.stringify(first), "the same saved work after a repeat visit").toBe(true);
+});
+
 test("the canary account gets a streamed answer from a real model", async ({ page }) => {
   test.setTimeout(120_000);
   await signInAsCanary(page, { aiRequest: true });

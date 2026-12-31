@@ -1,4 +1,5 @@
 import { receiveSaved, withoutOlderDrafts } from '@/lib/stores/resilient-local-storage';
+import { readVersions } from '@/lib/stores/row-versions';
 import { useEffect } from 'react';
 import { SERVER_LISTS, useSessionStore, type SessionState } from '@/lib/stores/session-store';
 
@@ -18,6 +19,7 @@ function persistedSessionFromStorage(newValue: string, currentOwner: string | nu
   const incomingOwner = payload.state.ownerUserId ?? null;
   // Signed out counts as another account: neither tab takes the other's lists.
   if (!currentOwner || incomingOwner !== currentOwner) return null;
+  readVersions(payload);
   return Object.fromEntries(SERVER_LISTS.flatMap((list) => payload.state![list] ? [[list, payload.state![list]]] : []));
 }
 
