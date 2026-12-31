@@ -38,9 +38,6 @@ concurrency:
   group: agentic-e2e-${{ github.ref }}-${{ github.event.schedule || inputs.persona || 'suite' }}
   cancel-in-progress: true
 
-env:
-  SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws
-
 jobs:
   suite:
     if: github.repository == 'Programcode/DebateOwl' && github.event.schedule != '13 5 1 * *' && (github.event_name != 'workflow_dispatch' || inputs.explore == '')

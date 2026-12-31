@@ -23,7 +23,8 @@ import { opponentVoice } from '@/lib/voice/opponent-voice';
 import type { AppLanguage } from '@/lib/languages';
 import { ClockAnnouncer, RoundClock, clockTone } from '@/components/features/practice/RoundClock';
 import { LiveCaret, LiveToolRun } from '@/components/features/tools/live-draft';
-import { sparringScoreDraftSections } from '@/components/features/tools/live-sections';
+import { sparringDraftTotals, sparringScoreDraftSections } from '@/components/features/tools/live-sections';
+import { ScoreTotals } from './SparringScores';
 import type { LiveRunState } from '@/components/features/tools/tool-run';
 
 const MAX_SPEECH_CHARS = 6_000;
@@ -84,6 +85,7 @@ export function SparringRound({
   const isOnline = useOnlineStatus();
   const currentTurn = session.turns[session.currentTurnIndex];
   const judgingSections = liveJudging?.draft ? sparringScoreDraftSections(liveJudging.draft, t) : [];
+  const judgingTotals = liveJudging?.draft ? sparringDraftTotals(liveJudging.draft) : undefined;
   const currentWordCount = wordCount(session.draft);
   const totalWords = useMemo(() => session.speeches.reduce((sum, speech) => sum + wordCount(speech.content), 0), [session.speeches]);
   const userTurn = currentTurn?.speaker === 'user';
@@ -233,7 +235,9 @@ export function SparringRound({
           </Card>
 
           {judging && !judgingError && judgingSections.length > 0 ? (
-            <LiveToolRun label={t('sparring.round.judgeWeighing', 'Judge is weighing the round')} live={liveJudging ?? {}} sections={judgingSections} />
+            <LiveToolRun label={t('sparring.round.judgeWeighing', 'Judge is weighing the round')} live={liveJudging ?? {}} sections={judgingSections}>
+              <ScoreTotals user={judgingTotals?.user ?? '–'} ai={judgingTotals?.ai ?? '–'} winner={judgingTotals?.winner} />
+            </LiveToolRun>
           ) : judging ? (
           <Card className="border-primary/20 bg-primary/2.5" aria-busy={judging && !judgingError}>
               <CardContent className="flex min-h-[240px] flex-col items-center justify-center p-8 text-center">

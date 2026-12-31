@@ -1,7 +1,7 @@
 import { logUsage } from "../../_shared/entitlements.ts";
 import { mergeNormalizedUsage } from "../../_shared/cost.ts";
 import { callAI } from "../provider.ts";
-import { type EvidenceCard, SPARE_PAGES, writeEvidenceCards } from "../evidence-cards.ts";
+import { citablePages, type EvidenceCard, SPARE_PAGES, writeEvidenceCards } from "../evidence-cards.ts";
 import { serverNote } from "../../_shared/server-notes.ts";
 import {
   buildDiscoveredSources,
@@ -28,6 +28,9 @@ export async function handleFactoids(ctx: FeatureContext): Promise<Response> {
     timeframe,
     maxUrlsToRead: sourceCount + SPARE_PAGES,
   }));
+  // Only these can back a card, so the student sees no page here that no card may cite.
+  const citable = citablePages(research).slice(0, sourceCount + SPARE_PAGES);
+  ctx.stream?.sources?.(citable.length > 0 ? citable : research.readContent);
 
   const aiResult = recordMainResult(await writeEvidenceCards({
     callAI,
