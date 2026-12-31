@@ -252,6 +252,8 @@ export interface GenerationStream {
   reset: () => void;
   /** The request moved to a step that writes nothing yet. */
   phase: (name: GenerationPhase) => void;
+  /** The pages the answer will be written from, once research has chosen them. */
+  sources?: (sources: Array<{ title: string; url: string }>) => void;
   /**
    * The model ended a non-empty answer (any finish_reason but "length",
    * which is retried, or [DONE]). Arrives before the usage trailer, which a

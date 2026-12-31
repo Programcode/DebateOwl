@@ -38,7 +38,7 @@ export default function BrainstormPage() {
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('brainstorm');
   const run = useToolRun('brainstorm');
-  const results = useRevealResults(Boolean(run.liveState.draft));
+  const results = useRevealResults(Boolean(run.liveState.sources?.length || run.liveState.draft));
   const lastRun = useRef<{ data: BrainstormInput; debateId: string | null } | null>(null);
   const navigate = useNavigate();
   const subError = useSubscriptionError('brainstorm');
@@ -92,7 +92,7 @@ export default function BrainstormPage() {
           </div>
 
           {/* Results */}
-          <div ref={results.ref} className="scroll-mt-24 max-md:scroll-mt-32">
+          <div ref={results.ref} className="scroll-mt-24 wrap-anywhere max-md:scroll-mt-32">
             {run.error && (
               <ToolRunErrorPanel
                 error={run.error}
