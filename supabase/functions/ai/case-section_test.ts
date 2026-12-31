@@ -80,7 +80,7 @@ Deno.test("a failed, empty or unusable section gives the whole case as before, f
     ["provider down", input("closing"), 400, 1],
     ["empty line", input("closing"), { closingLine: "  " }, 1],
     ["opening without a roadmap", input("opening"), { opening: { hook: "Only a hook" } }, 1],
-    ["a reason missing", input("whyWeWin"), { whyWeWin: [] }, 1],
+    ["a reason missing", input("whyWeWin"), { whyWeWin: [] }, 2],
     ["nothing to back up", input("reinforce"), {}, 0],
     ["unknown section", input("everything"), {}, 0],
     ["no case", input("closing", null), {}, 0],
@@ -91,7 +91,7 @@ Deno.test("a failed, empty or unusable section gives the whole case as before, f
     assert(quota === 1 && refunds === 0, `${what}: charged ${quota}, refunded ${refunds}`);
     assert(sections.length === sectionCalls && wholes.length === 1, `${what}: ${sections.length} section and ${wholes.length} whole calls`);
     assert(!wholes[0].includes("Old reason."), `${what}: the kept case reached the whole case's prompt`);
-    assert(rows.length === sectionCalls + 1, `${what}: ${rows.length} usage rows`);
+    assert(rows.length === Math.min(sectionCalls, 1) + 1, `${what}: ${rows.length} usage rows`);
   }
 });
 
@@ -120,12 +120,20 @@ Deno.test("a stretched figure or an invented quote is written again, and then a 
   }
 });
 
+Deno.test("a section with an entry missing is written again before a whole case is", async () => {
+  const both = { whyWeWin: ["New reason."], sources: [] };
+  const { sections, wholes, body, rows } = await send(input("whyWeWin", { ...CASE, pages: ["https://a.test/1"] }), [{ whyWeWin: [], sources: [] }, both]);
+  assert(sections.length === 2 && wholes.length === 0 && rows.length === 1, `${sections.length} section calls, ${wholes.length} whole, ${rows.length} usage rows`);
+  assert(sections[1].includes("needs exactly 1 entry") && body.output.whyWeWin[0] === "New reason.", JSON.stringify(body.output.whyWeWin));
+});
+
 Deno.test("figures are compared the way each language writes and says them", () => {
   const kept = readCaseSection(input("whyWeWin"))!.kept;
   const page = "A KSH szerint 2025-ben 1 234 567 diák utazik, 13,7 százalékuk busszal, 2 500 forintért.";
   const wrong = (text: string) => unprovenFact({ whyWeWin: [{ fact: page, text }] }, "whyWeWin", [page], kept);
   for (const said of ["1,23 millió diák", "1 234 567 diák", "13,7 százalék", "14 százalék", "2500 forint", "2.500 forint", "3 ok"]) assert(!wrong(said), `${said}: ${wrong(said)}`);
   for (const said of ["17 százalék", "3 500 forint", "2024-ben"]) assert(wrong(said), `${said} passed`);
+  assert(!unprovenFact({ whyWeWin: [{ fact: "Based on 2022-23 estimates for England.", text: "In 2023 it was so." }] }, "whyWeWin", ["Based on 2022-23 estimates for England."], kept), "2022-23 does not cover 2023");
   // A PDF's text breaks words; one proof may join two pages, and only those pages back a figure.
   const [one, two, other] = ["Megfontolandók azok a javasla tok, amelyek a rászorult diákoknak segítenek.", "A bérlet ára 945 forint lett tavaly minden vármegyében.", "Másutt 77 százalék utazik busszal."];
   const joined = (text: string) => unprovenFact({ reinforce: [{ fact: "Megfontolandók azok a javaslatok, amelyek a rászorult diákoknak segítenek. A bérlet ára 945 forint lett tavaly minden vármegyében.", text }] }, "reinforce", [one, two, other], kept);

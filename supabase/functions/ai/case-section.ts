@@ -25,8 +25,8 @@ const MAX_ITEMS = 20;
 const MAX_PAGES = 8;
 /** Five times the slowest run measured, and it leaves the slowest whole case enough of the 130 s. */
 const SECTION_TIMEOUT_MS = 15_000;
-/** The same for a section with research, whose slowest run took 17 s in all. */
-const SOURCED_TIMEOUT_MS = 25_000;
+/** A section with research took 7 to 12 s, and up to 23 s when it was written twice. */
+const SOURCED_TIMEOUT_MS = 35_000;
 
 export interface CaseSectionRequest {
   section: CaseSection;
@@ -125,9 +125,10 @@ export function shapeSection(output: unknown, { section, kept, role, count }: Ca
 /** Letters and digits alone: a page read from a PDF has spaces and hyphens inside words. */
 const letters = (text: string) => text.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** Every number in the text, read the English and the continental way: "1.200" is 1200 or 1.2. */
+/** Every number in the text, read the English and the continental way: "1.200" is 1200 or 1.2, and "2022-23" also names 2023. */
 function numbersIn(text: string): number[][] {
-  return [...text.matchAll(/\d+(?:[.,\u00a0\u202f ]\d{3})*(?:[.,]\d+)?/g)].map(([found]) => {
+  const years = text.replace(/\b((?:19|20)\d\d)([-–/])(\d\d)\b/g, (_, from, dash, to) => `${from}${dash}${from.slice(0, 2)}${to}`);
+  return [...years.matchAll(/\d+(?:[.,\u00a0\u202f ]\d{3})*(?:[.,]\d+)?/g)].map(([found]) => {
     const compact = found.replace(/[\u00a0\u202f ]/g, "");
     return [Number(compact.replace(/,/g, "")), Number(compact.replace(/\./g, "").replace(",", ".")), Number(compact.replace(/[.,]/g, ""))].filter(Number.isFinite);
   });
@@ -217,13 +218,17 @@ export async function writeCaseSection(ctx: FeatureContext, request: CaseSection
       return reply.output;
     };
     const proof = pages ? [...pages.research.readContent.map((page) => page.content), ...library.map((source) => source.content)] : [];
-    const check = (output: unknown) => pages && unprovenFact(output, request.section, proof, request.kept);
+    const problem = (output: unknown) => {
+      const unproven = unprovenFact(output, request.section, proof, request.kept);
+      return unproven ?? (shapeSection(output, request) ? undefined : `${request.section} needs exactly ${request.count} ${request.count === 1 ? "entry" : "entries"}, each with its text.`);
+    };
     let written = await write([{ role: "user", content: user }]);
-    const wrong = check(written);
+    let wrong = pages && problem(written);
     if (wrong) {
       written = await write([{ role: "user", content: user }, { role: "assistant", content: JSON.stringify(written) }, { role: "user", content: `${wrong} Write the whole JSON again and correct that. Copy fact from the attached research exactly.` }]);
+      wrong = problem(written);
     }
-    const shaped = check(written) ? undefined : shapeSection(written, request);
+    const shaped = wrong ? undefined : shapeSection(written, request);
     if (shaped) {
       ctx.recordMainResult({ output: written, usage });
       const output = cleanGeneratedText(shaped) as Record<string, unknown> & { sources: Array<{ url?: string }> };
