@@ -9,7 +9,7 @@ Reading state and local checks are safe. Prod deploys, data/schema/function/secr
 ## CI workflows and schedules
 
 - **PRs:** [`deploy.yml`](../.github/workflows/deploy.yml) (`Quality`: `docs:check`, `lint`, `typecheck`, `npm test`, `test:edge` Deno 2.9.6, `build`, `@smoke` Chromium `:18080`) and [`database.yml`](../.github/workflows/database.yml) (`db-gate.sh --db-only` on db diffs). Vercel deploys; `Quality` does not.
-- **Weekly/monthly crons** (staggered for `public.ecr.aws` pull limits; Supabase jobs pull from `public.ecr.aws`, not `ghcr.io`): `live-e2e.yml` (`-f suite=live|model-matrix|both`) Mon 03:17; `browser-weekly.yml` Tue 02:47; `agentic-e2e.yml` Wed 03:47 + 1st 05:13 (bug bash); `database.yml` Thu 05:23 (UTC).
+- **Weekly/monthly crons** (staggered for `public.ecr.aws` pull limits; never set `SUPABASE_INTERNAL_IMAGE_REGISTRY`: without it the Supabase CLI falls back from `public.ecr.aws` to `ghcr.io`, then Docker Hub): `live-e2e.yml` (`-f suite=live|model-matrix|both`) Mon 03:17; `browser-weekly.yml` Tue 02:47; `agentic-e2e.yml` Wed 03:47 + 1st 05:13 (bug bash); `database.yml` Thu 05:23 (UTC).
 - **Prod/staging:** `prod-canary.yml` after `main` Vercel prod deploy (`CANARY_AI_REQUESTS=false`) + daily 06:41 UTC (2 AI calls); `staging-e2e.yml` daily 07:11 UTC + `main` dispatch (`STAGING_E2E_ENABLED=true`, <=20 min wait for `staging-sync`, no artifacts); `staging-preview-note.yml` warns PRs touching `supabase/`.
 - Dispatch on branch: `gh workflow run <workflow>.yml --ref <branch>`. Actions outage (2-5 s fail, no logs): run `npm run verify` + `scripts/dev/db-gate.sh` locally at `HEAD`, record results, never call it green CI.
 

@@ -13,6 +13,14 @@ use_pinned_supabase_cli() {
   export PATH="$bin:$PATH"
 }
 
+# Prints why `supabase start` failed: the end of its log without Docker's pull
+# progress and the CLI's closing "--debug" hint, which hide the real error.
+#
+# usage: show_supabase_failure <log file>
+show_supabase_failure() {
+  { grep -vE '^[0-9a-f]{12}: |^Retrying after |--debug|^[[:space:]]*$' "$1" || true; } | tail -n 12 | cut -c1-400
+}
+
 # Refuses to go on when the home disk or Docker's has under
 # DEBATELAB_MIN_FREE_GB (default 8) GB free. A cold start downloads gigabytes of
 # Supabase services or images, and a full disk breaks everything on the machine.
