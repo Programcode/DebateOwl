@@ -132,10 +132,17 @@ const casePart = (user) => {
   return { opening: all.opening, caseStructure: all.caseStructure, closingLine: all.closingLine, contentions: own, sources: all.sources };
 };
 
-// An opening or a closing line on its own (supabase/functions/ai/case-section.ts).
-const caseSection = (user) => user.includes('{"closingLine"')
-  ? { closingLine: `${MARK} new closing line` }
-  : { opening: { hook: `${MARK} new hook: the last bus leaves half empty.` }, caseStructure: { thesis: `${MARK} new roadmap for the same arguments` } };
+// One short section on its own (supabase/functions/ai/case-section.ts).
+const caseSection = (user) => {
+  const task = user.slice(user.indexOf("=== YOUR SECTION ==="));
+  const many = (item) => Array.from({ length: Number(/(?:Write exactly|Write the) (\d+)/.exec(task)?.[1]) }, (_, index) => item(index + 1));
+  if (task.includes('{"closingLine"')) return { closingLine: `${MARK} new closing line` };
+  // A fact counts only when it is in the research or the case (unprovenFact in case-section.ts).
+  const fact = /Backing up the team's arguments[^\n]*\n1\. [^\n]*\n\s*([^\n]+)/.exec(user)?.[1] ?? "";
+  if (task.includes('{"reinforce"')) return { reinforce: many((number) => ({ argument: "", fact, text: `${MARK} new backing up ${number}` })), sources: [] };
+  if (task.includes('{"whyWeWin"')) return { whyWeWin: many((number) => ({ fact: "", text: `${MARK} new reason ${number}` })), sources: [] };
+  return { opening: { hook: `${MARK} new hook: the last bus leaves half empty.` }, caseStructure: { thesis: `${MARK} new roadmap for the same arguments` } };
+};
 
 // The role decides the shape, as the real prompt asks: the Introductor may
 // define an unclear term, R2 backs up the team's arguments and then answers

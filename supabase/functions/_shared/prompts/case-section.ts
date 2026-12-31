@@ -3,9 +3,9 @@
 
 import { asString } from "./common.ts";
 import { neutralizeStructureTags } from "./context.ts";
-import { RESEARCH_USE, sidesInstruction, SPOKEN_TEXT_RULES, WRITING_STYLE, WRITTEN_IN } from "./generate.ts";
+import { RESEARCH_USE, sidesInstruction, SOURCES_FIELD, SPOKEN_TEXT_RULES, WRITING_STYLE, WRITTEN_IN } from "./generate.ts";
 
-export const CASE_SECTIONS = ["opening", "closing"] as const;
+export const CASE_SECTIONS = ["opening", "closing", "reinforce", "whyWeWin"] as const;
 export type CaseSection = typeof CASE_SECTIONS[number];
 
 /** The case on the student's screen, as readCase in packages/core gives it. */
@@ -49,18 +49,21 @@ function renderKeptCase(kept: KeptCase, section: CaseSection): string {
       field("   Evidence", item.evidence),
       field("   Why it matters", item.whyItMatters),
     ])),
-    block(undefined, "Backing up the team's arguments", kept.reinforce.map((item, index) => `${index + 1}. ${item.argument}\n   ${item.text}`)),
-    block(undefined, "Why we win", kept.whyWeWin.map((reason, index) => `${index + 1}. ${reason}`)),
+    block("reinforce", "Backing up the team's arguments", kept.reinforce.map((item, index) => `${index + 1}. ${item.argument}\n   ${item.text}`)),
+    block("whyWeWin", "Why we win", kept.whyWeWin.map((reason, index) => `${index + 1}. ${reason}`)),
     block(undefined, "If they say...", kept.ifTheySay.map((item, index) => `${index + 1}. They say: ${item.theySay}\n   We answer: ${item.weAnswer}${item.source ? ` (${item.source})` : ""}`)),
     block("closing", "Closing line", [kept.closingLine]),
   ].filter(Boolean).join("\n\n");
   return `<current-case>\n${neutralizeStructureTags(text)}\n</current-case>`;
 }
 
+// The model copies its proof first and writes from it. Written straight from long
+// pages, it stretched a statistic and renamed an authority in one case of five.
+const FACTS_FROM_RESEARCH = `fact comes first: the one or two sentences of the attached research or Library that the text rests on, copied word for word in their own language, with nothing changed, shortened or added. Prefer a fact the current version does not use. text then says what fact says and no more: the same figure, the same people, place and year, the same cause, and never "all" or "proves" where it says "some" or "is linked to". Name whoever found it as the page names it; when you are not sure of an official name in our language, keep the original one. Every figure, study and authority in text is in its fact or already in the case. Always end the JSON with sources: every source you name, with its link copied from the research.`;
 const FACTS_FROM_CASE = "Name no study, figure or source that is not already in the case. A plain example or a scene from everyday life needs none.";
 
 /** What to write and the JSON to return it in. */
-function sectionTask(section: CaseSection, kept: KeptCase, role: string): string {
+function sectionTask(section: CaseSection, kept: KeptCase, role: string, count: number): string {
   switch (section) {
     case "opening":
       return `Write a new opening${role === "conc" ? ", one sentence that sets up the summary" : ""}.
@@ -71,14 +74,24 @@ ${FACTS_FROM_CASE}`;
       return `Write a new closing line: one sentence of at most 25 words that ends the speech and ties back to the case's opening. Build it on another idea from the case than the current line, with another first word.
 Return ONLY {"closingLine": ""}.
 State no fact about a country, a law or a study, not even one from the case: the line is an idea, not evidence.`;
+    case "reinforce":
+      return `Write the ${count} paragraphs that back up the team's arguments again. Return to the same ${count === 1 ? "argument" : `${count} arguments, in the same order`}: ${kept.reinforce.map((item) => item.argument).join("; ")}.
+Return ONLY {"reinforce": [{"argument": "the argument it returns to, as the case names it", "fact": "", "text": ""}], ${SOURCES_FIELD}}. reinforce has exactly ${count} ${count === 1 ? "entry" : "entries"}.
+text is one spoken paragraph of about 100-120 words: name the argument, give the fact with its source and year, say what it means in plain words, and tie it back to the motion. No new arguments.
+${FACTS_FROM_RESEARCH}`;
+    case "whyWeWin":
+      return `Write exactly ${count} new reasons why our side won the debate, each two or three spoken sentences.
+Return ONLY {"whyWeWin": [{"fact": "", "text": ""}], ${SOURCES_FIELD}}. whyWeWin has exactly ${count} ${count === 1 ? "entry" : "entries"}. text is the reason; leave fact empty when the reason needs nothing beyond what the case already says.
+Sum up what the team argued, from the CURRENT DEBATE CONTEXT when it has the team's case, otherwise from this case. No new arguments. Each reason compares our side with theirs from another angle than the current version. Never say the other side said something the case or the debate context does not show.
+${FACTS_FROM_RESEARCH}`;
   }
 }
 
-export function caseSectionInstruction(section: CaseSection, kept: KeptCase, input: Record<string, unknown>, role: string): string {
+export function caseSectionInstruction(section: CaseSection, kept: KeptCase, input: Record<string, unknown>, role: string, count: number): string {
   return `${renderKeptCase(kept, section)}
 
 === YOUR SECTION ===
-${sectionTask(section, kept, role)}
+${sectionTask(section, kept, role, count)}
 ${sidesInstruction(input.side)} Defend our side of the motion as it is worded: no compromise, no milder version.
 Every field is the finished text a student reads out: write it once, with no notes, corrections or markup, and with figures the way a person says them aloud. ${WRITTEN_IN[asString(input.language)] ?? "Write every field in English."}
 Return the JSON on one line, without indentation.`;

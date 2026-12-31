@@ -37,7 +37,7 @@ const PLANNED_R2_LANGUAGES = ["es"];
 export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   const section = readCaseSection(ctx.input);
   const written = section && await writeCaseSection(ctx, section);
-  if (written) return await ctx.respond({ output: written, discoveredSources: [], sourceAssessments: ctx.sourceAssessments });
+  if (written) return await ctx.respond({ ...written, sourceAssessments: ctx.sourceAssessments });
   const feature = "generate" as const;
   const { req, userId, provider, model, reasoningEffort, workSignal, sources, sourceAssessments, sourceDecisionCandidates, researchDeps, startTime, researchUsageForLog, recordMainResult, buildSystemPromptFor } = ctx;
   // A whole case never sees the kept one.

@@ -30,8 +30,10 @@ async function signInAsCanary(page: Page, { aiRequest }: { aiRequest: boolean })
   // These tests look for English labels, and the account's saved language may be another one.
   await page.route("**/rest/v1/user_settings*", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    const response = await route.fetch();
-    const settings = await response.json() as unknown;
+    // A test can end while the app is still asking; Playwright would report that as an error of its own.
+    const reply = await route.fetch().then(async (response) => ({ response, settings: await response.json() as unknown })).catch(() => undefined);
+    if (!reply) return route.abort().catch(() => undefined);
+    const { response, settings } = reply;
     const inEnglish = (row: unknown) => row && typeof row === "object" && "language" in row ? { ...row, language: "en" } : row;
     await route.fulfill({ response, json: Array.isArray(settings) ? settings.map(inEnglish) : inEnglish(settings) });
   });

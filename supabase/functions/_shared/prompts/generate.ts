@@ -341,7 +341,7 @@ ${sidesInstruction(input.side)} Defend our side of the motion as it is worded: n
 Every field is the finished text a student reads out: write it once, with no notes, corrections, second versions or markup, and with figures the way a person says them aloud. ${WRITTEN_IN[asString(input.language)] ?? "Write every field in English."}
 Return the JSON on one line, without indentation.`;
 
-const SOURCES_FIELD = '"sources": [{"org": "", "year": "", "claim": "what it supports, in a few words", "url": ""}]';
+export const SOURCES_FIELD = '"sources": [{"org": "", "year": "", "claim": "what it supports, in a few words", "url": ""}]';
 const CONTENTIONS_FIELD = '"contentions": [{"title": "2-6 words", "claim": "the point", "reasoning": "why it is true, step by step", "evidence": "the fact, naming its source and year", "needsSource": false, "sourceQuery": "", "whyItMatters": "what it means for real people"}]';
 
 /** What every writer gets before its part: the request without the whole case's counts and budget. */
