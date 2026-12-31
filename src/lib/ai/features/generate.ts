@@ -113,6 +113,9 @@ function expectedContentionCount(length: GenerateInput['length']): number {
   }
 }
 
+/** The sections of a case the server can write on their own. */
+const SHORT_SECTIONS = ['opening', 'closing', 'reinforce', 'whyWeWin'];
+
 /** The section to write again, in the case the student has. */
 export interface SectionRequest {
   section: string;
@@ -120,14 +123,21 @@ export interface SectionRequest {
   discoveredSources: DiscoveredSource[];
 }
 
+function sectionInput({ section, current, discoveredSources }: SectionRequest) {
+  const currentCase = readCase(current);
+  // The pages the case cites come first, then the ones it was researched from.
+  const pages = [...currentCase.sources, ...discoveredSources].flatMap((source): string[] => source.url ? [source.url] : []);
+  return { section, currentCase: { ...currentCase, pages: [...new Set(pages)].slice(0, 8) } };
+}
+
 /**
- * Generates a case. For `only` an opening or a closing line, the server writes
- * just that section to fit the current case and leaves the others empty. Any
+ * Generates a case. For `only` a short section, the server writes just that
+ * section to fit the current case and leaves the others empty. Any
  * other section, and any server that cannot do it, gives a whole new case.
  */
 export async function generateCase(input: GenerateInput, config: ProviderConfig, workspaceContext?: WorkspaceToolContext, debateId?: string | null, signal?: AbortSignal, live?: LiveGeneration, only?: SectionRequest): Promise<ResultWithSources<GenerateOutput>> {
-  const short = only?.section === 'opening' || only?.section === 'closing' ? only : undefined;
-  const inputWithLanguage = withOutputLanguage({ ...input, ...(short && { section: short.section, currentCase: readCase(short.current) }) });
+  const short = only && SHORT_SECTIONS.includes(only.section) ? only : undefined;
+  const inputWithLanguage = withOutputLanguage({ ...input, ...(short && sectionInput(short)) });
   const response = await callSupabaseAI<ResultWithSources<GenerateOutput>>('generate', inputWithLanguage, config, {
     workspaceContext,
     debateId,
@@ -152,7 +162,10 @@ export async function generateCase(input: GenerateInput, config: ProviderConfig,
     },
   });
   await autosaveDiscoveredSources(response.discoveredSources, 'generate', workspaceContext ? null : debateId);
-  // A section written alone brings no sources; the case keeps the ones it has.
-  if (short && response.discoveredSources.length === 0) return { ...response, discoveredSources: short.discoveredSources };
+  // A section written alone brings only new pages; the rest of the case still stands on the earlier ones.
+  if (short && response.result.contentions.length === 0) {
+    const added = new Set(response.discoveredSources.map((source) => source.url));
+    return { ...response, discoveredSources: [...response.discoveredSources, ...short.discoveredSources.filter((source) => !added.has(source.url))] };
+  }
   return response;
 }

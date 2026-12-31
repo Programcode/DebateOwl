@@ -105,7 +105,8 @@ const r2Answer = (index) => ({
 });
 
 // A case on Claude Haiku at low effort is planned, then written in parts by
-// writers that each return only their own (supabase/functions/ai/planned-case.ts).
+// writers that each return only their own (supabase/functions/ai/planned-case.ts
+// and r2-planned-case.ts).
 const casePlan = (user) => {
   const rows = (kind) => Array.from({ length: Number(new RegExp(`- ${kind}: exactly (\\d+)`).exec(user)?.[1] ?? 3) }, (_, index) => [
     `Free transit ${kind} ${index + 1}`,
@@ -113,30 +114,42 @@ const casePlan = (user) => {
     "Comparable cities gained riders after removing fares.",
     "UITP, 2024",
   ]);
+  const [first, second] = rows("points");
+  // R2's first plan names our two arguments and theirs; its other plans ask for answers only.
+  if (user.includes('"first": [')) return { first, second, theirs: ["Free transit costs the city too much"] };
   return { points: rows("points"), answers: rows("answers") };
 };
 const casePart = (user) => {
   const sources = [{ org: "UITP", year: "2024", claim: "Ridership rose after fares were removed", url: "https://www.uitp.org/free-fares-2024" }];
   const answers = /Write exactly (\d+) counters/.exec(user)?.[1];
-  if (answers) return { counters: Array.from({ length: Number(answers) }, (_, index) => counter(index)), sources };
+  const r2 = /^Role: r2$/m.test(user);
+  if (answers) return { counters: Array.from({ length: Number(answers) }, (_, index) => (r2 ? r2Answer(index) : counter(index))), sources };
   const all = generate(user);
+  if (r2) return { ...all, counters: [] };
   // The planned arguments this writer was given, by their number in the plan.
   const own = [...user.matchAll(/^\d+\. Free transit points (\d+)$/gm)].map((match) => contention(Number(match[1]) - 1));
   if (!user.includes("the opening, the closing line")) return { contentions: own, sources };
   return { opening: all.opening, caseStructure: all.caseStructure, closingLine: all.closingLine, contentions: own, sources: all.sources };
 };
 
-// An opening or a closing line on its own (supabase/functions/ai/case-section.ts).
-const caseSection = (user) => user.includes('{"closingLine"')
-  ? { closingLine: `${MARK} new closing line` }
-  : { opening: { hook: `${MARK} new hook: the last bus leaves half empty.` }, caseStructure: { thesis: `${MARK} new roadmap for the same arguments` } };
+// One short section on its own (supabase/functions/ai/case-section.ts).
+const caseSection = (user) => {
+  const task = user.slice(user.indexOf("=== YOUR SECTION ==="));
+  const many = (item) => Array.from({ length: Number(/(?:Write exactly|Write the) (\d+)/.exec(task)?.[1]) }, (_, index) => item(index + 1));
+  if (task.includes('{"closingLine"')) return { closingLine: `${MARK} new closing line` };
+  // A fact counts only when it is in the research or the case (unprovenFact in case-section.ts).
+  const fact = /Backing up the team's arguments[^\n]*\n1\. [^\n]*\n\s*([^\n]+)/.exec(user)?.[1] ?? "";
+  if (task.includes('{"reinforce"')) return { reinforce: many((number) => ({ argument: "", fact, text: `${MARK} new backing up ${number}` })), sources: [] };
+  if (task.includes('{"whyWeWin"')) return { whyWeWin: many((number) => ({ fact: "", text: `${MARK} new reason ${number}` })), sources: [] };
+  return { opening: { hook: `${MARK} new hook: the last bus leaves half empty.` }, caseStructure: { thesis: `${MARK} new roadmap for the same arguments` } };
+};
 
 // The role decides the shape, as the real prompt asks: the Introductor may
 // define an unclear term, R2 backs up the team's arguments and then answers
 // theirs, and the Conclusor brings reasons why we win. Neither R2 nor the
 // Conclusor brings new arguments.
 const generate = (user) => {
-  // R2 is planned, then written in parts (supabase/functions/ai/r2-case.ts).
+  // On other models R2 is planned, then written in parts (supabase/functions/ai/r2-case.ts).
   const planCount = /PLANNING STEP[\s\S]*?theirClaims: exactly (\d+)/.exec(user)?.[1];
   if (planCount) {
     return {

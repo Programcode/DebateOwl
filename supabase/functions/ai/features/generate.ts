@@ -3,6 +3,7 @@ import { mergeNormalizedUsage } from "../../_shared/cost.ts";
 import { callAI } from "../provider.ts";
 import { writePlannedCase } from "../planned-case.ts";
 import { writeR2Case } from "../r2-case.ts";
+import { writePlannedR2Case } from "../r2-planned-case.ts";
 import { readCaseSection, writeCaseSection } from "../case-section.ts";
 import { isRecord } from "../request.ts";
 import { cleanGeneratedText } from "../text.ts";
@@ -17,7 +18,7 @@ import {
 } from "../../_shared/research.ts";
 import { researchCountryForLanguage } from "../../_shared/source-quality.ts";
 import { enforceGenerateControls, enforceGenerateSources } from "../../_shared/control-enforcement.ts";
-import { canPlanCase } from "../../_shared/model-catalog.ts";
+import { canPlanCase, CASE_PLAN_MODEL } from "../../_shared/model-catalog.ts";
 import { boundPromptSources } from "../../_shared/prompts.ts";
 import { CASE_PLAN_PROMPT, CASE_WRITER_PROMPT } from "../../_shared/prompts/generate.ts";
 import { JEV_MODEL } from "../../_shared/jev.ts";
@@ -29,11 +30,14 @@ import {
 } from "../../_shared/source-decisions.ts";
 import type { FeatureContext } from "./types.ts";
 
+// Only where blind judges found these cases at least as good (scripts/case-speed/README.md).
+const PLANNED_R2_LANGUAGES = ["es"];
+
 // GENERATE: Use deep research for evidence-backed arguments
 export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   const section = readCaseSection(ctx.input);
   const written = section && await writeCaseSection(ctx, section);
-  if (written) return await ctx.respond({ output: written, discoveredSources: [], sourceAssessments: ctx.sourceAssessments });
+  if (written) return await ctx.respond({ ...written, sourceAssessments: ctx.sourceAssessments });
   const feature = "generate" as const;
   const { req, userId, provider, model, reasoningEffort, workSignal, sources, sourceAssessments, sourceDecisionCandidates, researchDeps, startTime, researchUsageForLog, recordMainResult, buildSystemPromptFor } = ctx;
   // A whole case never sees the kept one.
@@ -94,18 +98,24 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   const searchContext = buildResearchContext(research);
 
   const writeCase = async () => {
-    // R2 has a plan of its own, and the Conclusor's speech is short enough for one call.
-    if (role !== "r2" && role !== "conc" && canPlanCase(model, reasoningEffort)) {
+    // The Conclusor's speech is short enough for one call.
+    const planned = role === "r2" ? PLANNED_R2_LANGUAGES.includes(language) : role !== "conc";
+    if (planned && canPlanCase(model, reasoningEffort)) {
       const [planSystemPrompt, writerSystemPrompt] = await Promise.all([CASE_PLAN_PROMPT, CASE_WRITER_PROMPT]
         .map((task) => buildSystemPromptFor(feature, research, sources, task)));
-      return await writePlannedCase({
+      const request = {
         callAI, model, searchContext,
         planSystemPrompt,
         writerSystemPrompt,
         input: { ...sanitizedInput, motion, side, role, length },
         signal: workSignal,
         stream: ctx.stream,
-      });
+      };
+      if (role !== "r2") return await writePlannedCase(request);
+      // When that does not work out, the R2 case is written as below.
+      const written = await writePlannedR2Case(request, (usage) =>
+        logUsage(userId, feature, provider, CASE_PLAN_MODEL, usage, Date.now() - startTime, "error", "planned_r2_fallback"));
+      if (written) return written;
     }
     const systemPrompt = await buildSystemPromptFor(feature, research);
     const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
