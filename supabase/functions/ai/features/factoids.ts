@@ -36,6 +36,7 @@ export async function handleFactoids(ctx: FeatureContext): Promise<Response> {
   // Only a card from a page read in full, and not a weak one, is kept below.
   // Offering the model anything else to cite costs the student a card.
   const citable = research.readContent.filter((page) => page.result && page.result.qualityLabel !== "weak");
+  ctx.stream?.sources?.(citable.length > 0 ? citable : research.readContent);
   const searchContext = buildResearchContext(citable.length > 0 ? { ...research, searches: [], readContent: citable } : research);
 
   const systemPrompt = await buildSystemPromptFor(feature, research);
