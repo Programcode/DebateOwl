@@ -21,3 +21,6 @@ deno run --allow-read --allow-write scripts/case-speed/pairs.ts /tmp/case-speed/
 - **Why writers use plain JSON, not strict JSON schema:** strict JSON schema with reasoning off caused stray markup/duplicate sentences in opening hooks.
 - **No word limits in planning prompts:** word limits caused Haiku to burn up to 5,000 reasoning tokens counting words.
 - R2 (`supabase/functions/ai/r2-case.ts`) and Conclusor use separate flows from `planned-case.ts`.
+- **R2 plans are Spanish only:** in blind votes `r2-planned-case.ts` won 8 of 12 in Spanish but lost English 4 of 12 (repeated points, fewer of the other side's arguments covered); Hungarian is not proven. It costs about 3.4x as much per case.
+- **Why three small R2 plans, not one:** asked for all 12 answers at once, Sonnet 5.5 reasoned for 12-23 s first; asked for two arguments or six answers, under 1 s.
+- **Test a reply shape with streaming on:** streamed Haiku without reasoning broke its JSON in 6 of 32 speeches when some paragraphs lacked a `source` field, and never without streaming.
