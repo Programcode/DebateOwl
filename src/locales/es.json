@@ -667,7 +667,8 @@
         "factoids": "Datos",
         "ask": "Preguntar",
         "import_source": "Importar fuente"
-      }
+      },
+      "roundsTab": "Rondas públicas"
     },
     "users": {
       "title": "Gestión de usuarios",
@@ -828,6 +829,26 @@
       "characterCount_other": "{{count}}/{{max}} caracteres",
       "selectedCount_one": "{{count}} seleccionado",
       "selectedCount_other": "{{count}} seleccionados"
+    },
+    "rounds": {
+      "title": "Rondas publicadas",
+      "description": "Las rondas de práctica que los visitantes hicieron públicas, hasta las 100 más recientes. Para encontrar una denunciada o más antigua, pega su enlace.",
+      "searchLabel": "Enlace o código de la página",
+      "searchPlaceholder": "https://{{host}}/ai-debate/round/…",
+      "search": "Buscar",
+      "showAll": "Ver las más recientes",
+      "loading": "Cargando rondas publicadas",
+      "loadFailed": "No se pudieron cargar las rondas publicadas",
+      "none": "No hay rondas publicadas",
+      "notFound": "Ninguna ronda publicada tiene ese enlace. Puede que ya se haya retirado.",
+      "invalidLink": "Ese no es el enlace de una ronda publicada.",
+      "remove": "Retirar",
+      "removeAria": "Retirar ronda: {{motion}}",
+      "removeTitle": "¿Retirar esta página pública?",
+      "removeDescription": "Se eliminará “{{motion}}”. Su enlace dejará de funcionar y no se podrá volver a publicar. Esta acción no se puede deshacer.",
+      "removeAction": "Retirar página",
+      "removed": "La página se ha retirado",
+      "removeFailed": "No se pudo retirar la página"
     }
   },
   "notFound": {

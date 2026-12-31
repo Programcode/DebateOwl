@@ -24,6 +24,9 @@ const ADMIN_ANNOUNCEMENT_COLUMNS =
 const ADMIN_DEMO_CODE_COLUMNS =
     "id,label,email,role,expires_at,max_uses,use_count,created_by,last_used_at,disabled_at,created_at";
 
+/** How many rounds the published-rounds list shows (admin.rounds.description says it too); an older one is found by its link. */
+const PUBLISHED_ROUNDS_LISTED = 100;
+
 type UsageByUserRow = {
     user_id: string;
     email?: string | null;
@@ -194,6 +197,34 @@ export async function handleRequest(req: Request): Promise<Response> {
             }
 
             return jsonResponse({ success: true }, 200, corsHeaders);
+        }
+
+        // GET /admin?action=published-rounds[&slug=...] - The newest public /ai-debate rounds, or the one with that slug
+        if (action === "published-rounds" && req.method === "GET") {
+            const slug = url.searchParams.get("slug");
+            const newest = supabase
+                .from("published_demo_rounds")
+                .select("slug, motion, published_at")
+                .order("published_at", { ascending: false })
+                .limit(PUBLISHED_ROUNDS_LISTED);
+            const { data, error } = await (slug === null ? newest : newest.eq("slug", slug));
+            if (error) throw error;
+
+            return jsonResponse({ rounds: data }, 200, corsHeaders);
+        }
+
+        // POST /admin?action=remove-published-round - Delete a public round. "removed" is false when it was already gone.
+        if (action === "remove-published-round" && req.method === "POST") {
+            const { slug } = await req.json().catch(() => ({})) ?? {};
+            if (typeof slug !== "string" || !slug) {
+                return jsonResponse({ error: "Round slug is required" }, 400, corsHeaders);
+            }
+
+            const { data, error } = await supabase.rpc("remove_published_demo_round", { p_slug: slug });
+            if (error) throw error;
+
+            console.log(`[ADMIN] published round removed=${data === true} slug=${slug.slice(0, 12)} by=${user.id}`);
+            return jsonResponse({ removed: data === true }, 200, corsHeaders);
         }
 
         // GET /admin?action=stats - Get usage statistics

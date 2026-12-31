@@ -667,7 +667,8 @@
         "factoids": "Factoids",
         "ask": "Ask",
         "import_source": "Source Import"
-      }
+      },
+      "roundsTab": "Public rounds"
     },
     "users": {
       "title": "User Management",
@@ -828,6 +829,26 @@
       "characterCount_other": "{{count}}/{{max}} characters",
       "selectedCount_one": "{{count}} selected",
       "selectedCount_other": "{{count}} selected"
+    },
+    "rounds": {
+      "title": "Published rounds",
+      "description": "The practice rounds that visitors made public, up to the 100 newest. To find a reported or older one, paste its link.",
+      "searchLabel": "Link or page code",
+      "searchPlaceholder": "https://{{host}}/ai-debate/round/…",
+      "search": "Find",
+      "showAll": "Show newest",
+      "loading": "Loading published rounds",
+      "loadFailed": "Could not load published rounds",
+      "none": "No published rounds",
+      "notFound": "No published round has that link. It may already be removed.",
+      "invalidLink": "That is not a link to a published round.",
+      "remove": "Remove",
+      "removeAria": "Remove round: {{motion}}",
+      "removeTitle": "Remove this public page?",
+      "removeDescription": "“{{motion}}” will be deleted. Its link stops working and it cannot be published again. This cannot be undone.",
+      "removeAction": "Remove page",
+      "removed": "The page is removed",
+      "removeFailed": "Could not remove the page"
     }
   },
   "notFound": {

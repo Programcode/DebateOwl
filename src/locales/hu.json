@@ -667,7 +667,8 @@
         "factoids": "Tények",
         "ask": "Kérdezés",
         "import_source": "Forrás importálása"
-      }
+      },
+      "roundsTab": "Nyilvános körök"
     },
     "users": {
       "title": "Felhasználók kezelése",
@@ -828,6 +829,26 @@
       "characterCount_other": "{{count}}/{{max}} karakter",
       "selectedCount_one": "{{count}} kiválasztva",
       "selectedCount_other": "{{count}} kiválasztva"
+    },
+    "rounds": {
+      "title": "Közzétett körök",
+      "description": "A látogatók által közzétett gyakorlókörök, legfeljebb a 100 legújabb. Egy bejelentett vagy régebbi kört a linkje beillesztésével találsz meg.",
+      "searchLabel": "Link vagy oldalkód",
+      "searchPlaceholder": "https://{{host}}/ai-debate/round/…",
+      "search": "Keresés",
+      "showAll": "Legújabbak",
+      "loading": "Közzétett körök betöltése",
+      "loadFailed": "Nem sikerült betölteni a közzétett köröket",
+      "none": "Nincs közzétett kör",
+      "notFound": "Nincs közzétett kör ezzel a linkkel. Lehet, hogy már eltávolították.",
+      "invalidLink": "Ez nem egy közzétett kör linkje.",
+      "remove": "Eltávolítás",
+      "removeAria": "Kör eltávolítása: {{motion}}",
+      "removeTitle": "Eltávolítod ezt a nyilvános oldalt?",
+      "removeDescription": "A(z) „{{motion}}” törlődik. A linkje nem működik többé, és a kört nem lehet újra közzétenni. Ez nem vonható vissza.",
+      "removeAction": "Oldal eltávolítása",
+      "removed": "Az oldal eltávolítva",
+      "removeFailed": "Nem sikerült eltávolítani az oldalt"
     }
   },
   "notFound": {
