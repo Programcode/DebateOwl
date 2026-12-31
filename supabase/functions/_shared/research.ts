@@ -21,7 +21,7 @@ export type { ExaResult, RankedSearchResult, ResearchSource };
 
 import type { ReasoningEffort } from "./model-catalog.ts";
 import { normalizeExaUsage, type NormalizedUsage } from "./cost.ts";
-import { MAX_FETCHED_PAGE_CHARS, MAX_RESEARCH_SNIPPETS } from "./prompt-budget.ts";
+import { MAX_FETCHED_PAGE_CHARS } from "./prompt-budget.ts";
 
 
 // Local browser gates point this at a fake provider; production leaves it unset.
@@ -505,7 +505,7 @@ async function deepResearchInner(
   seedResults.forEach((results) => allResults.push(...results));
 
   const initialRanked = rankSearchResults(allResults, claim, preferredSourceType, locale);
-  const initialText = formatRankedSearchResults(initialRanked.slice(0, 12));
+  const initialText = formatRankedSearchResults(initialRanked);
 
   // Round 2: AI generates follow-up queries (skipped in light mode)
   if (options.maxFollowUpQueries > 0) {
@@ -622,17 +622,12 @@ export function buildResearchContext(research: ResearchContext): string {
       if (!result.url || listed.has(result.url)) return false;
       listed.add(result.url);
       return true;
-    })
-    .slice(0, MAX_RESEARCH_SNIPPETS);
+    });
 
   if (research.searches.length > 0) {
     ctx += `Searches run: ${research.searches.map((search) => `"${search.query}"`).join("; ")}\n\n`;
   }
-  if (snippets.length > 0) {
-    ctx += `--- Search results ---\n${formatRankedSearchResults(snippets)}\n\n`;
-  }
-
-  // Add full page content
+  // Ask trims the end of long contexts. Keep fetched evidence ahead of snippets.
   if (research.readContent.length > 0) {
     ctx += "\n=== FULL PAGE CONTENT (verified sources) ===\n\n";
     for (const page of research.readContent) {
@@ -640,6 +635,10 @@ export function buildResearchContext(research: ResearchContext): string {
       const warning = page.result?.qualityLabel === "weak" ? " [WEAK, do not cite as evidence]" : "";
       ctx += `--- From: ${page.title} (${page.url}) ---\nSource quality: ${quality}${warning}\n${page.content.slice(0, MAX_FETCHED_PAGE_CHARS)}\n\n`;
     }
+  }
+
+  if (snippets.length > 0) {
+    ctx += `--- Search results ---\n${formatRankedSearchResults(snippets)}\n\n`;
   }
 
   return ctx;

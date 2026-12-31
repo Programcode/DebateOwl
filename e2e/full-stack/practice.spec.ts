@@ -130,7 +130,7 @@ test("a flowchart is kept while the student works elsewhere, and saving it again
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("Homework map");
-  await page.getByRole("dialog").getByRole("button", { name: "Save flowchart" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save flowchart" }).dblclick();
   await expect.poll(async () => (await charts()).length).toBe(1);
   const [{ nodes }] = await charts();
   await addNode("Families without help");

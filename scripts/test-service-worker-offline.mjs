@@ -119,6 +119,7 @@ async function main() {
   const manifest = JSON.parse(await readFile('dist/.vite/manifest.json', 'utf8'));
   const en = JSON.parse(await readFile('src/locales/en.json', 'utf8'));
   const es = JSON.parse(await readFile('src/locales/es.json', 'utf8'));
+  const { timer } = JSON.parse(await readFile('src/locales/tools/en.json', 'utf8'));
   const { product } = JSON.parse(await readFile('src/config/site.json', 'utf8'));
   const chunk = (key) => `/${manifest[key].file}`;
   const entryPath = chunk('index.html');
@@ -264,12 +265,12 @@ async function main() {
     }
 
     // The timer runs offline.
-    const clock = page.getByRole('timer', { name: en.timer.displayLabel });
+    const clock = page.getByRole('timer', { name: timer.clockLabel });
     const before = await clock.textContent();
-    await page.getByRole('button', { name: en.timer.start, exact: true }).click();
+    await page.getByRole('button', { name: timer.start, exact: true }).click();
     await page.waitForFunction(([name, start]) =>
       document.querySelector(`[role="timer"][aria-label="${name}"]`)?.textContent !== start,
-    [en.timer.displayLabel, before], { timeout: CONTENT_TIMEOUT_MS });
+    [timer.clockLabel, before], { timeout: CONTENT_TIMEOUT_MS });
 
     // Switching language offline uses the precached Spanish strings.
     await page.getByRole('button', { name: en.langSwitcher.label }).click();

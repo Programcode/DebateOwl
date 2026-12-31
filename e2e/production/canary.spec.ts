@@ -36,7 +36,7 @@ async function signInAsCanary(page: Page, { aiRequest }: { aiRequest: boolean })
 // Claude Haiku 5.5 is the Basic default, so this is the path most users take.
 async function pickBasicDefault(page: Page, feature: string) {
   await page.getByRole("combobox", { name: `Select AI model for ${feature}` }).click();
-  await page.getByRole("option", { name: /Claude Haiku 5\.5/ }).first().click();
+  await page.getByRole("option", { name: /^Claude Haiku 5\.5/ }).click();
 }
 
 test("the production site loads and guards the app", async ({ page, baseURL }) => {
