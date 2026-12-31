@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ThinkingDots } from '@/components/ui/button';
 import { OwlAvatar, type OwlPose } from '@/components/brand/Owl';
 import type { LivePhase } from '@/lib/ai/client';
+import { CategoryScore } from '@/components/features/sparring/SparringScores';
 import { useDebateStore } from '@/lib/stores/debate-store';
 import { cn } from '@/lib/utils';
 import { ToolRunStatus, useElapsedSeconds, type LiveRunState } from './tool-run';
@@ -30,6 +32,13 @@ export function LiveCaret({ className }: { className?: string }) {
 
 function Block({ block, writing }: { block: DraftBlock; writing: boolean }) {
   const caret = writing ? <LiveCaret /> : null;
+  if (block.heading && block.scores) {
+    return (
+      <div className="pt-2 first:pt-0">
+        <CategoryScore title={<p className="font-semibold text-foreground">{block.heading}{caret}</p>} {...block.scores} />
+      </div>
+    );
+  }
   if (block.heading) {
     return <p className="pt-2 font-semibold text-foreground first:pt-0">{block.heading}{caret}</p>;
   }
@@ -61,10 +70,13 @@ export function LiveToolRun({
   sections,
   onCancel,
   pose,
+  children,
 }: {
   label: string;
   live: LiveRunState;
   sections: DraftSection[];
+  /** Shown above the sections once there is something to read. */
+  children?: ReactNode;
   onCancel?: () => void;
   /** The tool's own owl for the whole run, in place of the phase poses. */
   pose?: OwlPose;
@@ -87,13 +99,14 @@ export function LiveToolRun({
     );
   }
   // The owl looks things up while researching or checking sources, and has an idea before it writes.
-  if (sections.length === 0) {
+  const sources = live.sources ?? [];
+  if (sections.length === 0 && sources.length === 0) {
     return <ToolRunStatus label={status} onCancel={onCancel} pose={pose ?? (live.phase === 'research' || live.phase === 'checking' ? 'skeptical' : 'idea')} />;
   }
 
   const lastSection = sections.length - 1;
-  const lastBlock = sections[lastSection].blocks.length - 1;
-  const writing = live.phase === 'writing';
+  const lastBlock = (sections[lastSection]?.blocks.length ?? 0) - 1;
+  const writing = live.phase === 'writing' && sections.length > 0;
   return (
     <div data-testid="live-draft" className="space-y-4" aria-busy="true">
       <div className="flex items-center gap-3 rounded-lg border-2 border-brand-tint-border bg-brand-tint px-3 py-2.5">
@@ -109,6 +122,19 @@ export function LiveToolRun({
           </Button>
         )}
       </div>
+      {sources.length > 0 && (
+        <ul className="space-y-2 px-1 text-sm motion-safe:animate-in fade-in-0 duration-300" aria-label={t('tools.researchedSources', { total: sources.length, defaultValue: 'Researched sources ({{total}})' })}>
+          {sources.map((source) => (
+            <li key={source.url}>
+              <a href={source.url} target="_blank" rel="noopener noreferrer" className="flex items-baseline gap-2 hover:underline">
+                <span className="line-clamp-2 font-medium text-foreground">{source.title}</span>
+                <span className="max-w-1/2 shrink-0 break-all text-xs text-muted-foreground">{new URL(source.url).hostname.replace(/^www\./, '')}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {children}
       {sections.map((section, sectionIndex) => (
         <section key={section.id} className="space-y-3 rounded-lg border-2 border-border bg-card p-4 motion-safe:animate-in fade-in-0 slide-in-from-bottom-1 duration-300 sm:p-5" aria-label={section.title}>
           <h3 className="text-base font-extrabold text-heading">{section.title}</h3>
