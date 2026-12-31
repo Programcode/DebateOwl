@@ -27,6 +27,14 @@ async function signInAsCanary(page: Page, { aiRequest }: { aiRequest: boolean })
   const client = createClient(supabaseUrl, anonKey!, { auth: { persistSession: false } });
   const { data, error } = await client.auth.signInWithPassword({ email: email!, password: password! });
   if (error || !data.session) throw error ?? new Error("Canary sign-in failed");
+  // These tests look for English labels, and the account's saved language may be another one.
+  await page.route("**/rest/v1/user_settings*", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const settings = await response.json() as unknown;
+    const inEnglish = (row: unknown) => row && typeof row === "object" && "language" in row ? { ...row, language: "en" } : row;
+    await route.fulfill({ response, json: Array.isArray(settings) ? settings.map(inEnglish) : inEnglish(settings) });
+  });
   await page.addInitScript((session) => {
     localStorage.setItem("debate-auth-production", JSON.stringify(session));
     localStorage.setItem("debate-trainer-onboarding", JSON.stringify({ state: { hasCompletedOnboarding: true, isTourRunning: false }, version: 0 }));
