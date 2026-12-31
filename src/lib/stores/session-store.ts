@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { shallow } from 'zustand/shallow';
 import { resilientLocalStorage } from '@/lib/stores/resilient-local-storage';
+import { isUnchanged, loadRows, MAX_IDS, versionOf, withRowVersions, withVersion } from '@/lib/stores/row-versions';
 import type { Node, Edge } from 'reactflow';
 import type { GenerateOutput, GenerateInput } from '../ai/schemas/generate';
 import type { AttackOutput, AttackInput } from '../ai/schemas/attack';
@@ -335,18 +337,32 @@ function settledData<T>(label: string, result: PromiseSettledResult<{ data?: T |
 /** PostgREST answers at most 1,000 rows, with no sign that it left some out. */
 const MESSAGE_PAGE = 1000;
 
-/** Every chat's messages, oldest first. Null when any part of them could not be read. */
-async function loadMessages(): Promise<SupabaseMessageRow[] | null> {
+/** These chats' messages, or every chat's, oldest first. Null when any part of them could not be read. */
+async function loadMessages(chatIds?: string[]): Promise<SupabaseMessageRow[] | null> {
   const rows: SupabaseMessageRow[] = [];
   for (;;) {
+    const messages = supabase.from('messages').select('*');
     const [result] = await Promise.allSettled([
-      supabase.from('messages').select('*').order('created_at', { ascending: true }).order('id').range(rows.length, rows.length + MESSAGE_PAGE - 1),
+      (chatIds ? messages.in('chat_id', chatIds) : messages).order('created_at', { ascending: true }).order('id').range(rows.length, rows.length + MESSAGE_PAGE - 1),
     ]);
     const page = settledData<SupabaseMessageRow[]>('messages', result);
     if (!page) return null;
     rows.push(...page);
     if (page.length < MESSAGE_PAGE) return rows;
   }
+}
+
+/** Every chat, with the row numbers of its messages unless the database refuses to give them. */
+async function loadChats() {
+  const read = (columns: string) => supabase.from('chats').select(columns).order('created_at', { ascending: false });
+  const result = await read('*,xmin,messages(xmin)');
+  return (result.status === 400 || result.status === 403 ? await read('*') : result) as unknown as { data: SupabaseChatRow[] | null; error: { message?: string } | null };
+}
+
+/** The numbers of a chat and its messages. None when some messages may be left out. */
+function chatVersion({ xmin, messages }: SupabaseChatRow): string | undefined {
+  if (!xmin || !messages || messages.length >= MESSAGE_PAGE) return undefined;
+  return [xmin, ...messages.map((message) => message.xmin).sort()].join();
 }
 
 /** The lists a load from the server replaces. */
@@ -440,6 +456,7 @@ interface DebateColumns {
 }
 
 interface SupabaseSavedRow<T> extends DebateColumns {
+  xmin?: string;
   id: string;
   title: string;
   output: T;
@@ -447,6 +464,7 @@ interface SupabaseSavedRow<T> extends DebateColumns {
 }
 
 interface SupabaseFlowchartRow extends DebateColumns {
+  xmin?: string;
   id: string;
   title: string;
   nodes: Node[];
@@ -455,6 +473,8 @@ interface SupabaseFlowchartRow extends DebateColumns {
 }
 
 interface SupabaseChatRow extends DebateColumns {
+  xmin?: string;
+  messages?: Array<{ xmin: string }>;
   id: string;
   title: string;
   created_at: string;
@@ -470,6 +490,7 @@ interface SupabaseMessageRow {
 }
 
 interface SupabaseSourceRow {
+  xmin?: string;
   id: string;
   title: string;
   content: string;
@@ -587,15 +608,17 @@ export function isPendingSource(source: Pick<Source, 'id'>): boolean {
   return source.id.startsWith(PENDING_SOURCE_PREFIX);
 }
 
-function savedFromRow<T>(row: SupabaseSavedRow<T>): SavedItem<T> {
-  return {
+type SavedOrRow<T> = SupabaseSavedRow<T> | SavedItem<T>;
+
+function savedFromRow<T>(row: SavedOrRow<T>): SavedItem<T> {
+  return isUnchanged<SavedItem<T>>(row) ? row : withVersion({
     id: row.id,
     data: row.output,
     createdAt: toTimestamp(row.created_at),
     title: row.title,
     debateId: row.debate_id ?? null,
     side: row.side ?? null,
-  };
+  }, row.xmin);
 }
 
 function markDebateActivity(debateId: string | null | undefined) {
@@ -1283,15 +1306,15 @@ export const useSessionStore = create<SessionState>()(
         const writesInFlight = new Set(sourceToggles.keys());
         const before = get();
         const results = await Promise.allSettled([
-          supabase.from('cases').select('*').order('created_at', { ascending: false }),
-          supabase.from('attacks').select('*').order('created_at', { ascending: false }),
-          supabase.from('brainstorms').select('*').order('created_at', { ascending: false }),
-          supabase.from('factoids').select('*').order('created_at', { ascending: false }),
-          supabase.from('chats').select('*').order('created_at', { ascending: false }),
-          supabase.from('flowcharts').select('*').order('created_at', { ascending: false }),
-          supabase.from('sources').select('*').order('created_at', { ascending: false }),
+          loadRows<SupabaseSavedRow<GenerateOutput>, SavedItem<GenerateOutput>>('cases', before.savedCases),
+          loadRows<SupabaseSavedRow<AttackOutput>, SavedItem<AttackOutput>>('attacks', before.savedAttacks),
+          loadRows<SupabaseSavedRow<BrainstormOutput>, SavedItem<BrainstormOutput>>('brainstorms', before.savedBrainstorms),
+          loadRows<SupabaseSavedRow<FactoidsOutput>, SavedItem<FactoidsOutput>>('factoids', before.savedFactoids),
+          loadChats(),
+          loadRows<SupabaseFlowchartRow, SavedItem<FlowchartData>>('flowcharts', before.savedFlowcharts),
+          loadRows<SupabaseSourceRow, Source>('sources', before.sourceLibrary),
           supabase.from('source_folders').select('*').order('created_at', { ascending: true }),
-          supabase.from('crossfires').select('id,title,output,created_at,debate_id,side').order('created_at', { ascending: false }),
+          loadRows<SupabaseSavedRow<unknown>, SavedItem<unknown>>('crossfires', before.savedCrossfires, 'id,title,output,created_at,debate_id,side'),
         ]);
 
         const [
@@ -1306,18 +1329,25 @@ export const useSessionStore = create<SessionState>()(
           crossfiresRes,
         ] = results;
 
-        const casesData = settledData<SupabaseSavedRow<GenerateOutput>[]>('cases', casesRes);
-        const attacksData = settledData<SupabaseSavedRow<AttackOutput>[]>('attacks', attacksRes);
-        const brainstormsData = settledData<SupabaseSavedRow<BrainstormOutput>[]>('brainstorms', brainstormsRes);
-        const factoidsData = settledData<SupabaseSavedRow<FactoidsOutput>[]>('factoids', factoidsRes);
+        const casesData = settledData<SavedOrRow<GenerateOutput>[]>('cases', casesRes);
+        const attacksData = settledData<SavedOrRow<AttackOutput>[]>('attacks', attacksRes);
+        const brainstormsData = settledData<SavedOrRow<BrainstormOutput>[]>('brainstorms', brainstormsRes);
+        const factoidsData = settledData<SavedOrRow<FactoidsOutput>[]>('factoids', factoidsRes);
         const chatsData = settledData<SupabaseChatRow[]>('chats', chatsRes);
-        const flowchartsData = settledData<SupabaseFlowchartRow[]>('flowcharts', flowchartsRes);
-        const sourcesData = settledData<SupabaseSourceRow[]>('sources', sourcesRes);
+        const flowchartsData = settledData<Array<SupabaseFlowchartRow | SavedItem<FlowchartData>>>('flowcharts', flowchartsRes);
+        const sourcesData = settledData<Array<SupabaseSourceRow | Source>>('sources', sourcesRes);
         const sourceFoldersData = settledData<SupabaseSourceFolderRow[]>('source_folders', sourceFoldersRes);
-        const crossfiresData = settledData<SupabaseSavedRow<unknown>[]>('crossfires', crossfiresRes);
+        const crossfiresData = settledData<SavedOrRow<unknown>[]>('crossfires', crossfiresRes);
 
         const chatRows = chatsData || [];
-        const messageRows = chatRows.length ? await loadMessages() : [];
+        const shownChats = new Map(before.savedChats.map((chat) => [chat.id, chat]));
+        const unchangedChat = (row: SupabaseChatRow) => {
+          const version = chatVersion(row);
+          return version && versionOf(shownChats.get(row.id)) === version ? shownChats.get(row.id) : undefined;
+        };
+        const changedChats = chatRows.filter((row) => !unchangedChat(row)).map((row) => row.id);
+        const loadAll = changedChats.length === chatRows.length || changedChats.length > MAX_IDS;
+        const messageRows = changedChats.length ? await loadMessages(loadAll ? undefined : changedChats) : [];
 
         // Something was saved, changed or deleted while this loaded, so this
         // snapshot is older than the screen. Read again rather than undo it.
@@ -1326,14 +1356,14 @@ export const useSessionStore = create<SessionState>()(
         if (SERVER_LISTS.some((list) => now[list] !== before[list])) return get().hydrateFromServer();
 
         const flowchartRows = flowchartsData || [];
-        const serverFlowcharts = flowchartRows.map((row) => ({
+        const serverFlowcharts = flowchartRows.map((row) => isUnchanged<SavedItem<FlowchartData>>(row) ? row : withVersion({
           id: row.id,
           data: { nodes: row.nodes, edges: row.edges },
           createdAt: toTimestamp(row.created_at),
           title: row.title,
           debateId: row.debate_id ?? null,
           side: row.side ?? null,
-        }));
+        }, row.xmin));
 
         const messageMap = new Map<string, Message[]>();
         messageRows?.forEach((row) => {
@@ -1349,19 +1379,18 @@ export const useSessionStore = create<SessionState>()(
         });
 
         // A chat whose messages could not be read keeps the ones already here.
-        const knownChats = new Map(now.savedChats.map((chat) => [chat.id, chat.data]));
-        const serverChats = chatRows.map((row) => ({
+        const serverChats = chatRows.map((row) => unchangedChat(row) ?? withVersion({
           id: row.id,
           title: row.title,
           createdAt: toTimestamp(row.created_at),
-          data: (messageRows ? messageMap.get(row.id) : knownChats.get(row.id)) || [],
+          data: (messageRows ? messageMap.get(row.id) : shownChats.get(row.id)?.data) || [],
           debateId: row.debate_id ?? null,
           side: row.side ?? null,
-        }));
+        }, messageRows ? chatVersion(row) : undefined));
 
         const sourceRows = sourcesData || [];
         const sourceFolderRows = sourceFoldersData || [];
-        const serverSources = sourceRows.map((row): Source => ({
+        const serverSources = sourceRows.map((row): Source => isUnchanged<Source>(row) ? row : withVersion({
           id: row.id,
           title: row.title,
           content: row.content,
@@ -1372,30 +1401,32 @@ export const useSessionStore = create<SessionState>()(
           debateId: row.debate_id ?? null,
           isActive: row.is_active,
           createdAt: toTimestamp(row.created_at),
-        }));
+        }, row.xmin));
         const serverSourceFolders = sourceFolderRows.map((row) => normalizeFolder(row.name));
 
         // The server is the source of truth for signed-in users. Replacing (not
         // merging) keeps purged legacy rows and other accounts' rows out of
         // debates; a list whose query failed keeps its last known state.
+        // An unchanged list keeps its array, so nothing is drawn or saved for it.
+        const keepIfSame = <T>(shown: T[], loaded: T[]) => shallow(shown, loaded) ? shown : loaded;
         set((state) => ({
-          savedCases: casesData ? casesData.map(savedFromRow) : state.savedCases,
-          savedAttacks: attacksData ? attacksData.map(savedFromRow) : state.savedAttacks,
-          savedBrainstorms: brainstormsData ? brainstormsData.map(savedFromRow) : state.savedBrainstorms,
-          savedFactoids: factoidsData ? factoidsData.map(savedFromRow) : state.savedFactoids,
-          savedCrossfires: crossfiresData ? crossfiresData.map(savedFromRow) : state.savedCrossfires,
-          savedChats: chatsData ? serverChats : state.savedChats,
-          savedFlowcharts: flowchartsData ? serverFlowcharts : state.savedFlowcharts,
-          sourceFolders: mergeSourceFolders([...(sourceFoldersData ? [] : state.sourceFolders), ...serverSourceFolders], sourcesData ? serverSources : state.sourceLibrary),
+          savedCases: casesData ? keepIfSame(state.savedCases, casesData.map(savedFromRow)) : state.savedCases,
+          savedAttacks: attacksData ? keepIfSame(state.savedAttacks, attacksData.map(savedFromRow)) : state.savedAttacks,
+          savedBrainstorms: brainstormsData ? keepIfSame(state.savedBrainstorms, brainstormsData.map(savedFromRow)) : state.savedBrainstorms,
+          savedFactoids: factoidsData ? keepIfSame(state.savedFactoids, factoidsData.map(savedFromRow)) : state.savedFactoids,
+          savedCrossfires: crossfiresData ? keepIfSame(state.savedCrossfires, crossfiresData.map(savedFromRow)) : state.savedCrossfires,
+          savedChats: chatsData ? keepIfSame(state.savedChats, serverChats) : state.savedChats,
+          savedFlowcharts: flowchartsData ? keepIfSame(state.savedFlowcharts, serverFlowcharts) : state.savedFlowcharts,
+          sourceFolders: keepIfSame(state.sourceFolders, mergeSourceFolders([...(sourceFoldersData ? [] : state.sourceFolders), ...serverSourceFolders], sourcesData ? serverSources : state.sourceLibrary)),
           // Rows still saving stay, and a switch flipped after this read began keeps its value.
           sourceLibrary: sourcesData
-            ? [
+            ? keepIfSame(state.sourceLibrary, [
               ...state.sourceLibrary.filter(isPendingSource),
               ...serverSources.map((source) => {
                 const toggle = lastSourceToggle.get(source.id);
-                return toggle && (toggle.seq > hydrateSeq || writesInFlight.has(source.id)) ? { ...source, isActive: toggle.value } : source;
+                return toggle && toggle.value !== source.isActive && (toggle.seq > hydrateSeq || writesInFlight.has(source.id)) ? { ...source, isActive: toggle.value } : source;
               }),
-            ]
+            ])
             : state.sourceLibrary,
           serverHydration: casesData && attacksData && brainstormsData && factoidsData && chatsData && messageRows && crossfiresData ? 'complete' : 'partial',
         }));
@@ -1459,7 +1490,7 @@ export const useSessionStore = create<SessionState>()(
     }),
     {
       name: 'debate-trainer-storage',
-      storage: resilientLocalStorage(['generateForm', 'attackForm', 'brainstormForm', 'factoidsForm'] satisfies Array<keyof SessionState>),
+      storage: withRowVersions(resilientLocalStorage(['generateForm', 'attackForm', 'brainstormForm', 'factoidsForm'] satisfies Array<keyof SessionState>)),
       // v1 scopes saved work and sources to debates. Drop lists persisted by
       // older clients: the server replaces them on hydrate, and keeping them
       // would resurrect purged legacy rows and debate-less sources.

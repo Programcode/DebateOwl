@@ -40,6 +40,59 @@ test("a long chat history keeps its newest messages, and a failed load keeps wha
   await expect(page.getByText(/ 0 messages/)).toHaveCount(0);
 });
 
+test("a repeat visit downloads only what changed elsewhere", async ({ signedIn: page, user }) => {
+  await startDebate(page, MOTION);
+  const userId = await user.userId();
+  const { data: debate } = await admin.from("debates").select("id").eq("user_id", userId).single();
+  const source = (title: string) => ({ user_id: userId, debate_id: debate!.id, title, content: `${title} text`, type: "text", folder: "General" });
+  const saved = await admin.from("sources").insert(["Edited", "Deleted", "Untouched"].map(source)).select("id,title");
+  expect(saved.error).toBeNull();
+  const id = (title: string) => saved.data!.find((row) => row.title === title)!.id as string;
+
+  const cases = await admin.from("cases").insert(["Case A", "Case B"].map((title) => ({ user_id: userId, debate_id: debate!.id, side: "pro", title, input: {}, output: { summary: `${title} text` } }))).select("id,title");
+  expect(cases.error).toBeNull();
+
+  await seedChat(user, "Quiet chat", 2, Date.now() - 60_000);
+  await seedChat(user, "Busy chat", 2, Date.now() - 60_000);
+
+  const texts: string[] = [];
+  page.on("response", async (response) => {
+    if (response.request().method() === "GET" && /\/rest\/v1\/(sources|cases|messages)\?/.test(response.url())) texts.push(await response.text().catch(() => ""));
+  });
+  const library = async () => {
+    texts.length = 0;
+    await page.goto("/app/library");
+    await page.waitForLoadState("networkidle");
+  };
+  await library();
+  await expect(page.getByText("Untouched text")).toBeVisible();
+
+  await library();
+  await expect(page.getByText("Untouched text")).toBeVisible();
+  expect(texts.join()).not.toMatch(/text|message/);
+
+  // Another device: nothing in these rows but the text says that they changed.
+  await admin.from("sources").update({ content: "Rewritten elsewhere" }).eq("id", id("Edited"));
+  await admin.from("sources").delete().eq("id", id("Deleted"));
+  await admin.from("sources").insert(source("Added"));
+  await admin.from("cases").update({ output: { summary: "Regenerated elsewhere" } }).eq("id", cases.data!.find((row) => row.title === "Case A")!.id);
+  const { data: busy } = await admin.from("chats").select("id").eq("user_id", userId).eq("title", "Busy chat").single();
+  await admin.from("messages").insert({ chat_id: busy!.id, role: "user", content: "Asked elsewhere" });
+  await library();
+  await expect(page.getByText("Rewritten elsewhere")).toBeVisible();
+  await expect(page.getByText("Added text")).toBeVisible();
+  await expect(page.getByText("Deleted text")).toHaveCount(0);
+  await expect(page.getByText("Untouched text")).toBeVisible();
+  expect(texts.join()).not.toContain("Untouched text");
+  expect(texts.join()).toContain("Regenerated elsewhere");
+  expect(texts.join()).not.toContain("Case B text");
+  expect(texts.join()).not.toContain("Quiet chat message");
+  const stored = () => page.evaluate(() => localStorage.getItem("debate-trainer-storage") ?? "");
+  await expect.poll(stored).toContain("Regenerated elsewhere");
+  for (const kept of ["Case B text", "Quiet chat message 2", "Busy chat message 2", "Asked elsewhere"]) expect(await stored()).toContain(kept);
+  expect(await stored()).not.toContain("Case A text");
+});
+
 test("work saved while the page is still loading stays on screen", async ({ signedIn: page }) => {
   await startDebate(page, MOTION);
   // The server answers with the chart list as it was, but the answer arrives late.
