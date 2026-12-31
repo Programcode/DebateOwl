@@ -57,7 +57,9 @@ function renderKeptCase(kept: KeptCase, section: CaseSection): string {
   return `<current-case>\n${neutralizeStructureTags(text)}\n</current-case>`;
 }
 
-const FACTS_FROM_RESEARCH = `Facts come only from the attached research or Library, and each states what its source found: the same figure, the same people and place, no stronger, with the source and year named in the sentence. Prefer facts the current version does not use. Always end the JSON with sources: every source you name, with its link copied from the research.`;
+// The model copies its proof first and writes from it. Written straight from long
+// pages, it stretched a statistic and renamed an authority in one case of five.
+const FACTS_FROM_RESEARCH = `fact comes first: the one or two sentences of the attached research or Library that the text rests on, copied word for word in their own language, with nothing changed, shortened or added. Prefer a fact the current version does not use. text then says what fact says and no more: the same figure, the same people, place and year, the same cause, and never "all" or "proves" where it says "some" or "is linked to". Name whoever found it as the page names it; when you are not sure of an official name in our language, keep the original one. Every figure, study and authority in text is in its fact or already in the case. Always end the JSON with sources: every source you name, with its link copied from the research.`;
 const FACTS_FROM_CASE = "Name no study, figure or source that is not already in the case. A plain example or a scene from everyday life needs none.";
 
 /** What to write and the JSON to return it in. */
@@ -74,12 +76,12 @@ Return ONLY {"closingLine": ""}.
 State no fact about a country, a law or a study, not even one from the case: the line is an idea, not evidence.`;
     case "reinforce":
       return `Write the ${count} paragraphs that back up the team's arguments again. Return to the same ${count === 1 ? "argument" : `${count} arguments, in the same order`}: ${kept.reinforce.map((item) => item.argument).join("; ")}.
-Return ONLY {"reinforce": [{"argument": "the argument it returns to, as the case names it", "text": ""}], ${SOURCES_FIELD}}. reinforce has exactly ${count} ${count === 1 ? "entry" : "entries"}.
-text is one spoken paragraph of about 100-120 words: name the argument, give the strongest fact for it that the current version does not use, say what it means in plain words, and tie it back to the motion. No new arguments.
+Return ONLY {"reinforce": [{"argument": "the argument it returns to, as the case names it", "fact": "", "text": ""}], ${SOURCES_FIELD}}. reinforce has exactly ${count} ${count === 1 ? "entry" : "entries"}.
+text is one spoken paragraph of about 100-120 words: name the argument, give the fact with its source and year, say what it means in plain words, and tie it back to the motion. No new arguments.
 ${FACTS_FROM_RESEARCH}`;
     case "whyWeWin":
       return `Write exactly ${count} new reasons why our side won the debate, each two or three spoken sentences.
-Return ONLY {"whyWeWin": [""], ${SOURCES_FIELD}}. whyWeWin has exactly ${count} strings.
+Return ONLY {"whyWeWin": [{"fact": "", "text": ""}], ${SOURCES_FIELD}}. whyWeWin has exactly ${count} ${count === 1 ? "entry" : "entries"}. text is the reason; leave fact empty when the reason needs nothing beyond what the case already says.
 Sum up what the team argued, from the CURRENT DEBATE CONTEXT when it has the team's case, otherwise from this case. No new arguments. Each reason compares our side with theirs from another angle than the current version. Never say the other side said something the case or the debate context does not show.
 ${FACTS_FROM_RESEARCH}`;
   }

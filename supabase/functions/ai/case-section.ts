@@ -108,7 +108,7 @@ export function shapeSection(output: unknown, { section, kept, role, count }: Ca
   const items = (value: unknown) => Array.isArray(value) ? value.slice(0, count) : [];
   const sourced = { ...rest, caseStructure: { thesis: kept.opening.roadmap }, sources: Array.isArray(written?.sources) ? written.sources : [] };
   if (section === "whyWeWin") {
-    const whyWeWin = items(written?.whyWeWin).map(filled).filter(Boolean);
+    const whyWeWin = items(written?.whyWeWin).map((item) => filled(item) ?? filled(record(item)?.text)).filter(Boolean);
     return whyWeWin.length === count ? { ...sourced, whyWeWin } : undefined;
   }
   if (section === "reinforce") {
@@ -122,6 +122,48 @@ export function shapeSection(output: unknown, { section, kept, role, count }: Ca
   return { ...rest, caseStructure: { thesis }, opening: { hook, ...(definition ? { definition } : {}) } };
 }
 
+const plain = (text: string) => text.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Every number in the text, read the English and the continental way: "1.200" is 1200 or 1.2. */
+function numbersIn(text: string): number[][] {
+  return [...text.matchAll(/\d+(?:[.,\u00a0\u202f ]\d{3})*(?:[.,]\d+)?/g)].map(([found]) => {
+    const compact = found.replace(/[\u00a0\u202f ]/g, "");
+    return [Number(compact.replace(/,/g, "")), Number(compact.replace(/\./g, "").replace(",", ".")), Number(compact.replace(/[.,]/g, ""))].filter(Number.isFinite);
+  });
+}
+
+/** Whether a speaker may say `said` for `found`: rounded, or in thousands or millions. A year is never rounded. */
+function sameNumber(said: number, found: number): boolean {
+  if (said >= 1900 && said < 2100 && Number.isInteger(said)) return said === found;
+  return Math.round(found) === said || [1, 1e3, 1e6, 1e9].some((scale) => Math.abs(said * scale - found) <= found * 0.03 || Math.abs(found * scale - said) <= said * 0.03);
+}
+
+/**
+ * What is wrong with the facts a section rests on, or undefined. Its proof has to
+ * be on a page it was given or in the case, and each figure in its text in one of
+ * those two. A figure may be rounded the way a speaker says it.
+ */
+export function unprovenFact(output: unknown, section: CaseSection, pages: string[], kept: KeptCase): string | undefined {
+  const written = record(output)?.[section];
+  const inCase = JSON.stringify(kept);
+  const known = [...pages, inCase].map((page) => ` ${plain(page)} `);
+  for (const value of Array.isArray(written) ? written : []) {
+    const item = record(value);
+    const fact = filled(item?.fact);
+    const text = filled(item?.text) ?? filled(value) ?? "";
+    if (!fact && section === "reinforce") return "A paragraph has no fact.";
+    if (fact) {
+      const words = plain(fact).split(" ");
+      const runs = Array.from({ length: Math.max(1, words.length - 4) }, (_, index) => words.slice(index, index + 5).join(" "));
+      if (!known.some((page) => runs.filter((run) => page.includes(` ${run} `)).length >= runs.length * 0.8)) return `This fact is not in the research word for word: "${fact.slice(0, 300)}"`;
+    }
+    const proven = numbersIn(`${fact ?? ""} ${inCase}`).flat();
+    const missing = numbersIn(text).find((readings) => !readings.some((reading) => reading <= 10 || proven.some((number) => sameNumber(reading, number))));
+    if (missing) return `The figure ${missing[0]} is not in the fact its text rests on.`;
+  }
+  return undefined;
+}
+
 /**
  * The text the section may cite: the case's own pages read again, and a plain
  * search next to it, so a new section can rest on facts the case does not have.
@@ -132,14 +174,12 @@ async function researchSection(request: CaseSectionRequest, motion: string, lang
     rereadPages(motion, request.pages, deps, locale),
     deepResearch(motion, "", deps, withResearchPreferences(DEEP_RESEARCH, { ...locale, preferredSourceType: "any", maxFollowUpQueries: 0, overallTimeoutMs: 8_000 })),
   ]);
-  const added = { ...found, readContent: found.readContent.filter((page) => !own.verifiedUrls.has(page.url)) };
+  // A search snippet or a weak page is no proof, so the writer does not see one.
+  const strong = (page: ResearchContext["readContent"][number]) => page.result?.qualityLabel !== "weak";
+  const added = { ...found, readContent: found.readContent.filter((page) => strong(page) && !own.verifiedUrls.has(page.url)) };
+  const readContent = [...own.readContent.filter(strong), ...added.readContent];
   return {
-    research: {
-      searches: found.searches,
-      rankedResults: [...own.rankedResults, ...found.rankedResults],
-      readContent: [...own.readContent, ...added.readContent],
-      verifiedUrls: new Set([...own.verifiedUrls, ...found.verifiedUrls]),
-    },
+    research: { searches: [], rankedResults: readContent.flatMap((page) => page.result ?? []), readContent, verifiedUrls: new Set(readContent.map((page) => page.url)) },
     found: added,
   };
 }
@@ -169,13 +209,24 @@ export async function writeCaseSection(ctx: FeatureContext, request: CaseSection
     const pages = sourced ? await researchSection(request, String(input.motion || ""), String(input.language || "en"), { ...ctx.researchDeps, signal }) : undefined;
     const system = await ctx.buildSystemPromptFor("generate", pages?.research, library, CASE_SECTION_PROMPT);
     const user = buildCaseWriterUserPrompt(input, pages ? buildResearchContext(pages.research) : "", caseSectionInstruction(request.section, request.kept, input, request.role, request.count));
-    const result = await callAI(model, system, [{ role: "user", content: user }], ctx.reasoningEffort, "generate", signal);
-    const shaped = shapeSection(result.output, request);
+    const write = async (messages: Array<{ role: string; content: string }>) => {
+      const reply = await callAI(model, system, messages, ctx.reasoningEffort, "generate", signal);
+      usage = mergeNormalizedUsage([usage, reply.usage]);
+      return reply.output;
+    };
+    const proof = pages ? [...pages.research.readContent.map((page) => page.content), ...library.map((source) => source.content)] : [];
+    const check = (output: unknown) => pages && unprovenFact(output, request.section, proof, request.kept);
+    let written = await write([{ role: "user", content: user }]);
+    const wrong = check(written);
+    if (wrong) {
+      written = await write([{ role: "user", content: user }, { role: "assistant", content: JSON.stringify(written) }, { role: "user", content: `${wrong} Write the whole JSON again and correct that. Copy fact from the attached research exactly.` }]);
+    }
+    const shaped = check(written) ? undefined : shapeSection(written, request);
     if (shaped) {
-      ctx.recordMainResult(result);
+      ctx.recordMainResult({ output: written, usage });
       const output = cleanGeneratedText(shaped) as Record<string, unknown> & { sources: Array<{ url?: string }> };
       if (pages) citeOnlyReadPages(output, pages.research, library);
-      await logUsage(ctx.userId, "generate", ctx.provider, model, mergeNormalizedUsage([result.usage, ...ctx.researchUsageForLog()]), Date.now() - ctx.startTime);
+      await logUsage(ctx.userId, "generate", ctx.provider, model, mergeNormalizedUsage([usage, ...ctx.researchUsageForLog()]), Date.now() - ctx.startTime);
       return {
         output: {
           ...output,
@@ -192,11 +243,10 @@ export async function writeCaseSection(ctx: FeatureContext, request: CaseSection
         discoveredSources: pages ? buildDiscoveredSources(pages.found).filter((source) => source.qualityLabel !== "weak") : [],
       };
     }
-    usage = result.usage;
   } catch (error) {
     // The student left, or the whole request ran out of time.
     if (ctx.workSignal.aborted) throw error;
-    usage = (error as { usage?: AIResult["usage"] }).usage;
+    usage = mergeNormalizedUsage([usage, (error as { usage?: AIResult["usage"] }).usage]);
   }
   await logUsage(ctx.userId, "generate", ctx.provider, model, mergeNormalizedUsage([usage, ...ctx.researchUsageForLog()]), Date.now() - started, "error", "section_fallback");
   return undefined;

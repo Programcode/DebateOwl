@@ -131,8 +131,10 @@ const caseSection = (user) => {
   const task = user.slice(user.indexOf("=== YOUR SECTION ==="));
   const many = (item) => Array.from({ length: Number(/(?:Write exactly|Write the) (\d+)/.exec(task)?.[1]) }, (_, index) => item(index + 1));
   if (task.includes('{"closingLine"')) return { closingLine: `${MARK} new closing line` };
-  if (task.includes('{"reinforce"')) return { reinforce: many((number) => ({ argument: "", text: `${MARK} new backing up ${number}` })), sources: [] };
-  if (task.includes('{"whyWeWin"')) return { whyWeWin: many((number) => `${MARK} new reason ${number}`), sources: [] };
+  // A fact counts only when it is in the research or the case (unprovenFact in case-section.ts).
+  const fact = /Backing up the team's arguments[^\n]*\n1\. [^\n]*\n\s*([^\n]+)/.exec(user)?.[1] ?? "";
+  if (task.includes('{"reinforce"')) return { reinforce: many((number) => ({ argument: "", fact, text: `${MARK} new backing up ${number}` })), sources: [] };
+  if (task.includes('{"whyWeWin"')) return { whyWeWin: many((number) => ({ fact: "", text: `${MARK} new reason ${number}` })), sources: [] };
   return { opening: { hook: `${MARK} new hook: the last bus leaves half empty.` }, caseStructure: { thesis: `${MARK} new roadmap for the same arguments` } };
 };
 
