@@ -16,7 +16,8 @@ export const MAX_ASK_HISTORY_MESSAGE_CHARS = 6_000;
 /** Characters of pasted-page and research context a non-streamed Ask request may carry. */
 export const MAX_ASK_CONTEXT_CHARS = 32_000;
 
-type ChatMessage = { role: string; content: string };
+/** `cache` marks a long message that the next calls send again. */
+export type ChatMessage = { role: string; content: string; cache?: true };
 type CacheableMessage = ChatMessage | {
   role: string;
   content: Array<{ type: "text"; text: string; cache_control: { type: "ephemeral" } }>;
@@ -31,8 +32,8 @@ type CacheableMessage = ChatMessage | {
  */
 export function withPromptCaching(model: string, messages: ChatMessage[]): CacheableMessage[] {
   if (!model.startsWith("anthropic/")) return messages;
-  return messages.map((message) => message.role === "system"
-    ? { role: "system", content: [{ type: "text", text: message.content, cache_control: { type: "ephemeral" } }] }
+  return messages.map((message) => message.role === "system" || message.cache
+    ? { role: message.role, content: [{ type: "text", text: message.content, cache_control: { type: "ephemeral" } }] }
     : message);
 }
 
