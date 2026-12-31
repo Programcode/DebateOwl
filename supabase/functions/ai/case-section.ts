@@ -122,7 +122,8 @@ export function shapeSection(output: unknown, { section, kept, role, count }: Ca
   return { ...rest, caseStructure: { thesis }, opening: { hook, ...(definition ? { definition } : {}) } };
 }
 
-const plain = (text: string) => text.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** Letters and digits alone: a page read from a PDF has spaces and hyphens inside words. */
+const letters = (text: string) => text.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** Every number in the text, read the English and the continental way: "1.200" is 1200 or 1.2. */
 function numbersIn(text: string): number[][] {
@@ -140,26 +141,27 @@ function sameNumber(said: number, found: number): boolean {
 
 /**
  * What is wrong with the facts a section rests on, or undefined. Its proof has to
- * be on a page it was given or in the case, and each figure in its text in one of
- * those two. A figure may be rounded the way a speaker says it.
+ * be on the pages it was given or in the case, and each figure in its text on the
+ * pages that proof came from or in the case.
  */
 export function unprovenFact(output: unknown, section: CaseSection, pages: string[], kept: KeptCase): string | undefined {
   const written = record(output)?.[section];
   const inCase = JSON.stringify(kept);
-  const known = [...pages, inCase].map((page) => ` ${plain(page)} `);
+  const known = [...pages, inCase].map((page) => ({ page, letters: letters(page) }));
   for (const value of Array.isArray(written) ? written : []) {
     const item = record(value);
     const fact = filled(item?.fact);
     const text = filled(item?.text) ?? filled(value) ?? "";
     if (!fact && section === "reinforce") return "A paragraph has no fact.";
-    if (fact) {
-      const words = plain(fact).split(" ");
-      const runs = Array.from({ length: Math.max(1, words.length - 4) }, (_, index) => words.slice(index, index + 5).join(" "));
-      if (!known.some((page) => runs.filter((run) => page.includes(` ${run} `)).length >= runs.length * 0.8)) return `This fact is not in the research word for word: "${fact.slice(0, 300)}"`;
+    const quoted = letters(fact ?? "");
+    const pieces = quoted ? Array.from({ length: Math.max(1, Math.floor(quoted.length / 20)) }, (_, index) => quoted.slice(index * 20, index * 20 + 20)) : [];
+    const from = known.map((source) => ({ ...source, found: pieces.filter((piece) => source.letters.includes(piece)).length }));
+    if (pieces.filter((piece) => known.some((source) => source.letters.includes(piece))).length < pieces.length * 0.8) {
+      return `This fact is not in the research word for word: "${fact!.slice(0, 300)}"`;
     }
-    const proven = numbersIn(`${fact ?? ""} ${inCase}`).flat();
+    const proven = [inCase, ...from.filter((source) => source.found > 0).map((source) => source.page)].flatMap((source) => numbersIn(source).flat());
     const missing = numbersIn(text).find((readings) => !readings.some((reading) => reading <= 10 || proven.some((number) => sameNumber(reading, number))));
-    if (missing) return `The figure ${missing[0]} is not in the fact its text rests on.`;
+    if (missing) return `The figure ${missing[0]} is not in the source its text rests on.`;
   }
   return undefined;
 }

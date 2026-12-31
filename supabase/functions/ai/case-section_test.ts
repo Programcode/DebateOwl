@@ -126,6 +126,11 @@ Deno.test("figures are compared the way each language writes and says them", () 
   const wrong = (text: string) => unprovenFact({ whyWeWin: [{ fact: page, text }] }, "whyWeWin", [page], kept);
   for (const said of ["1,23 millió diák", "1 234 567 diák", "13,7 százalék", "14 százalék", "2500 forint", "2.500 forint", "3 ok"]) assert(!wrong(said), `${said}: ${wrong(said)}`);
   for (const said of ["17 százalék", "3 500 forint", "2024-ben"]) assert(wrong(said), `${said} passed`);
+  // A PDF's text breaks words; one proof may join two pages, and only those pages back a figure.
+  const [one, two, other] = ["Megfontolandók azok a javasla tok, amelyek a rászorult diákoknak segítenek.", "A bérlet ára 945 forint lett tavaly minden vármegyében.", "Másutt 77 százalék utazik busszal."];
+  const joined = (text: string) => unprovenFact({ reinforce: [{ fact: "Megfontolandók azok a javaslatok, amelyek a rászorult diákoknak segítenek. A bérlet ára 945 forint lett tavaly minden vármegyében.", text }] }, "reinforce", [one, two, other], kept);
+  assert(!joined("A bérlet 945 forint."), `${joined("A bérlet 945 forint.")}`);
+  assert(joined("A diákok 77 százaléka utazik."), "a figure from an unrelated page passed");
   assert(unprovenFact({ reinforce: [{ text: "No proof." }] }, "reinforce", [page], kept), "a paragraph without a fact passed");
 });
 
