@@ -97,9 +97,10 @@ for attempt in 1 2 3; do
   stack_network_prepare "$(pwd)"
   stack_started=true
   if supabase "${start_command[@]}" >>"$runtime_dir/supabase.log" 2>&1; then break; fi
+  echo "supabase start failed (attempt $attempt):"
+  show_supabase_failure "$runtime_dir/supabase.log"
   if [ "$attempt" -eq 3 ]; then exit 1; fi
-  echo "supabase start failed (attempt $attempt); retrying after $((attempt * 30))s"
-  tail -n 3 "$runtime_dir/supabase.log"
+  echo "Retrying after $((attempt * 30))s"
   supabase stop --no-backup >/dev/null 2>&1 || true
   sleep $((attempt * 30))
 done

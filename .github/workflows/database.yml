@@ -27,10 +27,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # ghcr.io rate-limits shared runners; the same images are on ECR.
-  SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws
-
 jobs:
   pgtap:
     if: github.event_name == 'pull_request'
