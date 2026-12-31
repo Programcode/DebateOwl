@@ -1,5 +1,7 @@
 import {
   applyFactoidsVerification,
+  buildResearchContext,
+  type RankedSearchResult,
   deepResearch,
   emptyResearchContext,
   type ResearchContext,
@@ -9,6 +11,24 @@ import type { NormalizedUsage } from "./cost.ts";
 function ctxWith(overrides: Partial<ResearchContext>): ResearchContext {
   return { ...emptyResearchContext(), ...overrides };
 }
+
+Deno.test("research keeps every unique snippet in quality order after the full pages", () => {
+  const results = Array.from({ length: 14 }, (_, i): RankedSearchResult => ({
+    url: `https://example.org/source-${i}`, query: "first", qualityScore: 60 + i,
+    sourceType: "news", qualityLabel: "moderate", qualityReasons: [],
+  }));
+  const rendered = buildResearchContext(ctxWith({
+    rankedResults: results,
+    searches: [
+      { query: "first", results: results.slice(0, 8) },
+      { query: "second", results: results.slice(6) },
+    ],
+    readContent: [{ url: results[13].url!, title: "Full page", content: "Verified evidence" }],
+  }));
+  const urls = rendered.match(/https:\/\/example\.org\/source-\d+/g) ?? [];
+  const expected = results.map((r) => r.url).reverse();
+  if (urls.join() !== expected.join()) throw new Error(`Unexpected research sources: ${urls}`);
+});
 
 Deno.test("factoid citations pointing at weak fetched sources are downgraded to unverified", () => {
   const research = ctxWith({

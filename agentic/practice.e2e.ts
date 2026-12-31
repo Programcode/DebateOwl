@@ -12,7 +12,7 @@ test("a student practises a full sparring round and gets a verdict", options, as
     { params: { motion, speech: "Sixteen-year-olds pay taxes and should have a say in how that money is spent." } },
   );
 
-  await expect(screen.getByRole("heading", "Here is what happened in the room.")).toBeVisible({ timeout: AI_TIMEOUT * 2 });
+  await expect(screen.getByRole("heading", "Round review")).toBeVisible({ timeout: AI_TIMEOUT * 2 });
   const userId = await student.userId();
   await expect.poll(async () => (await admin.from("sparring_sessions").select("status, debates(motion)").eq("user_id", userId)).data, { timeout: 15_000 })
     .toEqual([{ status: "complete", debates: { motion } }]);

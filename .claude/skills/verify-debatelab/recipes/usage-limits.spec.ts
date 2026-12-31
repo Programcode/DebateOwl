@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { admin, AI_TIMEOUT, aiResponse, chooseForMotion, expect, fake, LIVE, providerCalls, startDebate, test } from "./fixtures";
 
-// Feature map: features/usage-limits.md.
+// Feature map: features/README.md#models-usage-limits-and-ai-failures.
 const motion = "This House would make public transport free at the point of use";
 
 async function openGenerate(page: Page) {
@@ -49,7 +49,7 @@ test("usage-weighted: Opus counts as 5 requests, a lighter model still runs, and
   await expect(daily).toHaveCount(0);
 
   await selector.click();
-  await page.getByRole("option", { name: /Claude Haiku 5\.5/ }).click();
+  await page.getByRole("option", { name: /^Claude Haiku 5\.5/ }).click();
   const response = aiResponse(page, "generate");
   await page.getByRole("button", { name: "Generate debate case" }).click();
   await response;
@@ -98,7 +98,7 @@ test("usage-session-sparring: with one request left, a whole Sparring round (eve
   await page.getByRole("combobox", { name: "Round format" }).click();
   await page.getByRole("option", { name: /Lincoln-Douglas · 5 speeches/ }).click();
   await page.getByRole("combobox", { name: "Select AI model for sparring" }).click();
-  await page.getByRole("option", { name: /Claude Haiku 5\.5/ }).click();
+  await page.getByRole("option", { name: /^Claude Haiku 5\.5/ }).click();
   const cost = page.getByTestId("session-cost");
   await expect(cost).toHaveText("This round costs 1 AI use, however many turns it takes. You have 1 left today.", { timeout: AI_TIMEOUT });
   await evidence.shot("01-sparring-cost-before-start");
@@ -115,7 +115,7 @@ test("usage-session-sparring: with one request left, a whole Sparring round (eve
     await draft.fill(content);
     await page.getByRole("button", { name: "Submit speech" }).click();
   }
-  await expect(page.getByRole("heading", { name: "Here is what happened in the room." })).toBeVisible({ timeout: AI_TIMEOUT * 2 });
+  await expect(page.getByRole("heading", { name: "Round review" })).toBeVisible({ timeout: AI_TIMEOUT * 2 });
   await evidence.shot("02-sparring-judged-on-one-use");
   const calls = (await providerCalls()).filter((call) => call.feature === "sparring");
   expect(calls.length).toBe(3);
