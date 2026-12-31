@@ -667,7 +667,8 @@
         "factoids": "Tények",
         "ask": "Kérdezés",
         "import_source": "Forrás importálása"
-      }
+      },
+      "roundsTab": "Nyilvános körök"
     },
     "users": {
       "title": "Felhasználók kezelése",
@@ -828,6 +829,26 @@
       "characterCount_other": "{{count}}/{{max}} karakter",
       "selectedCount_one": "{{count}} kiválasztva",
       "selectedCount_other": "{{count}} kiválasztva"
+    },
+    "rounds": {
+      "title": "Közzétett körök",
+      "description": "A látogatók által közzétett gyakorlókörök, legfeljebb a 100 legújabb. Egy bejelentett vagy régebbi kört a linkje beillesztésével találsz meg.",
+      "searchLabel": "Link vagy oldalkód",
+      "searchPlaceholder": "https://{{host}}/ai-debate/round/…",
+      "search": "Keresés",
+      "showAll": "Legújabbak",
+      "loading": "Közzétett körök betöltése",
+      "loadFailed": "Nem sikerült betölteni a közzétett köröket",
+      "none": "Nincs közzétett kör",
+      "notFound": "Nincs közzétett kör ezzel a linkkel. Lehet, hogy már eltávolították.",
+      "invalidLink": "Ez nem egy közzétett kör linkje.",
+      "remove": "Eltávolítás",
+      "removeAria": "Kör eltávolítása: {{motion}}",
+      "removeTitle": "Eltávolítod ezt a nyilvános oldalt?",
+      "removeDescription": "A(z) „{{motion}}” törlődik. A linkje nem működik többé, és a kört nem lehet újra közzétenni. Ez nem vonható vissza.",
+      "removeAction": "Oldal eltávolítása",
+      "removed": "Az oldal eltávolítva",
+      "removeFailed": "Nem sikerült eltávolítani az oldalt"
     }
   },
   "notFound": {
@@ -1708,7 +1729,7 @@
   "privacyPage": {
     "title": "Adatvédelmi irányelvek",
     "lastUpdated": "Utolsó frissítés",
-    "date": "2026. október 28.",
+    "date": "2026. december 26.",
     "s1": "Gyűjtött információk",
     "p1": "Gyűjtjük a fiók létrehozásakor megadott adatokat, például a nevedet és az e-mail-címedet, amelyek Google- vagy e-mailes bejelentkezésből származhatnak, valamint a használati adatokat, például a generált tartalmakat, a mentett elemeket és az interakciós mintákat. Adminisztrátor által kiadott demókód használatakor a kódot a demo-fiókod hitelesítéséhez dolgozzuk fel.",
     "s2": "Hogyan használjuk az információidat",
@@ -1718,7 +1739,7 @@
     "s4": "Adattárolás",
     "p4": "Adataidat biztonságosan, a Supabase infrastruktúráján tároljuk, nyugalmi és átvitel közbeni titkosítással.",
     "s5": "Adatmegosztás",
-    "p5": "Nem adjuk el személyes adataidat. Csak az OpenRouterrel osztunk meg adatot MI-feldolgozás céljából, az ElevenLabsszel az ellenfél hangjához a hangos körökben, az Exával webes kutatáshoz, a PostHoggal és a Sentryvel analitikához és hibamegfigyeléshez (lásd: Sütik és nyomkövetés), a Jammel hibabejelentésekhez (lásd: Hibabejelentés a Jammel), valamint fizetési szolgáltatókkal a számlázáshoz.",
+    "p5": "Nem adjuk el személyes adataidat. Csak az OpenRouterrel osztunk meg adatot MI-feldolgozás céljából, az ElevenLabsszel az ellenfél hangjához a hangos körökben, az Exával webes kutatáshoz, a PostHoggal és a Sentryvel analitikához és hibamegfigyeléshez (lásd: Sütik és nyomkövetés), a Jammel hibabejelentésekhez (lásd: Hibabejelentés a Jammel), valamint fizetési szolgáltatókkal a számlázáshoz. Ha úgy döntesz, hogy közzéteszel egy ingyenes gyakorlókört, a tétele, az érveid és az MI válaszai nyilvános oldalra kerülnek, amelyet bárki elolvashat vagy lemásolhat, amíg vissza nem vonod. A mások által elmentett másolatok ezután is megmaradhatnak.",
     "s6": "Jogaid",
     "p6": "A Beállításokban letöltheted az adataidat egy JSON-fájlban, törölheted a mentett munkáidat, vagy törölheted a fiókodat. A fiók törlése véglegesen eltávolítja a fiókot és minden hozzá tárolt adatot, és azonnal lemondja az esetleges Pro-előfizetést. A Stripe a saját számlázási nyilvántartásait, például a számlákat és a befizetéseket, az adózási és számviteli előírások szerint megőrzi.",
     "s7": "Sütik és nyomkövetés",

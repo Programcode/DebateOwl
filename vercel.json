@@ -159,6 +159,10 @@
     {
       "source": "/share/:path*",
       "destination": "/app-shell.html"
+    },
+    {
+      "source": "/ai-debate/round/:slug",
+      "destination": "/app-shell.html"
     }
   ],
   "headers": [

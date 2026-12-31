@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Activity, AlertCircle, CreditCard, DollarSign, KeyRound, Megaphone, Settings2, Shield, Ticket, Users } from 'lucide-react';
+import { Activity, AlertCircle, CreditCard, DollarSign, Globe, KeyRound, Megaphone, Settings2, Shield, Ticket, Users } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OwlLoader } from '@/components/ui/loading-spinner';
@@ -10,6 +10,7 @@ import { formatDecimal, formatNumber } from '@/lib/date-format';
 import { captureProductEvent } from '@/lib/observability';
 import { AdminAnnouncements } from '@/components/admin/AdminAnnouncements';
 import { AdminPromoCodesTab, AdminSubscribersTab } from '@/components/admin/AdminBillingTabs';
+import { AdminPublishedRoundsTab } from '@/components/admin/AdminPublishedRoundsTab';
 import { AdminUsageTab } from '@/components/admin/AdminUsageTab';
 import { AdminUsersTab } from '@/components/admin/AdminUsersTab';
 import { DemoAccessPanel } from '@/components/admin/DemoAccessPanel';
@@ -202,6 +203,10 @@ export default function AdminPage() {
                             <Megaphone className="h-4 w-4 mr-1" />
                             {t('admin.dashboard.announcementsTab')}
                         </TabsTrigger>
+                        <TabsTrigger value="published-rounds">
+                            <Globe className="h-4 w-4 mr-1" />
+                            {t('admin.dashboard.roundsTab')}
+                        </TabsTrigger>
                         <TabsTrigger value="demo-access">
                             <KeyRound className="h-4 w-4 mr-1" />
                             {t('admin.demoAccess')}
@@ -227,6 +232,10 @@ export default function AdminPage() {
 
                     <TabsContent value="announcements" className="space-y-6">
                         <AdminAnnouncements users={users} />
+                    </TabsContent>
+
+                    <TabsContent value="published-rounds" className="space-y-6">
+                        <AdminPublishedRoundsTab />
                     </TabsContent>
 
                     <TabsContent value="demo-access" className="space-y-6">

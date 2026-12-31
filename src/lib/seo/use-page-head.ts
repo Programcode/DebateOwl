@@ -66,10 +66,13 @@ function restoreShellHead() {
 
 /**
  * usePageHead for an English-only page whose head comes from data, not the
- * catalog: one page per Daily Motion. The prerender writes the same head.
+ * catalog, such as a Daily Motion or a published round. It is indexed only when
+ * the head names a canonical path; null (still loading, or no data) keeps it noindex.
  */
-export function useDataPageHead(head: PageHead) {
-  const { title, description, canonicalPath } = head;
+export function useDataPageHead(head: PageHead | null) {
+  const title = head?.title ?? SHELL_HEAD.title;
+  const description = head?.description ?? SHELL_HEAD.description;
+  const canonicalPath = head?.canonicalPath;
   useEffect(() => {
     document.title = title;
     setMeta('description', description);

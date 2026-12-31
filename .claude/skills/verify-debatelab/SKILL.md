@@ -39,7 +39,7 @@ Production shares the Anthropic account, so the proxy limits concurrent chat cal
 
 ## Lifecycle
 
-- `$H up` (1-3 min warm) starts Supabase, fake provider (`debatelab-fake-openrouter` / `-s2`), `supabase functions serve --no-verify-jwt`, and Vite (`READY <app-origin>`). `src/` and `supabase/functions/` edits apply live; new migrations need `$H down && $H up`. Failure logs: `.verify/logs/<run-id>/`.
+- `$H up` (1-3 min warm) starts Supabase, fake provider (`debatelab-fake-openrouter` / `-s2`), `supabase functions serve --no-verify-jwt`, and Vite (`READY <app-origin>`), with the `/ai-debate` mini round on (Cloudflare's always-pass Turnstile test keys). `src/` and `supabase/functions/` edits apply live; new migrations need `$H down && $H up`. Failure logs: `.verify/logs/<run-id>/`.
 - `$H doctor` checks lock, Vite PID, `VITE_LOCAL_PREVIEW: "true"`, functions + CORS, provider, and containers. `drive` and `e2e` refuse a failing stack (`$H down && $H up` recovers).
 - `$H down` deletes minted users, kills recorded process groups, removes the slot's provider container, runs `supabase stop --no-backup`, releases the lock, and removes `.verify/state/`. Safe to run twice; never kill by process name.
 

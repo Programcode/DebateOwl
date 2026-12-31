@@ -238,5 +238,17 @@
   "embedClock": {
     "timeUp": "Lejárt az idő.",
     "remaining": "Még {{time}}."
+  },
+  "publishRound": {
+    "errors": {
+      "private_person": "Ezt a kört nem tettük közzé, mert úgy tűnik, hogy egy magánszemélyt vádol, gúnyol vagy leplez le. Ötletekről, szervezetekről vagy közszereplőkről szóló kört viszont közzétehetsz.",
+      "private_details": "Ezt a kört nem tettük közzé, mert nem tudtunk minden személyes adatot eltávolítani belőle. A közzétételhez játssz egy kört nevek, iskolák és címek nélkül.",
+      "publish_limit": "Ezt a kört már nem lehet újra ellenőrizni, ezért nem tettük közzé. A közzétételhez játssz egy új kört.",
+      "daily_limit": "A körök közzétételének mai kerete elfogyott, ezért ezt a kört nem tettük közzé.",
+      "unknown_session": "Ez a kör már túl régi a közzétételhez. Egy kört a kezdésétől számított két órán belül lehet közzétenni.",
+      "invalid_round": "Ezt a kört nem sikerült hitelesíteni, ezért nem tettük közzé.",
+      "demo_disabled": "A közzététel jelenleg ki van kapcsolva.",
+      "unavailable": "A kört nem sikerült ellenőrizni és közzétenni. Próbáld újra egy perc múlva."
+    }
   }
 }

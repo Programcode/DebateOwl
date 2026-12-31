@@ -52,6 +52,14 @@ Specs: `e2e/full-stack/practice.spec.ts`, `e2e/full-stack/voice.spec.ts`.
 - **Crossfire (`/app/crossfire`):** `crossfire-resolution`, `crossfire-argument`, `mode-question-ai`, `mode-ai-questions-user`, `start-crossfire`, `crossfire-input`, `submit-turn`, `end-crossfire`, `crossfire-debrief`. History `/app/history?tab=crossfire`: `history-crossfire-row`, `Open Crossfire round: <res>`, `saved-crossfire`, `saved-crossfire-debrief`, `saved-crossfire-transcript`, `Delete Crossfire round: <res>`. In `mode-ai-questions-user`, create `aiResponse(page, "crossfire", "next-turn")` before `start-crossfire`.
 - **Voice:** call `stubSpeech(page)` before navigating. `voice-mode` -> `Turn on voice` -> `voice-mic` -> wait for `Listening` -> `say(page, words)` -> submit. Wait for `voice` (`503 voice_unavailable`) and `spokenByBrowser(page)` before clicking `voice-mic` again. Check `spoken-delivery` (`Nobody listened for tone, confidence or volume`), no `[sighs]`/`[scoffs]`/`[dramatic gasp]` in DOM/DB, no `voice_%` rows. Blocked mic: `voice-unavailable`.
 
+## Published mini rounds
+
+Specs: `recipes/published-rounds.spec.ts`, `e2e/ai-debate.spec.ts` (mocked).
+
+- `/ai-debate` (no sign-in): `Motion` -> `Write my own motion` -> `Your motion`, `Your argument` -> `Get the AI’s rebuttal` (enabled once Turnstile passes; needs `challenges.cloudflare.com`) -> `Your reply (one more turn)` -> `Send reply`. Then checkbox `Publish this round as a public page…` -> `Publish round`. Testids: `demo-rebuttal`, `demo-publish`, `demo-published`, `demo-published-indexing`; page `published-motion`, `published-missing`, `published-owner` (publishing browser only, `Unpublish this round`).
+- Private people: the fake provider's `demo-publish-check` removes `Anna Kovács` and `10B`, and refuses a round with `cheated`. Admin: `/app/admin` -> tab `Public rounds` -> `Link or page code` + `Find` -> `Remove round: <motion>` -> `Remove page`.
+- Traps: 3 sessions per IP per UTC day (delete `demo_round_sessions` before each test); a publish works for two hours after the first turn; only the first indexable round on a motion and side stays indexable, so use a motion unique to the project and delete its rows.
+
 ## Models, usage limits, and AI failures
 
 Specs: `recipes/usage-limits.spec.ts`, `recipes/billing.spec.ts`, `e2e/full-stack/billing.spec.ts`.
