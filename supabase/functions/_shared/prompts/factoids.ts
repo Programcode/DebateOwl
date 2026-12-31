@@ -50,6 +50,28 @@ Output JSON:
   "verificationStatus": "complete"
 }`;
 
+/** What one writer of several does with the pages it was given (ai/evidence-cards.ts). */
+export function factoidsWriterInstruction(pages: number, perPage: number, withExtras: boolean, input: Record<string, unknown>): string {
+  const extras = withExtras
+    ? "After the factoids, give 3 searchSuggestions and at most 2 warnings about this evidence."
+    : "Return [] for searchSuggestions and warnings.";
+  if (pages === 0) return `No page could be cited. Return no factoids. ${extras}\n${outputLanguageInstruction(input.language)}`;
+  const region = asString(input.region, "Global");
+  const timeframe = asString(input.timeframe);
+  const limits = [region.toLowerCase() === "global" ? "" : `Region "${region}"`, timeframe && `Timeframe "${timeframe}"`].filter(Boolean).join(" and ");
+  // A writer told only to hold to these still cited other countries; naming the place and years first stops that.
+  const fits = limits && ` Then a "measured" field, the place and years the finding comes from, and "fits", true only when they are inside ${limits}.`;
+  return `YOUR PART: other writers are reading other pages for the same student. Write ${perPage === 1 ? "one factoid" : `up to ${perPage} factoids, each resting on a different finding,`} for each page above, using only that page's text and its exact URL.
+- Pick the finding that best supports the requested direction. keyFigure is that one finding in at most 20 words, with the page's exact number, unit and group measured. Without a number, it is the page's own key phrase. Never write there that something is missing.
+- State only what the page text says. When it does not give the sample, method or date, say so in limitations instead of filling it in.
+- Before each factoid, ask which team would read that finding out in the round. If it is the other team, leave the page out, however strong its source: a page saying that evidence for the requested direction is missing or weak belongs to the other team.
+- Hold to the filters above. Leave out a finding from outside the requested Region (unless that is Global) or outside the years a Timeframe names, and a page that is not the requested source type: a journal article is academic, also on a government site.
+- Leave a page out as well when its text has no concrete finding for the requested direction. How many people a study asked, or that a study or policy exists, is not a finding. Other pages can fill the place.
+- relevanceScore says how well the finding supports the requested direction: 80 or more when it shows it directly, 50 to 79 when it supports part of it, under 50 when it does not support it or points the other way. A factoid under 50 is not shown.
+- ${extras}
+${outputLanguageInstruction(input.language)} That goes for every field, also when the page is in another language. Keep names and titles as they are. Start every factoid with a "language" field that names the language you are writing it in.${fits}`;
+}
+
 export function buildFactoidsUserPrompt(input: Record<string, unknown>, searchContext: string): string {
   const direction = asString(input.direction, "for");
   const directionLabel = direction === "against" ? "against" : "in favor of";

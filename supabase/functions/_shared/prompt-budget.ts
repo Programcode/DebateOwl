@@ -4,6 +4,9 @@
 /** Characters kept from each fetched web page: research reads and links pasted into Ask. */
 export const MAX_FETCHED_PAGE_CHARS = 2_000;
 
+/** Characters of a page a Factoids writer reads; it writes one card from each. */
+export const MAX_EVIDENCE_PAGE_CHARS = 6_000;
+
 /** Earlier chat messages an Ask request sends to the model. */
 export const MAX_ASK_HISTORY_MESSAGES = 6;
 
