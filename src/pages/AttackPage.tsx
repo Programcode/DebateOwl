@@ -115,7 +115,7 @@ export default function AttackPage() {
           </div>
 
           {/* Results */}
-          <div ref={results.ref} className="scroll-mt-24 max-md:scroll-mt-32">
+          <div ref={results.ref} className="scroll-mt-24 wrap-anywhere max-md:scroll-mt-32">
             {run.error && (
               <ToolRunErrorPanel
                 error={run.error}

@@ -110,6 +110,11 @@ test.describe('authed pages', { tag: '@smoke' }, () => {
     await send('delta', { text: '{"clarifyingQuestions":["Meals help students focus."' });
     await expect(page.getByText('Meals help students focus.')).toBeVisible();
     expect(await top()).toBe(before);
+
+    // Neither does a web address the answer writes out.
+    await send('delta', { text: `,"See https://www.example.edu/${'free_school_meals_'.repeat(12)}2026"` });
+    await expect(page.getByText(/free_school_meals_2026/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 
   test('sparring scores show while the judge is still writing', async ({ page }) => {
