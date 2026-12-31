@@ -27,6 +27,10 @@ const DEFAULT_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb";
 // Below the browser's own 30-second wait, so a slow clip ends here with an
 // error the browser acts on rather than being paid for and then discarded.
 const PROVIDER_TIMEOUT_MS = 25_000;
+// One voice in mono. The browser downloads a whole clip before it plays, so
+// 128 kbps would double the wait on a slow connection for detail speech hardly has.
+// ElevenLabs bills by character, whatever the format.
+const OUTPUT_FORMAT = "mp3_44100_64";
 const MAX_REQUEST_BODY_BYTES = 8_000;
 
 // Full-quality v4 for prepared speeches; Turbo for the quick exchanges of
@@ -137,7 +141,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   let providerResponse: Response;
   try {
     providerResponse = await fetch(
-      `${ELEVENLABS_API_URL}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      `${ELEVENLABS_API_URL}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${OUTPUT_FORMAT}`,
       {
         method: "POST",
         headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
