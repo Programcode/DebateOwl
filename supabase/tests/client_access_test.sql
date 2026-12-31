@@ -47,6 +47,7 @@ SELECT set_eq(
       AND has_function_privilege('authenticated', oid, 'EXECUTE')$$,
   ARRAY[
     'ai_usage_today', 'attach_to_debate', 'clear_current_user_data', 'get_shared_item', 'redeem_promo_code_atomic',
+    'get_published_demo_round', 'list_published_demo_rounds',
     'change_workspace_access', 'change_workspace_state', 'create_workspace', 'create_workspace_comment',
     'create_workspace_document', 'create_workspace_proposal', 'create_workspace_thread', 'create_workspace_version',
     'get_workspace_version_snapshot', 'reply_workspace_comment', 'resolve_workspace_comment', 'restore_workspace_version',

@@ -238,5 +238,17 @@
   "embedClock": {
     "timeUp": "Se acabó el tiempo.",
     "remaining": "Queda {{time}}."
+  },
+  "publishRound": {
+    "errors": {
+      "private_person": "Esta ronda no se ha publicado porque parece acusar, ridiculizar o exponer a una persona particular. Sí se pueden publicar rondas sobre ideas, organizaciones o figuras públicas.",
+      "private_details": "Esta ronda no se ha publicado porque no pudimos quitar todos los datos privados. Para publicar una, juega una ronda sin nombres, colegios ni direcciones.",
+      "publish_limit": "Esta ronda ya no se puede revisar otra vez, así que no se ha publicado. Juega una ronda nueva para publicar una.",
+      "daily_limit": "Se ha agotado el límite de hoy para publicar rondas, así que esta no se ha publicado.",
+      "unknown_session": "Esta ronda es demasiado antigua para publicarla. Una ronda se puede publicar durante las dos horas siguientes a su inicio.",
+      "invalid_round": "No se ha podido verificar esta ronda, así que no se ha publicado.",
+      "demo_disabled": "La publicación está desactivada en este momento.",
+      "unavailable": "No se ha podido revisar ni publicar la ronda. Inténtalo de nuevo en un minuto."
+    }
   }
 }

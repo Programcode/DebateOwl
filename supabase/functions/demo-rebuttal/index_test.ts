@@ -11,19 +11,22 @@ for (const [key, value] of Object.entries({
 
 const { handleRequest } = await import("./index.ts");
 
-type Session = { id: string; ip_hash: string; turns: number };
+type Session = { id: string; ip_hash: string; turns: number; readings: number };
 type ModelReply = { content: string; finish_reason?: string };
+type Findings = { privateDetails: string[]; targetsPrivatePerson: boolean };
 
 /**
- * Runs requests against the handler with Turnstile, the claim RPC and
- * OpenRouter faked. The RPC keeps sessions like claim_demo_round_turn does:
- * a follow-up must name an existing session with the same ip_hash.
+ * Runs requests against the handler with Turnstile, the database and
+ * OpenRouter faked. The claim RPC keeps sessions like claim_demo_round_turn does:
+ * a follow-up must name an existing session with the same ip_hash. `findings`
+ * is what the reading before a publish reports about the round's JSON.
  */
-function harness(modelReply: ModelReply = { content: JSON.stringify({ allowed: true, rebuttal: "Phones help in emergencies.", judgeNote: "Say how a ban is enforced." }) }) {
+function harness(modelReply: ModelReply = { content: JSON.stringify({ allowed: true, rebuttal: "Phones help in emergencies.", judgeNote: "Say how a ban is enforced." }) }, findings: (round: string) => Partial<Findings> = () => ({})) {
   const sessions: Session[] = [];
   const rpcCalls: Array<Record<string, unknown>> = [];
   const published: Array<Record<string, unknown>> = [];
   let modelCalls = 0;
+  let readings = 0;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
@@ -36,7 +39,7 @@ function harness(modelReply: ModelReply = { content: JSON.stringify({ allowed: t
       const body = await request.json() as Record<string, unknown>;
       rpcCalls.push(body);
       if (body.p_session_id === null) {
-        const session = { id: crypto.randomUUID(), ip_hash: String(body.p_ip_hash), turns: 1 };
+        const session = { id: crypto.randomUUID(), ip_hash: String(body.p_ip_hash), turns: 1, readings: 0 };
         sessions.push(session);
         return Response.json([{ status: "ok", session_id: session.id }]);
       }
@@ -45,6 +48,17 @@ function harness(modelReply: ModelReply = { content: JSON.stringify({ allowed: t
       if (session.turns >= 2) return Response.json([{ status: "turn_limit", session_id: session.id }]);
       session.turns += 1;
       return Response.json([{ status: "ok", session_id: session.id }]);
+    }
+    if (url.pathname === "/rest/v1/rpc/claim_demo_publish_reading") {
+      const body = await request.json() as Record<string, unknown>;
+      const session = sessions.find((item) => item.id === body.p_session_id);
+      if (!session || session.readings >= Number(body.p_readings_per_session)) return Response.json("publish_limit");
+      session.readings += 1;
+      return Response.json("ok");
+    }
+    if (url.pathname === "/rest/v1/published_demo_rounds") {
+      const row = published.find((item) => `eq.${item.p_slug}` === url.searchParams.get("slug"));
+      return Response.json(row ? [{ indexable: row.p_indexable, motion: row.p_motion, turns: row.p_turns }] : []);
     }
     if (url.pathname === "/rest/v1/rpc/publish_demo_round") {
       const body = await request.json() as Record<string, unknown>;
@@ -60,6 +74,12 @@ function harness(modelReply: ModelReply = { content: JSON.stringify({ allowed: t
       return Response.json(index >= 0);
     }
     if (url.pathname === "/api/v1/chat/completions") {
+      const { messages } = await request.json() as { messages: Array<{ content: string }> };
+      if (messages[0].content.startsWith("You check a finished practice debate")) {
+        readings += 1;
+        const content = JSON.stringify({ privateDetails: [], targetsPrivatePerson: false, ...findings(messages[1].content) });
+        return Response.json({ choices: [{ message: { content }, finish_reason: "stop" }] });
+      }
       modelCalls += 1;
       return Response.json({ choices: [{ message: { content: modelReply.content }, finish_reason: modelReply.finish_reason ?? "stop" }] });
     }
@@ -81,6 +101,7 @@ function harness(modelReply: ModelReply = { content: JSON.stringify({ allowed: t
     rpcCalls,
     published,
     modelCalls: () => modelCalls,
+    readings: () => readings,
     restore: () => (globalThis.fetch = originalFetch),
   };
 }
@@ -220,11 +241,11 @@ Deno.test("a finished round publishes once, indexable, and its delete token take
     assert(demo.published[0].p_delete_token_hash !== reply.body.deleteToken);
     assertEquals(demo.published[0].p_turns, publish.turns.map(({ argument, rebuttal, judgeNote }) => ({ argument, rebuttal, judgeNote })));
 
-    // A retry after a lost answer gets the same page and token, and stores nothing new.
+    // A retry after a lost answer gets the same page and token, and neither pays nor stores again.
     const retry = await demo.send("198.51.100.7", publish);
     assertEquals(retry.status, 200);
     assertEquals([retry.body.slug, retry.body.deleteToken], [reply.body.slug, reply.body.deleteToken]);
-    assertEquals(demo.published.length, 1);
+    assertEquals([demo.published.length, demo.readings()], [1, 1]);
 
     const wrong = await demo.send("198.51.100.7", { action: "unpublish", slug: reply.body.slug, deleteToken: "0".repeat(64) });
     assertEquals(wrong.status, 404);
@@ -267,6 +288,38 @@ Deno.test("a published round loses its personal data and then stays out of searc
     assertEquals(reply.body.redactions, 2);
     const stored = JSON.stringify(demo.published[0]);
     assert(!stored.includes("Anna") && !stored.includes("example.com"), stored);
+  } finally {
+    demo.restore();
+  }
+});
+
+Deno.test("a plain name with class and school is removed, and a retry reports the same count", async () => {
+  const details = ["Anna Kovacs", "10B", "Fazekas"];
+  const demo = harness(undefined, (round) => ({ privateDetails: details.filter((detail) => round.includes(detail)) }));
+  try {
+    const publish = await playRound(demo, [`Anna Kovacs in 10B at Fazekas school agrees. ${LONG_ARGUMENT}`, LONG_REPLY]);
+    const reply = await demo.send("198.51.100.7", publish);
+    assertEquals([reply.status, reply.body.indexable, reply.body.redactions], [200, false, 3]);
+    const [turn] = demo.published[0].p_turns as Array<{ argument: string }>;
+    assertEquals(turn.argument, `[removed] in [removed] at [removed] school agrees. ${LONG_ARGUMENT}`);
+    assertEquals((await demo.send("198.51.100.7", publish)).body.redactions, 3);
+    assertEquals(demo.readings(), 2);
+  } finally {
+    demo.restore();
+  }
+});
+
+Deno.test("a round that targets a private person is refused, and its session runs out of paid readings", async () => {
+  const demo = harness(undefined, () => ({ targetsPrivatePerson: true }));
+  try {
+    const publish = await playRound(demo, ["Anna Kovacs in 10B at Fazekas school cheated.", LONG_REPLY]);
+    for (let attempt = 1; attempt <= 6; attempt += 1) {
+      const reply = await demo.send("198.51.100.7", publish);
+      assertEquals([reply.status, reply.body.error], [422, "private_person"]);
+    }
+    const reply = await demo.send("198.51.100.7", publish);
+    assertEquals([reply.status, reply.body.error], [429, "publish_limit"]);
+    assertEquals([demo.readings(), demo.published.length], [6, 0]);
   } finally {
     demo.restore();
   }

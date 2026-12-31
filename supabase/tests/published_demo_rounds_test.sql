@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(19);
 
 SELECT ok(
   NOT has_table_privilege('anon', 'public.published_demo_rounds', 'SELECT,INSERT,UPDATE,DELETE')
@@ -12,6 +12,15 @@ SELECT ok(
     AND NOT has_function_privilege('anon', 'public.unpublish_demo_round(text, text)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.unpublish_demo_round(text, text)', 'EXECUTE'),
   'only the service role can publish or unpublish a round'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.claim_demo_publish_reading(uuid, integer, integer)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.claim_demo_publish_reading(uuid, integer, integer)', 'EXECUTE')
+    AND has_function_privilege('service_role', 'public.claim_demo_publish_reading(uuid, integer, integer)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.remove_published_demo_round(text)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.remove_published_demo_round(text)', 'EXECUTE')
+    AND has_function_privilege('service_role', 'public.remove_published_demo_round(text)', 'EXECUTE'),
+  'only the service role can reserve a paid reading or take a round down'
 );
 
 CREATE TEMP TABLE results (label text, status text, indexable boolean, slug text);
@@ -86,6 +95,44 @@ SELECT ok(
 SELECT is_empty(
   $$SELECT 1 FROM public.published_demo_rounds WHERE slug = 'aaaaaaaaaaaa'$$,
   'and the row is gone'
+);
+
+-- The session behind round 'dddddddddddd', and one that never published.
+INSERT INTO public.demo_round_sessions (id, ip_hash, turns)
+VALUES ('a1000000-0000-4000-8000-000000000003', repeat('a', 64), 2), ('a1000000-0000-4000-8000-000000000009', repeat('b', 64), 2);
+DELETE FROM public.demo_round_days;
+
+SELECT is(
+  ARRAY(SELECT public.claim_demo_publish_reading('a1000000-0000-4000-8000-000000000009', 2, 100) FROM generate_series(1, 3)),
+  ARRAY['ok', 'ok', 'publish_limit'],
+  'a session gets its paid readings and not one more'
+);
+SELECT is(
+  (SELECT model_calls FROM public.demo_round_days),
+  2,
+  'each reading counts toward the demo''s daily model calls, a refused one does not'
+);
+SELECT is(
+  ARRAY(SELECT public.claim_demo_publish_reading('a1000000-0000-4000-8000-000000000003', 9, cap) FROM unnest(ARRAY[2, 3, 3]) AS cap),
+  ARRAY['daily_limit', 'ok', 'daily_limit'],
+  'the daily cap on model calls stops a reading too'
+);
+SELECT is(
+  public.claim_demo_publish_reading('a1000000-0000-4000-8000-00000000ffff', 9, 100),
+  'publish_limit',
+  'an unknown session gets no reading'
+);
+
+SELECT is(
+  ARRAY[public.remove_published_demo_round('dddddddddddd'), public.remove_published_demo_round('dddddddddddd')],
+  ARRAY[true, false],
+  'an admin takedown says whether a round was there'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.published_demo_rounds WHERE slug = 'dddddddddddd')
+    || ' ' || public.claim_demo_publish_reading('a1000000-0000-4000-8000-000000000003', 9, 100),
+  '0 publish_limit',
+  'the row is gone and its session cannot publish it again'
 );
 
 SELECT * FROM finish();

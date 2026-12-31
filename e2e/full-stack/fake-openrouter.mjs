@@ -310,6 +310,13 @@ const demoRebuttal = (user) => ({
   judgeNote: "Weakest link: the impact is asserted, not weighed; say why it outweighs the cost.",
 });
 
+// The reading a round gets before it is published. It knows only the recipe's
+// people: "Anna" and "10B" are private details, "cheated" targets someone.
+const demoPublishCheck = (user) => ({
+  privateDetails: [...new Set(user.match(/Anna Kov[aá]cs|10B/g) ?? [])],
+  targetsPrivatePerson: user.includes("cheated"),
+});
+
 // Order matters only where one marker could appear inside another prompt.
 const routes = [
   ["research-query", "You write the web search query for a debate coaching question", () => ({ query: "" })],
@@ -325,6 +332,7 @@ const routes = [
   ["crossfire", "You are DebateOwl's crossfire coach", (user) => crossfire(user)],
   ["ask", "You are a debate coach chat bot", ask],
   ["demo-rebuttal", "You are DebateOwl's practice debate opponent in a short public demo", demoRebuttal],
+  ["demo-publish-check", "You check a finished practice debate before it becomes a public web page", demoPublishCheck],
 ];
 
 // A cacheable system prompt arrives as text parts instead of a plain string.

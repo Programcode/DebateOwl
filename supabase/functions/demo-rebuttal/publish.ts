@@ -3,11 +3,14 @@
 // Opt-in only: the visitor ticks a box and presses Publish. The request sends
 // back the session token and every turn with the signature this function gave
 // it, so nobody can publish text the model did not answer or moderation did
-// not pass. Each field is redacted (redact.ts); the round is indexable only
-// when it is substantial and nothing was redacted. The visitor receives a
-// delete token, of which only the SHA-256 is stored. The slug and token are
-// derived from the session, so publishing again returns the same ones.
+// not pass. Claude finds private people in it and their details are removed, or
+// the round is refused (privacy-check.ts); then each field is redacted
+// (redact.ts). The round is indexable only when it is substantial and nothing
+// was removed. The visitor receives a delete token, of which only the SHA-256
+// is stored. The slug and token are derived from the session, so publishing
+// again returns the same ones.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
+import { checkPrivacy, mapRound } from "./privacy-check.ts";
 import { isSubstantial, redactPersonalData } from "./redact.ts";
 import { publishKeys, toHex, verifySessionToken, verifyTurn } from "./signing.ts";
 
@@ -19,6 +22,8 @@ const STORED_MOTION_MAX = 1_000;
 const ARGUMENT_MAX = 600;
 const REBUTTAL_MAX = 2_000;
 const JUDGE_NOTE_MAX = 1_000; // index.ts reads the first turn's note back with the same cap
+/** Paid readings per session: an ordinary round takes one, a round with a name in it two. */
+const READINGS_PER_SESSION = 6;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9]{12}$/;
 const DELETE_TOKEN = /^[0-9a-f]{64}$/;
@@ -58,7 +63,20 @@ function parsePublishRequest(raw: Record<string, unknown>): PublishRequest | nul
 
 const sha256 = async (value: string) => toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
 
-export async function handlePublish(raw: Record<string, unknown>, secret: string, supabase: SupabaseClient, json: Json): Promise<Response> {
+/** Reserves one paid reading in Postgres. No answer from it means no reading. */
+async function claimReading(sessionId: string, dailyCalls: number, supabase: SupabaseClient) {
+  const { data, error } = await supabase.rpc("claim_demo_publish_reading", {
+    p_session_id: sessionId,
+    p_readings_per_session: READINGS_PER_SESSION,
+    p_daily_calls: dailyCalls,
+  });
+  if (error) console.error("[DEMO] publish claim failed:", error.code);
+  return data === "ok" || data === "publish_limit" || data === "daily_limit" ? data : "unavailable";
+}
+
+const REFUSED_STATUS = { private_person: 422, private_details: 422, publish_limit: 429, daily_limit: 429, unavailable: 502 } as const;
+
+export async function handlePublish(raw: Record<string, unknown>, secret: string, dailyCalls: number, supabase: SupabaseClient, json: Json): Promise<Response> {
   const request = parsePublishRequest(raw);
   if (!request) return json(400, { error: "invalid_request" });
   // The session token expires two hours after the first turn: a round is published soon after it ends, or not at all.
@@ -74,16 +92,39 @@ export async function handlePublish(raw: Record<string, unknown>, secret: string
     }
   }
 
-  let redactions = 0;
-  const clean = (text: string) => {
-    const result = redactPersonalData(text.trim());
+  const { slug, deleteToken } = await publishKeys(request.sessionId, secret);
+  // A retry of a publish whose answer was lost gets its page and token back, without another paid reading.
+  const { data: existing, error: lookupError } = await supabase
+    .from("published_demo_rounds")
+    .select("indexable, motion, turns")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (lookupError) {
+    console.error("[DEMO] publish lookup failed:", lookupError.code);
+    return json(500, { error: "unavailable" });
+  }
+  if (existing) {
+    const redactions = JSON.stringify(existing).match(/\bremoved\]/g)?.length ?? 0;
+    console.log("[DEMO] publish status=already_published");
+    return json(200, { slug, deleteToken, indexable: existing.indexable, redactions });
+  }
+
+  const checked = await checkPrivacy(
+    mapRound(request, (text) => text.trim()),
+    () => claimReading(request.sessionId, dailyCalls, supabase),
+  );
+  if (checked.status !== "ok") {
+    console.log(`[DEMO] publish status=${checked.status}`);
+    return json(REFUSED_STATUS[checked.status], { error: checked.status });
+  }
+
+  let redactions = checked.removed;
+  const { motion, turns } = mapRound(checked.round, (text) => {
+    const result = redactPersonalData(text);
     redactions += result.redactions;
     return result.text;
-  };
-  const motion = clean(request.motion);
+  });
   if (motion.length > STORED_MOTION_MAX) return json(400, { error: "invalid_request" });
-  const turns = request.turns.map((turn) => ({ argument: clean(turn.argument), rebuttal: clean(turn.rebuttal), judgeNote: clean(turn.judgeNote) }));
-  const { slug, deleteToken } = await publishKeys(request.sessionId, secret);
 
   const { data, error } = await supabase.rpc("publish_demo_round", {
     p_slug: slug,
@@ -100,7 +141,7 @@ export async function handlePublish(raw: Record<string, unknown>, secret: string
   }
   const row = (Array.isArray(data) ? data[0] : data) as { status: string; indexable: boolean | null; slug: string | null } | undefined;
   console.log(`[DEMO] publish status=${row?.status ?? "unavailable"} indexable=${row?.indexable === true} redactions=${redactions}`);
-  // A retry of a publish whose answer was lost gets the same page and token back.
+  // Two publishes of one round at once: the second gets the first one's page.
   if ((row?.status !== "ok" && row?.status !== "already_published") || row.slug !== slug) return json(500, { error: "unavailable" });
   return json(200, { slug, deleteToken, indexable: row.indexable === true, redactions });
 }

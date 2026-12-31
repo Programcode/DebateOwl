@@ -238,5 +238,17 @@
   "embedClock": {
     "timeUp": "Time is up.",
     "remaining": "{{time}} left."
+  },
+  "publishRound": {
+    "errors": {
+      "private_person": "This round was not published because it seems to accuse, mock or expose a private person. Rounds about ideas, organisations or public figures can be published.",
+      "private_details": "This round was not published because we could not remove every private detail from it. Play a round without names, schools or addresses to publish one.",
+      "publish_limit": "This round cannot be checked again, so it was not published. Play a new round to publish one.",
+      "daily_limit": "Today’s limit for publishing rounds is used up, so this round was not published.",
+      "unknown_session": "This round is too old to publish. A round can be published for two hours after it starts.",
+      "invalid_round": "This round could not be verified, so it was not published.",
+      "demo_disabled": "Publishing is switched off right now.",
+      "unavailable": "The round could not be checked and published. Try again in a minute."
+    }
   }
 }

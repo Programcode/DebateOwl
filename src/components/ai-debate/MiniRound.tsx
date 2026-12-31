@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -96,14 +97,9 @@ const ENDS_DEMO = new Set(['ip_limit', 'turn_limit', 'daily_limit', 'unknown_ses
 
 type Turn = { argument: string; rebuttal: string; judgeNote: string; signature: string };
 
-const PUBLISH_ERRORS: Record<string, string> = {
-  unknown_session: 'This round is too old to publish. A round can be published for two hours after it starts.',
-  invalid_round: 'This round could not be verified, so it was not published.',
-  demo_disabled: 'Publishing is switched off right now.',
-};
-
 /** Only this explicit action creates a public record of the exchange. */
 function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0] }) {
+  const { t } = useTranslation('tools');
   const [consent, setConsent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +114,7 @@ function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0]
       setPublished(await publishDemoRound(round));
     } catch (caught) {
       const code = caught instanceof DemoTurnError ? caught.code : 'unavailable';
-      setError(PUBLISH_ERRORS[code] ?? 'The round could not be published. Try again in a minute.');
+      setError(t([`publishRound.errors.${code}`, 'publishRound.errors.unavailable']));
     } finally {
       setPending(false);
     }
@@ -184,7 +180,7 @@ function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0]
     <div className="space-y-4 rounded-2xl border border-brand-tint-border bg-brand-tint p-5 text-sm leading-6" data-testid="demo-publish">
       <h3 className="font-display text-xl font-semibold text-heading">Share this round?</h3>
       <p>Other visitors can’t see your round. Publishing puts the motion, both sides and AI notes on a public page. Anyone can copy it. It may appear on DebateOwl and in search results.</p>
-      <p>Check for names, school details and contact information. The automatic filter can miss them. You can take the page down from this browser while it has your saved data.</p>
+      <p>Check for names, school details and contact information. An automatic check removes the ones it finds, but it can miss some. You can take the page down from this browser while it has your saved data.</p>
       <div className="flex items-start gap-3">
         <Checkbox id="demo-publish-consent" checked={consent} onCheckedChange={(value) => setConsent(value === true)} className="mt-0.5" />
         <Label htmlFor="demo-publish-consent" className="leading-5">
@@ -192,7 +188,7 @@ function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0]
         </Label>
       </div>
       <Button type="button" onClick={publish} disabled={!consent || pending}>
-        {pending ? 'Publishing…' : 'Publish round'}
+        {pending ? 'Checking for private details…' : 'Publish round'}
       </Button>
       {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
     </div>

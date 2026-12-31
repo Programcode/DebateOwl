@@ -3,10 +3,14 @@
 -- A visitor who finishes a mini round can publish it at /ai-debate/round/<slug>.
 -- Nothing is stored unless they do. The function verifies that every turn is
 -- one it signed (so the text is what the visitor typed and the model answered,
--- after moderation), removes personal details, decides whether the round is
+-- after moderation), has a paid model find private people in it (each reading
+-- reserved by claim_demo_publish_reading), removes personal details, decides whether the round is
 -- substantial enough to index, and writes the row through
 -- publish_demo_round. The row holds the redacted text, no IP hash and no
 -- account. The visitor gets a delete token; only its SHA-256 is kept.
+--
+-- An admin can remove any round (remove_published_demo_round), and its session
+-- cannot publish again.
 --
 -- Clients never touch the table. Anyone may read a published round through
 -- get_published_demo_round and list the indexable ones through
@@ -93,6 +97,58 @@ AS $$
   SELECT EXISTS (SELECT 1 FROM removed);
 $$;
 
+-- Paid readings of a round before it is published, counted per session.
+ALTER TABLE public.demo_round_sessions ADD COLUMN publish_readings integer NOT NULL DEFAULT 0;
+
+/**
+ * Reserves one paid reading for a publish. Returns 'ok', 'publish_limit' (the
+ * session has used its readings, was barred by an admin, or does not exist) or
+ * 'daily_limit' (the demo's model calls across everyone, which this counts toward).
+ */
+CREATE FUNCTION public.claim_demo_publish_reading(p_session_id uuid, p_readings_per_session integer, p_daily_calls integer)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.demo_round_sessions SET publish_readings = publish_readings + 1
+  WHERE id = p_session_id AND publish_readings < p_readings_per_session;
+  IF NOT FOUND THEN
+    RETURN 'publish_limit';
+  END IF;
+
+  INSERT INTO public.demo_round_days AS d (usage_date, model_calls)
+  SELECT (now() AT TIME ZONE 'utc')::date, 1 WHERE p_daily_calls > 0
+  ON CONFLICT (usage_date) DO UPDATE SET model_calls = d.model_calls + 1
+  WHERE d.model_calls < p_daily_calls;
+  IF NOT FOUND THEN
+    RETURN 'daily_limit';
+  END IF;
+  RETURN 'ok';
+END;
+$$;
+
+/**
+ * An admin's takedown. True when a row went. The session is barred from
+ * publishing again: its slug is fixed, so the page would come back at the same
+ * link.
+ */
+CREATE FUNCTION public.remove_published_demo_round(p_slug text)
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  WITH removed AS (
+    DELETE FROM public.published_demo_rounds WHERE slug = p_slug RETURNING session_id
+  ), barred AS (
+    UPDATE public.demo_round_sessions SET publish_readings = 2147483647
+    WHERE id IN (SELECT session_id FROM removed)
+  )
+  SELECT EXISTS (SELECT 1 FROM removed);
+$$;
+
 /** One published round's public columns, or no row. */
 CREATE FUNCTION public.get_published_demo_round(p_slug text)
 RETURNS TABLE (slug text, motion text, side text, turns jsonb, indexable boolean, published_at timestamptz)
@@ -123,9 +179,13 @@ $$;
 
 REVOKE ALL ON FUNCTION public.publish_demo_round(text, uuid, text, text, jsonb, boolean, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.unpublish_demo_round(text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.claim_demo_publish_reading(uuid, integer, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.remove_published_demo_round(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_published_demo_round(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.list_published_demo_rounds(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.publish_demo_round(text, uuid, text, text, jsonb, boolean, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.unpublish_demo_round(text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.claim_demo_publish_reading(uuid, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.remove_published_demo_round(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_published_demo_round(text) TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.list_published_demo_rounds(integer) TO anon, authenticated, service_role;

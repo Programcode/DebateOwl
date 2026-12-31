@@ -5,8 +5,8 @@
 // The patterns catch the personal data people actually type into a debate
 // argument: contact details, links, handles, long numbers, and a name given
 // with "my name is" or a title (Mr, Dr, Sra.). They cannot recognise a bare
-// name; the opt-in tells visitors not to publish one, and any redaction keeps
-// the page out of search results.
+// name; Claude looks for those first (privacy-check.ts). Any redaction keeps the
+// page out of search results.
 
 interface Pattern {
   pattern: RegExp;
