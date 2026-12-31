@@ -128,6 +128,7 @@ Deno.test("a signed segment becomes audio and one costed usage row", async () =>
 
     const [call] = harness.elevenLabs;
     assertEquals(call.url.pathname, "/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb", "voice path");
+    assertEquals(call.url.searchParams.get("output_format"), "mp3_44100_64", "audio format");
     assertEquals(call.headers.get("xi-api-key"), "test-elevenlabs-key", "provider key header");
     assertEquals(call.body.model_id, "eleven_v4", "sparring model");
     assertEquals(call.body.text, TEXT, "spoken text reaches the provider with its tags");
