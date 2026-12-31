@@ -100,7 +100,7 @@ export function mergeCaseParts(outputs: unknown[]): Record<string, unknown> {
 }
 
 /** Bills every call the failed request made, then hands back the first real failure. */
-function withUsage(error: unknown, usage: NormalizedUsage | undefined, completedUsage: NormalizedUsage | undefined): unknown {
+export function withUsage(error: unknown, usage: NormalizedUsage | undefined, completedUsage: NormalizedUsage | undefined): unknown {
   const failure = (error && typeof error === "object" ? error : new Error(String(error))) as { usage?: NormalizedUsage; completedUsage?: NormalizedUsage };
   if (usage) failure.usage = usage;
   if (completedUsage) failure.completedUsage = completedUsage;
