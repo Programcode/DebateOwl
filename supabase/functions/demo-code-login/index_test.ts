@@ -34,7 +34,6 @@ type Scenario = {
   createFails?: boolean;
   currentRole?: string | null;
   existingUser?: boolean;
-  redirectTo?: string;
   userMetadata?: Record<string, unknown>;
 };
 
@@ -47,7 +46,6 @@ async function runScenario({
   createFails = false,
   currentRole = "user",
   existingUser = true,
-  redirectTo,
 }: Scenario) {
   const calls: Array<{ body: Record<string, unknown> | null; method: string; pathname: string; search: string }> = [];
   const originalFetch = globalThis.fetch;
@@ -120,11 +118,10 @@ async function runScenario({
   try {
     const response = await handleRequest(new Request("http://127.0.0.1/functions/v1/demo-code-login", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(ipAddress ? { "X-Real-IP": ipAddress } : {}) },
+      headers: { "Content-Type": "application/json", ...(ipAddress ? { "CF-Connecting-IP": ipAddress, "X-Forwarded-For": "10.0.0.7" } : {}) },
       body: JSON.stringify({
         code: "DEMO-AB12-CD34",
         ...(browserFingerprint || attemptLookupFails ? { browserFingerprint: browserFingerprint ?? "test-browser" } : {}),
-        ...(redirectTo ? { redirectTo } : {}),
       }),
     }));
     return { calls, response };
@@ -227,20 +224,6 @@ Deno.test("attempt-store errors fail closed before code lookup", async () => {
   if (response.status !== 500) throw new Error(`attempt-store failure returned ${response.status}`);
   if (countCalls(calls, "/rest/v1/demo_access_codes") !== 0) {
     throw new Error("attempt-store failure continued to code lookup");
-  }
-});
-
-Deno.test("sends sign-in links back to a DebateLab preview but not to a foreign host", async () => {
-  const linkFor = async (redirectTo: string) => {
-    const { calls } = await runScenario({ existingUser: false, redirectTo });
-    const call = calls.find((entry) => entry.pathname === "/auth/v1/admin/generate_link");
-    return JSON.stringify(call?.body ?? null) + decodeURIComponent(call?.search ?? "");
-  };
-  const preview = "https://debatelab-staging-git-main-adam-gaborjanis-projects.vercel.app/app";
-  const sent = await linkFor(preview);
-  if (!sent.includes(preview)) throw new Error(`preview redirect was dropped: ${sent}`);
-  if ((await linkFor("https://evil.example.com/app")).includes("evil.example.com")) {
-    throw new Error("foreign redirect was passed to generate_link");
   }
 });
 

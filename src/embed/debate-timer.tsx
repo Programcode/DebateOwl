@@ -45,7 +45,7 @@ function EmbeddedTimer() {
   const { t } = useTranslation('tools');
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col">
-      <DebateTimer storageKey="debatelab-embed-timer-v1" embedded />
+      <DebateTimer storageKey="debatelab-embed-timer-v1" variant="embed" />
       <p className="pb-3 text-center text-xs text-muted-foreground">
         <a href={`${site.origin}/tools/debate-timer`} target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-foreground">
           {t('embed.attribution')}

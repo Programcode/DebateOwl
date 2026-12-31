@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verification harness for DebateLab: a long-lived copy of .superset/db-gate.sh
+# Verification harness for DebateLab: a long-lived copy of scripts/dev/db-gate.sh
 # without the test runs. It starts local Supabase, every Edge Function, the fake
 # OpenRouter provider, and a Vite client pinned to the local stack, then holds
 # the shared stack lock until `down`.
@@ -8,6 +8,9 @@
 #                             start everything; prints READY <url>. --live sends
 #                             every model call to real OpenRouter pinned to
 #                             $LIVE_MODEL, and research to real Exa.
+#   verify.sh live-run [--max-calls N] -- <command>
+#                             run your own script or benchmark on the live keys,
+#                             without a stack, through the same capped proxy
 #   verify.sh doctor          read-only health and isolation check
 #   verify.sh user [label]    mint a disposable local demo-code user
 #   verify.sh drive <filter> [playwright args...]
@@ -24,9 +27,9 @@ set -euo pipefail
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
 cd "$REPO"
-source "$REPO/.superset/lib/lock.sh"
-source "$REPO/.superset/lib/slot.sh"
-source "$REPO/.superset/lib/supabase-cli.sh"
+source "$REPO/scripts/dev/lib/lock.sh"
+source "$REPO/scripts/dev/lib/slot.sh"
+source "$REPO/scripts/dev/lib/supabase-cli.sh"
 use_pinned_supabase_cli "$REPO"
 
 VERIFY_ROOT="$REPO/.verify"
@@ -76,6 +79,50 @@ keep_running_after_heavy() {
   KEEP+=(-p "BindsTo=$owner" "--slice=$slice")
 }
 
+# Live keys come from the environment or a 0600 key file. They are read, never printed.
+key_from_file() {
+  [ -f "$LIVE_KEYS_FILE" ] || return 0
+  [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
+  sed -n "s/^$1=//p" "$LIVE_KEYS_FILE" | tail -1
+}
+
+# Production uses the same Anthropic account and its limit on simultaneous
+# requests. So the command never gets the OpenRouter key: only the proxy holds
+# it, and one live-run at a time holds the machine-wide lock.
+cmd_live_run() {
+  local usage="usage: verify.sh live-run [--max-calls N] -- <command>" max_calls=400
+  if [ "${1:-}" = --max-calls ]; then max_calls="${2:?$usage}"; shift 2; fi
+  [ "${1:-}" = -- ] && [ "$#" -gt 1 ] || fail "$usage"
+  shift
+  local or_key="${LIVE_OPENROUTER_API_KEY:-}" exa_key="${LIVE_EXA_API_KEY:-}"
+  [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
+  [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
+  [ -n "$or_key" ] || fail "live-run needs LIVE_OPENROUTER_API_KEY (environment or $LIVE_KEYS_FILE)"
+
+  exec 9>"${TMPDIR:-/tmp}/debatelab-live-run-$(id -u).lock"
+  flock -n 9 || { say "info waiting for another live-run to finish" >&2; flock 9; }
+
+  local log; log="$(mktemp)"
+  HOST=127.0.0.1 PORT=0 UPSTREAM=https://openrouter.ai/api UPSTREAM_KEY="$or_key" \
+    LIVE_MODEL=as-requested MAX_UPSTREAM_CALLS="$max_calls" \
+    node "$REPO/e2e/full-stack/fake-openrouter.mjs" >"$log" 2>&1 9>&- &
+  local proxy_pid=$! port=""
+  trap "kill $proxy_pid 2>/dev/null || true; rm -f '$log'" EXIT
+  for _ in $(seq 1 50); do
+    port="$(sed -n 's/^live proxy listening on //p' "$log")"
+    [ -z "$port" ] || break
+    sleep 0.1
+  done
+  [ -n "$port" ] || { cat "$log" >&2; fail "the live proxy did not start"; }
+
+  local status=0
+  env -u LIVE_OPENROUTER_API_KEY -u LIVE_EXA_API_KEY EXA_API_KEY="$exa_key" \
+    OPENROUTER_API_URL="http://127.0.0.1:$port/api" OPENROUTER_API_KEY=held-by-the-live-proxy \
+    "$@" 9>&- || status=$?
+  say "info live calls: $(curl -s "http://127.0.0.1:$port/__stats")" >&2
+  return "$status"
+}
+
 cmd_up() {
   local collab=false live=false max_calls=400
   while [ "$#" -gt 0 ]; do
@@ -89,19 +136,14 @@ cmd_up() {
   done
   [ ! -f "$STATE" ] || fail "a verification stack is already recorded in $STATE; run doctor, or down first"
 
-  # Live keys come from the environment or a 0600 key file. They are read, never printed.
   local or_key="" exa_key="" stripe_key="" stripe_price=""
   if [ "$live" = true ]; then
     or_key="${LIVE_OPENROUTER_API_KEY:-}"; exa_key="${LIVE_EXA_API_KEY:-}"
     stripe_key="${STRIPE_TEST_SECRET_KEY:-}"; stripe_price="${STRIPE_TEST_PRICE_ID:-}"
-    if [ -f "$LIVE_KEYS_FILE" ]; then
-      [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
-      key_from_file() { sed -n "s/^$1=//p" "$LIVE_KEYS_FILE" | tail -1; }
-      [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
-      [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
-      [ -n "$stripe_key" ] || stripe_key="$(key_from_file STRIPE_TEST_SECRET_KEY)"
-      [ -n "$stripe_price" ] || stripe_price="$(key_from_file STRIPE_TEST_PRICE_ID)"
-    fi
+    [ -n "$or_key" ] || or_key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
+    [ -n "$exa_key" ] || exa_key="$(key_from_file LIVE_EXA_API_KEY)"
+    [ -n "$stripe_key" ] || stripe_key="$(key_from_file STRIPE_TEST_SECRET_KEY)"
+    [ -n "$stripe_price" ] || stripe_price="$(key_from_file STRIPE_TEST_PRICE_ID)"
     [ -n "$or_key" ] && [ -n "$exa_key" ] || fail "--live needs LIVE_OPENROUTER_API_KEY and LIVE_EXA_API_KEY (environment or $LIVE_KEYS_FILE)"
     if [ -n "$stripe_key" ]; then
       case "$stripe_key" in sk_test_*|rk_test_*) ;; *) fail "refusing a Stripe key that is not test mode";; esac
@@ -110,6 +152,7 @@ cmd_up() {
   fi
 
   stack_slot_acquire 600 || fail "no local Supabase slot available"
+  require_free_disk || { lock_release "$DB_LOCK"; exit 1; }
   # Other projects may run in the other slot; never adopt this project's stack.
   if docker ps --format '{{.Names}}' | grep -qxF "supabase_db_$PROJECT_ID"; then
     lock_release "$DB_LOCK"; fail "Supabase containers for this worktree are already running"
@@ -151,7 +194,11 @@ cmd_up() {
     return "$network_status"
   }
   record STACK_STARTED true
-  supabase start -x "$SUPABASE_START_EXCLUDE" >>"$log_dir/supabase.log" 2>&1
+  supabase start -x "$SUPABASE_START_EXCLUDE" >>"$log_dir/supabase.log" 2>&1 || {
+    say "supabase start failed:"
+    show_supabase_failure "$log_dir/supabase.log"
+    false
+  }
 
   local status_json; status_json="$(supabase status -o json 2>/dev/null)"
   sv() { node -e 'const v=JSON.parse(process.argv[1])[process.argv[2]]; if (!v) process.exit(1); process.stdout.write(String(v))' "$status_json" "$1"; }
@@ -162,7 +209,7 @@ cmd_up() {
   [ -n "$mailer_host" ] || { say "Local Mailpit container is unavailable"; false; }
 
   LOCAL_SERVICE_ROLE_KEY="$service_key" LOCAL_MAILER_HOST="$mailer_host" \
-    node scripts/workspace-test-env.mjs .superset/workspace-test.env "$STATE_DIR/function.env"
+    node scripts/workspace-test-env.mjs scripts/dev/workspace-test.env "$STATE_DIR/function.env"
   if [ "$live" = true ]; then
     # printf is a builtin, so keys never reach a process list or log.
     grep -vE '^(OPENROUTER_API_KEY|EXA_API_KEY)=' "$STATE_DIR/function.env" >"$STATE_DIR/function.env.next"
@@ -186,7 +233,7 @@ cmd_up() {
       printf 'LOCAL_SUPABASE_SERVICE_ROLE_KEY=%s\n' "$service_key"
       printf 'FAKE_OPENROUTER_URL=%s\n' "http://127.0.0.1:$FAKE_PORT"
       printf 'WORKSPACE_TEST_MAILER_URL=%s\n' "$mailer_url"
-      printf 'DEMO_CODE_PEPPER=%s\n' "$(sed -n 's/^DEMO_CODE_PEPPER=//p' .superset/workspace-test.env)"
+      printf 'DEMO_CODE_PEPPER=%s\n' "$(sed -n 's/^DEMO_CODE_PEPPER=//p' scripts/dev/workspace-test.env)"
       printf 'COLLABORATION_PORT=%s\n' "$COLLAB_PORT"
       printf 'SUPABASE_DB_URL=%s\n' "$db_url"
       printf 'PLAYWRIGHT_BASE_URL=%s\n' "$APP_ORIGIN"
@@ -274,7 +321,7 @@ cmd_doctor() {
     local proxy_env; proxy_env="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_PROVIDER" 2>/dev/null || true)"
     check "provider proxy forwards to real OpenRouter" "grep -qx 'UPSTREAM=https://openrouter.ai/api' <<<\"\$proxy_env\""
     check "every chat call is pinned to $LIVE_MODEL" "grep -qx 'LIVE_MODEL=$LIVE_MODEL' <<<\"\$proxy_env\""
-    check "Edge Functions hold a real OpenRouter key (not the placeholder)" "! grep -qxF \"\$(grep '^OPENROUTER_API_KEY=' .superset/workspace-test.env)\" '$STATE_DIR/function.env'"
+    check "Edge Functions hold a real OpenRouter key (not the placeholder)" "! grep -qxF \"\$(grep '^OPENROUTER_API_KEY=' scripts/dev/workspace-test.env)\" '$STATE_DIR/function.env'"
     check "Edge Functions hold an Exa key" "grep -q '^EXA_API_KEY=.' '$STATE_DIR/function.env'"
     say "info live calls used: $(node -e 'const s=JSON.parse(process.argv[1]); process.stdout.write(`${s.upstreamCalls}/${s.maxUpstreamCalls}`)' "$stats" 2>/dev/null || echo '?')"
   else
@@ -293,11 +340,18 @@ cmd_user() {
   node "$SKILL_DIR/bin/demo-user.mjs" create "${1:-verify}" "$USERS"
 }
 
+# A trace is 90% film frames. A passing run keeps the DOM snapshots, network,
+# console and screenshots without them; a failing run keeps everything.
+slim_traces() {
+  command -v zip >/dev/null || return 0
+  find "$1" -name trace.zip -exec zip -qd {} 'screencast/*' \; >/dev/null || true
+}
+
 cmd_drive() {
   load_state
   local recipe="${1:?usage: verify.sh drive <all|recipes/<name>|e2e/<path>> [playwright args]}"; shift
   cmd_doctor >/dev/null || { cmd_doctor || true; fail "doctor failed; not driving a broken stack (fix it, or down + up)"; }
-  # Filters are path substrings: `recipes/ai-tools`, `e2e/live/`, `all` (every recipe).
+  # Filters are path substrings: `recipes/library`, `e2e/live/`, `all` (every recipe).
   local filter="${recipe%.spec.ts}"
   [ "$recipe" = all ] && filter="verify-debatelab/recipes/"
   local name; name="$(basename "$filter")"
@@ -306,7 +360,8 @@ cmd_drive() {
   export VERIFY_ARTIFACT_DIR="$ARTIFACTS/$run_id" VERIFY_HEAD="$(git rev-parse HEAD)"
   mkdir -p "$VERIFY_ARTIFACT_DIR"
   local status=0
-  npx playwright test --config "$SKILL_DIR/playwright.verify.config.ts" "$filter" "$@" || status=$?
+  python3 "$REPO/scripts/dev/lib/steady-network.py" npx playwright test --config "$SKILL_DIR/playwright.verify.config.ts" "$filter" "$@" || status=$?
+  [ "$status" != 0 ] || slim_traces "$VERIFY_ARTIFACT_DIR"
   say "EVIDENCE $VERIFY_ARTIFACT_DIR (exit $status)"
   return "$status"
 }
@@ -322,10 +377,7 @@ cmd_e2e() {
   # a fake-mode stack still needs a real model to act and judge.
   if [ -z "${OPENROUTER_API_KEY:-}" ]; then
     local key="${LIVE_OPENROUTER_API_KEY:-}"
-    if [ -z "$key" ] && [ -f "$LIVE_KEYS_FILE" ]; then
-      [ "$(stat -c %a "$LIVE_KEYS_FILE")" = 600 ] || fail "$LIVE_KEYS_FILE must be mode 600"
-      key="$(sed -n 's/^LIVE_OPENROUTER_API_KEY=//p' "$LIVE_KEYS_FILE" | tail -1)"
-    fi
+    [ -n "$key" ] || key="$(key_from_file LIVE_OPENROUTER_API_KEY)"
     [ -n "$key" ] && export OPENROUTER_API_KEY="$key"
   fi
   if [ -n "${OPENROUTER_API_KEY:-}" ]; then
@@ -348,6 +400,8 @@ cmd_e2e() {
         say "info retrying the failures recorded in ${reports[-1]%/report.json}"
       fi
       npx e2e "$sub" --output "$out" "$@" || status=$?
+      # An exploration's film can show a bug it only described, so it stays.
+      [ "$sub" != run ] || [ "$status" != 0 ] || slim_traces "$out"
       say "EVIDENCE $REPO/$out (exit $status)"
       return "$status"
       ;;
@@ -384,6 +438,7 @@ cmd_down() {
 
 case "${1:-}" in
   up) shift; cmd_up "$@" ;;
+  live-run) shift; cmd_live_run "$@" ;;
   doctor) cmd_doctor ;;
   user) shift; cmd_user "$@" ;;
   drive) shift; cmd_drive "$@" ;;

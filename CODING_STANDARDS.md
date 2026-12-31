@@ -1,31 +1,70 @@
 # Coding standards
 
-Review rules for DebateLab diffs. They come from review findings on PRs #5 to #106 that the team accepted and fixed, and each rule links to a thread that produced it. A rule marked "single finding" came up once; weigh it below the rules reviewers raised repeatedly.
+Repo-specific rules for DebateOwl diffs. Skip what `lint`, `typecheck`, `npm test`, `npm run test:edge`, and `npm run docs:check` already catch.
 
-## Review steps
+## Review checks
 
-1. Map each changed file to its area below and read that area's file. Read [reviews.md](docs/standards/reviews.md) for every PR.
-2. Check the diff against every rule in those files. A violation is a finding like any bug: give its severity, `file:line`, and the rule's link.
-3. Done when every changed file has been checked against its area file, and the PR body has been checked against the diff.
+- Verify PR claims, scope, and test counts against the diff; label stubbed proof; update the owning doc ([docs/README.md](docs/README.md)).
+- Deletions require a search across dynamic imports, string paths, `e2e/`, and `page.evaluate`.
 
-Skip what lint, typecheck, the test suites, and `npm run docs:check` already catch. Spend the review on what they cannot see.
+## Async work and client state
 
-## Areas
+- Capture target IDs (debate, user, record) before any `await`; never re-read stores after `await`. Use `activeDebateId()`, not `currentDebateId` (respects one-off mode).
+- Guard overlapping loads/writes with a counter or request key (`debate-store.ts`). Discard stale responses, supersede in-flight work on new requests or unmount, and drop results if the target changed.
+- Undo only the failed optimistic write; never restore a snapshot over newer writes. Deduplicate by user ID, not a rotating token.
+- Persisted browser state stores its owner and clears mismatched/missing-owner data on sign-in (never the incoming user's). Validate Zustand state in `merge` (`migrate` runs only on version bumps).
+- Pass one `AbortSignal` through all layers (research, Exa, model calls, body reads); start deadlines before the first `await` (`getSession()` included). Normalize caller aborts to `AbortError`; give post-result work its own budget.
 
-- [Async work and client state](docs/standards/async-and-state.md): stores, pages, and hooks that await anything; stale responses, races with user actions, cancellation, timeouts.
-- [Trust boundaries and validation](docs/standards/boundaries.md): `src/lib/ai/`, Edge handlers, anything parsing model or network output; request budgets, failing closed, honest controls, usage and cost records.
-- [Tests](docs/standards/tests.md): any test file; tests that fail when the behavior they name breaks.
-- [Database and migrations](docs/standards/database.md): `supabase/migrations/`, `supabase/tests/`, privileged database clients.
-- [CI, secrets, and privacy](docs/standards/security.md): `.github/workflows/`, credentials, telemetry and error reporting.
-- [UI, language, and accessibility](docs/standards/ui.md): components, pages, and `src/locales/`.
-- [PR claims and documentation](docs/standards/reviews.md): the PR body, commit messages, and the documents a change must update.
+## Trust boundaries, AI, and billing
 
-## The rules reviewers raised most
+- Validate full shapes at entry (model output, Edge responses, persisted state, request bodies); map prompt-omitted optional fields to documented empty values.
+- Pass rendered URLs through `validateUrl` and store its return value.
+- Budget size limits in UTF-8 serialized bytes across the full payload (exact limit passes). Reject oversized input visibly or keep the truncation marker; never silently shorten it.
+- Fail closed: failed entitlement/quota reads are "unknown" (never persist a downgrade or report success on failed I/O). Use `void` only if a promise cannot reject or reports its own error.
+- Visible toggles and disclosures must change the request or post-processing; tier defaults must reach every fallback path.
+- Record every billable provider call (retries, repairs, research sub-calls, cache-only usage); errored/incomplete streams record observed usage with null cost.
+- Keep one copy of shared contracts; duplicated config (such as CSP lists) needs a guard test.
 
-1. A test must fail when the behavior it names breaks. Check both sides of every limit, and exercise behavior rather than matching source text. (about 29 findings)
-2. An async result that writes state checks that it is still current when it lands. Read the target of a user action (debate, user, record) when the user acts, before any `await`. (about 17)
-3. Validate untrusted data where it enters: model output, Edge responses, persisted browser state, request bodies. Reject or normalize it there, before anything renders or saves it. (about 15)
-4. Every user-facing string goes through `t()` with keys in all three catalogs, and every control has an accessible name. (about 15)
-5. A timeout or abort stops the work underneath it, not only the promise the caller awaits. (about 9)
-6. When a read fails, the answer is "unknown". Persist nothing and report no success on a failed read or write. (6)
-7. The owning document changes in the same PR as the behavior it describes. (7)
+## Database and migrations
+
+- `CHECK` passes on `NULL`: test nullable columns with `IS NOT NULL` where required.
+- Grant Data API privileges alongside RLS; narrow grants only after checking every client path.
+- Check `-- squawk-ignore` against prod table size; put `CREATE INDEX CONCURRENTLY` in its own file.
+- Compare times on Postgres's clock or counters, never Edge Function time vs Postgres time.
+- Never delete user data in a migration: put cleanup in a function or `supabase/proposed/`, run separately with authorization and a restore path.
+- Use `createClient<Database>(...)` without `unknown` casts. Service-role queries filter by the bearer-validated user ID, never a body ID.
+
+## CI, secrets, SSRF, and telemetry
+
+- Justify workflow permissions above `contents: read`. Gate secret jobs to `github.ref == 'refs/heads/main'` (dispatch) or `workflow_run.event == 'push'` (chained), with the same build gate on dispatch.
+- Never print tokens/codes; keep test sessions outside CI artifacts; restrict real-session suites to loopback; never derive signing keys from the service-role key.
+- User-URL fetches must dial a checked non-private IP on every redirect hop (`supabase/functions/import-source/pinned-fetch.ts`), never re-resolve hostnames. Citation checks (`verifyUrl` in `_shared/research.ts`) must not fetch.
+- Telemetry uses `src/lib/observability.ts` only (closed allowlists); error boundaries report fixed messages, never caught error text.
+- Accepted exceptions (owner approval to change): branch dispatch of `live-e2e.yml`/`agentic-e2e.yml` gets dedicated low-limit live keys (no PR runs); `prod-canary.yml` gets canary secrets; opt-in prod previews share a preview-origin allowlist (prefer staging).
+
+## Tests
+
+- Watch new tests fail first; exercise behavior instead of matching source text; test both sides of every limit (`N` vs `N+1`).
+- Wait on finished-state content, not `body` or sleeps. For streams, assert final event, no error event, and no silent fallback. Route mocks by request content; compute dates from `Date.now()`.
+
+## UI, language, and accessibility
+
+- All user-facing strings (errors, toasts, aria-labels) use `t()` across `en`/`es`/`hu`; store keys in state, pass `count` for plurals, format dates/numbers via `src/lib/date-format.ts`.
+- Icon-only controls need `aria-label` (header labels hide `<lg`); row actions include row title; button groups use `role="group"` + `aria-labelledby`; model-output lists use index keys; `shouldReduceMotion` renders static.
+- Explain rejected input; clear composers only on acceptance; keep confirm dialogs open while pending (`preventDefault()` on Radix click); open new tabs inside click handlers or show a fallback link; never show phone tab bar (`<md`) and header nav (`md+`) together.
+
+### Glossary
+
+| Concept | EN | ES | HU |
+| --- | --- | --- | --- |
+| Crossfire | Crossfire | Interrogatorio | Keresztkérdezés |
+| Sparring | Sparring | Sparring | Vitapárbaj |
+| Timer | Timer | Cronómetro | Időmérő |
+| Case | Case | Caso | Eset (Vitaeset in titles) |
+| Ruthless | Ruthless | Despiadado | Kíméletlen |
+| School format | School 4-6-6-3 | Formato escolar 4-6-6-3 | Iskolai 4-6-6-3 |
+| School roles (Timer spells R1/R2) | Introductor, R1, R2, Conclusor | Introductor, R1, R2, Conclusor | Bevezető, R1, R2, Záró |
+| Sparring sides | Pro, Con | a favor, en contra | Pro, Kontra |
+| Formats (PF, LD, Policy, BP, WSDC, AP) | English names | same | same |
+| Load / Loading | Load / Loading | Cargar / Cargando | Megnyitás / Betöltés |
+| AI | AI | IA | MI |

@@ -154,27 +154,20 @@ Deno.test("a retried failure keeps the first failure's time, so the grace cannot
   assertEquals([resolved.state, resolved.hasAccess, resolved.refusal], ["payment_failed", false, "payment_failed"], "resolved state");
 });
 
-Deno.test("a failed clear of payment_failed_at throws so Stripe redelivers, unless the column is missing", async () => {
-  for (const [code, throws] of [["XX000", true], ["PGRST204", false]] as const) {
-    const recovered = stripeSubscription({ status: "active" });
-    const { handlers, fail } = setup(
-      { subscription_tier: "pro", grace_period_ends_at: null },
-      { status: "past_due", current_period_start: iso(nowS - 10 * DAY_S), current_period_end: iso(nowS + 20 * DAY_S), payment_failed_at: iso(nowS - DAY_S) },
-      recovered,
-    );
-    fail.paymentFailedAtWrite = code;
-    let threw = false;
-    const warn = console.warn;
-    console.warn = () => {};
-    try {
-      await quietly(() => handlers.handle("invoice.payment_succeeded", { id: "in_fixture_4", subscription: SUB }));
-    } catch {
-      threw = true;
-    } finally {
-      console.warn = warn;
-    }
-    assertEquals(threw, throws, `throws for ${code}`);
+Deno.test("a failed clear of payment_failed_at throws so Stripe redelivers", async () => {
+  const { handlers, fail } = setup(
+    { subscription_tier: "pro", grace_period_ends_at: null },
+    { status: "past_due", current_period_start: iso(nowS - 10 * DAY_S), current_period_end: iso(nowS + 20 * DAY_S), payment_failed_at: iso(nowS - DAY_S) },
+    stripeSubscription({ status: "active" }),
+  );
+  fail.paymentFailedAtWrite = "XX000";
+  let threw = false;
+  try {
+    await quietly(() => handlers.handle("invoice.payment_succeeded", { id: "in_fixture_4", subscription: SUB }));
+  } catch {
+    threw = true;
   }
+  assertEquals(threw, true, "the failed write threw");
 });
 
 Deno.test("invoice.payment_succeeded clears the failure and restores Pro", async () => {

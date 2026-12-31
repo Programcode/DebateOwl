@@ -40,11 +40,11 @@ export function Exchange({ argument, rebuttal, judgeNote, label }: { argument: s
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-border bg-background p-4">
-        <p className="text-sm font-bold text-heading">{label}</p>
+        <p className="text-sm font-semibold text-muted-foreground">{label}</p>
         <p className="mt-1 whitespace-pre-line wrap-anywhere leading-7 text-foreground">{argument}</p>
       </div>
       <div className="rounded-lg border-2 border-brand-tint-border bg-brand-tint p-4">
-        <p className="text-sm font-bold text-heading">AI opponent</p>
+        <p className="text-sm font-semibold text-muted-foreground">AI opponent</p>
         <p className="mt-1 whitespace-pre-line wrap-anywhere leading-7 text-foreground" data-testid="demo-rebuttal">{rebuttal}</p>
       </div>
       {/* A reply the server saved from a cut-off answer can come without one. */}
@@ -199,9 +199,14 @@ function PublishPanel({ round }: { round: Parameters<typeof publishDemoRound>[0]
   );
 }
 
+/** A motion the address brings (/ai-debate?motion=…, from a Daily Motion page), as the custom motion. */
+function linkedMotion(): string {
+  return new URLSearchParams(window.location.search).get('motion')?.trim().slice(0, MOTION_MAX) ?? '';
+}
+
 function LiveRound({ onDisabled }: { onDisabled: () => void }) {
-  const [preset, setPreset] = useState<string>(PRESET_MOTIONS[0]);
-  const [customMotion, setCustomMotion] = useState('');
+  const [customMotion, setCustomMotion] = useState(linkedMotion);
+  const [preset, setPreset] = useState<string>(() => (customMotion ? CUSTOM : PRESET_MOTIONS[0]));
   const [side, setSide] = useState<DemoSide>('for');
   const [argument, setArgument] = useState('');
   const [token, setToken] = useState<string | null>(null);

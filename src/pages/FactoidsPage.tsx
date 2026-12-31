@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { BookOpen } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -18,62 +18,52 @@ import { ToolRunErrorPanel, isCanceled, toolRunError, useRevealResults, useToolR
 import { LiveToolRun } from '@/components/features/tools/live-draft';
 import { factoidsDraftSections } from '@/components/features/tools/live-sections';
 import { factoidsDiscussPrompt, openDiscussion } from '@/components/features/tools/discuss';
-import { markResultSaved, useResultSaved } from '@/components/features/tools/result-actions';
+import { useSaveResult } from '@/components/features/tools/result-actions';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
-import { recordInDebate } from '@/lib/debate/record';
+import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
 import { activeDebateId } from '@/lib/stores/debate-store';
 import { DebateRequiredError } from '@/lib/stores/session-store';
 
 export default function FactoidsPage() {
   const workspace = useWorkspaceToolScope('factoids');
-  const { factoidsResult, factoidsLoading, factoidsForm, setFactoidsResult, setFactoidsLoading, addSource, setFactoidsForm, recordResult, saveCurrentFactoids } = useSessionStore(useShallow((state) => ({
+  const { factoidsResult, factoidsLoading, factoidsForm, showResult, setFactoidsLoading, addSource, setFactoidsForm } = useSessionStore(useShallow((state) => ({
     factoidsResult: state.factoidsResult,
     factoidsLoading: state.factoidsLoading,
     factoidsForm: state.factoidsForm,
-    setFactoidsResult: state.setFactoidsResult,
+    showResult: state.showResult,
     setFactoidsLoading: state.setFactoidsLoading,
     addSource: state.addSource,
     setFactoidsForm: state.setFactoidsForm,
-    recordResult: state.recordResult,
-    saveCurrentFactoids: state.saveCurrentFactoids,
   })));
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('factoids');
   const { toast } = useToast();
   const run = useToolRun('factoids');
-  const results = useRevealResults();
-  // On phones the answer sits below the form; bring it into view once the model starts writing.
-  const drafting = Boolean(run.liveState.draft);
-  const revealResults = results.reveal;
-  useEffect(() => {
-    if (drafting) revealResults();
-  }, [drafting, revealResults]);
+  const results = useRevealResults(Boolean(run.liveState.sources?.length || run.liveState.draft));
   const lastInput = useRef<FactoidsInput | null>(null);
   const navigate = useNavigate();
   const subError = useSubscriptionError('factoids');
   const { t } = useTranslation();
   const [discoveredSources, setDiscoveredSources] = useState<DiscoveredSource[]>([]);
-  const resultSaved = useResultSaved(factoidsResult);
-  const [saving, setSaving] = useState(false);
+  const { saved, saving, save } = useSaveResult('factoids', () => factoidsResult && { input: {}, output: factoidsResult });
 
   const handleSubmit = async (data: FactoidsInput) => {
     lastInput.current = data;
+    // Factoids research a claim, not the motion, so it follows the Current Debate directly.
+    const debateId = workspace.context ? null : activeDebateId();
     const signal = run.start();
     setDiscoveredSources([]);
     setFactoidsLoading(true);
-    // Factoids research a claim, not the motion, so it follows the Current Debate directly.
-    const debateId = workspace.context ? null : activeDebateId();
     try {
       const { result, discoveredSources: sources } = await factoids(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      setDiscoveredSources(sources);
-      setFactoidsResult(result);
+      await publishResult('factoids', { title: data.claim, input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+        setDiscoveredSources(sources);
+        showResult('factoids', result, { debateId, side: debateId ? 'neutral' : null });
+      });
       await workspace.attach(data, result);
-      if (debateId) {
-        if (await recordInDebate(() => recordResult('factoids', { title: data.claim, input: data, output: result, debateId, side: 'neutral' }))) markResultSaved(result);
-      }
       results.reveal();
     } catch (error) {
       if (isCanceled(error, signal)) return;
@@ -112,23 +102,6 @@ export default function FactoidsPage() {
     }
   };
 
-  // Results outside a debate are not saved automatically; Save puts them in History.
-  const handleSave = async () => {
-    const result = factoidsResult;
-    if (!result || saving) return;
-    setSaving(true);
-    try {
-      await saveCurrentFactoids((lastInput.current?.claim || factoidsForm?.claim || t('generatedArtifacts.factoidsTitle')).slice(0, 300));
-      markResultSaved(result);
-      toast({ title: t('resultActions.savedToHistory', 'Saved to history') });
-    } catch (error) {
-      console.error('Failed to save factoids:', error);
-      toast({ title: t('resultActions.saveFailed', 'Could not save. Try again.'), variant: 'destructive' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleDiscuss = () => {
     if (factoidsResult) openDiscussion(navigate, factoidsDiscussPrompt(factoidsResult, t));
   };
@@ -147,7 +120,7 @@ export default function FactoidsPage() {
           </div>
 
           {/* Results */}
-          <div ref={results.ref} className="scroll-mt-24">
+          <div ref={results.ref} className="scroll-mt-24 wrap-anywhere max-md:scroll-mt-32">
             {run.error && (
               <ToolRunErrorPanel
                 error={run.error}
@@ -161,10 +134,11 @@ export default function FactoidsPage() {
               <div key="factoids-results">
                 <FactoidsResults
                   result={factoidsResult}
+                  motion={lastInput.current?.claim || factoidsForm?.claim}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
-                  onSave={() => void handleSave()}
-                  saved={resultSaved}
+                  onSave={() => void save(lastInput.current?.claim || factoidsForm?.claim || t('generatedArtifacts.factoidsTitle'))}
+                  saved={saved}
                   saving={saving}
                   onSaveSource={handleSaveToLibrary}
                   onUseSuggestion={handleUseSuggestion}

@@ -10,16 +10,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import type { AskOutput } from '@/lib/ai/schemas/ask';
 import { cn } from '@/lib/utils';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
 import { useToast } from '@/hooks/use-toast';
-import { validateFileUpload, MAX_FILE_COUNT, formatFileSize } from '@/lib/validation/file';
-import { formatDecimal, formatEuropeanDate, formatEuropeanTime } from '@/lib/date-format';
+import { validateSingleFile, MAX_FILE_COUNT, MAX_FILE_SIZE } from '@/lib/validation/file';
+import { formatEuropeanDate, formatEuropeanTime } from '@/lib/date-format';
+import { useElapsedSeconds } from '@/components/features/tools/tool-run';
 import { ModelSelector } from '@/components/ModelSelector';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { SourceQualityList } from '@/components/features/shared/SourceQualityList';
 import { ListeningIndicator } from '@/components/features/voice/ListeningIndicator';
+import { LiveCaret } from '@/components/features/tools/live-draft';
 
 interface Message {
   id: string;
@@ -83,29 +85,15 @@ const modeOptions = [
 // Within this distance of the bottom, new text keeps the view pinned to the latest message.
 const AT_BOTTOM_PX = 80;
 
-/** Seconds since `since`, ticking once a second while `active`. */
-function useElapsedSeconds(active: boolean) {
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!active) {
-      setElapsed(0);
-      return;
-    }
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
-    return () => window.clearInterval(timer);
-  }, [active]);
-  return elapsed;
+/** How long the answer has been on its way, once that matters. */
+function WaitingSeconds() {
+  const { t } = useTranslation();
+  const elapsed = useElapsedSeconds();
+  return elapsed >= 5 ? <span className="tabular-nums">{t('askChat.elapsed', { seconds: elapsed, defaultValue: '{{seconds}}s' })}</span> : null;
 }
 
 function getFirstUrl(text?: string) {
   return text?.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, '');
-}
-
-function sourceQualityClass(label?: string) {
-  if (label === 'strong') return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
-  if (label === 'moderate') return 'bg-sky-500/10 text-sky-600 dark:text-sky-400';
-  return 'bg-amber-500/10 text-amber-600 dark:text-amber-400';
 }
 
 const USER_BUBBLE_MARKDOWN = 'text-current [&_*]:text-current [&_li::marker]:text-current [&_a]:decoration-current [&_code]:bg-white/15 [&_blockquote]:border-current/40';
@@ -151,7 +139,7 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
             <Markdown className={isUser ? USER_BUBBLE_MARKDOWN : undefined}>{message.content}</Markdown>
           ) : null}
           {message.isStreaming && (
-            <span className="streaming-caret" aria-hidden="true" />
+            <LiveCaret />
           )}
         </div>
 
@@ -215,37 +203,7 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
               </div>
             )}
             {output.searchInfo.sources?.length > 0 && (
-              <ul className="space-y-1">
-                {output.searchInfo.sources.map((source: { title: string; url: string; verified: boolean; sourceType?: string; qualityScore?: number; qualityLabel?: string }, i: number) => {
-                  const safeUrl = getFirstUrl(source.url);
-                  return (
-                  <li key={`${source.url}-${i}`} className="rounded-md border border-border/60 bg-muted/20 p-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {source.qualityLabel && (
-                        <span className={cn('rounded px-1.5 py-0.5 text-xs font-medium', sourceQualityClass(source.qualityLabel))}>
-                          {t(`sourceQuality.labels.${source.qualityLabel}`, source.qualityLabel)}
-                        </span>
-                      )}
-                      {source.sourceType && (
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                          {t(`sourceQuality.types.${source.sourceType}`, source.sourceType)}
-                        </span>
-                      )}
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                        {source.verified ? t('askChat.verified') : t('askChat.unverified')}
-                      </span>
-                    </div>
-                    {safeUrl ? (
-                      <a className="mt-1 block text-primary hover:underline wrap-anywhere" href={safeUrl} target="_blank" rel="noreferrer">
-                        {source.title || source.url}
-                      </a>
-                    ) : (
-                      <span className="mt-1 block text-muted-foreground wrap-anywhere">{source.title || source.url}</span>
-                    )}
-                  </li>
-                  );
-                })}
-              </ul>
+              <SourceQualityList sources={output.searchInfo.sources} showVerified className="[&_a]:wrap-anywhere [&_a]:text-primary [&_li]:text-xs" />
             )}
           </div>
         )}
@@ -318,14 +276,6 @@ const MessageBubble = React.memo(function MessageBubble({ message, onSave }: { m
             try {
               const parts: string[] = [];
               if (message.timestamp) parts.push(formatEuropeanTime(message.timestamp));
-              if (message.role === 'assistant' && message.output?.model) {
-                parts.push(message.output.model);
-              } else if (message.role === 'assistant' && message.output?.provider) {
-                parts.push(message.output.provider);
-              }
-              if (message.role === 'assistant' && message.output?.durationMs) {
-                parts.push(t('askChat.elapsed', { seconds: formatDecimal(message.output.durationMs / 1000, 1) }));
-              }
               return parts.join(' • ');
             } catch (e) {
               return '';
@@ -413,7 +363,6 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
 
   const { isListening, transcript, error: voiceError, startListening, stopListening, resetTranscript, hasSupport } = useSpeechToText();
   const waitingForText = isLoading && !streamingMessage?.content;
-  const elapsed = useElapsedSeconds(waitingForText);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -484,12 +433,12 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
         return;
       }
 
-      // Validate each file
-      const result = validateFileUpload(allFiles);
-      if (!result.valid) {
+      // Validate each new file; the validator's own message is English only.
+      const rejected = newFiles.find((file) => !validateSingleFile(file).valid);
+      if (rejected) {
         toast({
           title: t('askChat.fileValidationFailed'),
-          description: result.error,
+          description: t(rejected.size > MAX_FILE_SIZE ? 'askChat.fileTooLarge' : 'askChat.fileUnsupported', { name: rejected.name }),
           variant: 'destructive',
         });
         return;
@@ -518,14 +467,6 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
 
   return (
     <div className="space-y-3 max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
-      <div className="flex items-center justify-between gap-2 lg:hidden">
-        <Button variant="outline" size="sm" onClick={() => setMobileSidebarOpen(true)}>
-          <PanelLeftOpen className="mr-2 h-4 w-4" />
-          {t('askChat.savedChats', 'Saved chats')}
-        </Button>
-        <span className="text-xs text-muted-foreground">{t('askChat.savedCount', '{{count}} saved', { count: savedChats.length })}</span>
-      </div>
-
       <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
         <SheetContent side="left" className="w-[86vw] p-4">
           <SheetHeader>
@@ -576,10 +517,14 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
         </aside>
 
     <Card className="flex h-[calc(100dvh-14rem)] min-h-[400px] max-h-[800px] flex-col border-primary/20 max-md:h-auto max-md:max-h-none max-md:min-h-0 max-md:flex-1">
-      <CardHeader className="shrink-0 border-b-2 border-border bg-brand-tint/50 pb-4">
-        {/* Wraps on a phone: the Hungarian title and two buttons do not fit one 375 px row. */}
+      <CardHeader className="shrink-0 border-b-2 border-border bg-brand-tint/50 pb-4 max-md:p-2">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 items-center gap-3">
+          <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setMobileSidebarOpen(true)}>
+            <PanelLeftOpen className="mr-2 h-4 w-4" />
+            {t('askChat.savedChats', 'Saved chats')}
+            <span className="ml-1.5 tabular-nums text-muted-foreground">{savedChats.length}</span>
+          </Button>
+          <div className="flex min-w-0 items-center gap-3 max-lg:order-first max-md:hidden">
             <OwlAvatar pose="coach" size={44} blink label={t('askChat.coachAvatarAlt', 'The owl, your debate coach')} />
             <div className="min-w-0">
               <CardTitle>{t('askChat.title')}</CardTitle>
@@ -602,11 +547,11 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
       </CardHeader>
 
       {/* Messages */}
-      <CardContent className="relative flex-1 overflow-hidden p-0">
-        <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain p-4">
+      <CardContent className="relative min-h-0 flex-1 overflow-hidden p-0">
+        <div ref={scrollRef} onScroll={handleScroll} role="log" aria-live="off" tabIndex={0} aria-label={t('askChat.conversation')} className="h-full overflow-y-auto overscroll-contain p-4">
           {messages.length === 0 && !streamingMessage ? (
-            <div className="flex flex-col items-center justify-center h-full text-center p-6 motion-safe:animate-in fade-in-0 duration-300">
-              <Owl pose="point" size={112} className="mb-3" priority />
+            <div className="flex min-h-full flex-col items-center justify-center text-center md:p-6 motion-safe:animate-in fade-in-0 duration-300">
+              <Owl pose="point" size={112} className="mb-3 [@media(max-height:700px)]:hidden" priority />
               <h3 className="font-display text-xl font-[600] text-heading mb-1">{t('askChat.startConversation')}</h3>
               <p className="text-sm text-muted-foreground max-w-sm">
                 {t('askChat.startDesc')}
@@ -627,7 +572,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
                     {searchingWeb ? t('askChat.searchingWeb', 'Searching the web…') : t('askChat.working', 'Working…')}
                     <ThinkingDots className="text-primary" />
                   </span>
-                  {elapsed >= 5 && <span className="tabular-nums">{t('askChat.elapsed', { seconds: elapsed, defaultValue: '{{seconds}}s' })}</span>}
+                  <WaitingSeconds />
                 </p>
               )}
             </div>
@@ -647,7 +592,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
         )}
       </CardContent>
 
-      <div className="shrink-0 border-t border-border p-4 space-y-2">
+      <div className="shrink-0 border-t border-border p-4 space-y-2 max-md:p-2.5">
         {/* Options share the mode row, so only one row of controls sits above the message box.
             On a phone it shows its icon only: the Hungarian label does not fit beside both modes. */}
         <div className="flex items-center gap-2">
@@ -719,7 +664,7 @@ export function AskChat({ messages, streamingMessage, isLoading, error, onDismis
                 <span className="max-w-[100px] truncate">{file.name}</span>
                 <button
                   onClick={() => removeFile(index)}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="-my-1 -mr-2 rounded-md p-2 text-muted-foreground hover:text-foreground"
                   aria-label={t('askChat.removeFile', 'Remove {{name}}', { name: file.name })}
                 >
                   <X className="h-3 w-3" />

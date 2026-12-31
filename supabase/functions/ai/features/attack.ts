@@ -24,14 +24,15 @@ export async function handleAttack(ctx: FeatureContext): Promise<Response> {
   console.log("[ATTACK] Starting deep research for case analysis");
   ctx.stream?.phase("research");
   const research = await deepResearch(caseText.slice(0, 500), "", researchDeps, DEEP_RESEARCH);
+  ctx.stream?.sources?.(research.readContent);
   const searchContext = buildResearchContext(research);
 
   const systemPrompt = await buildSystemPromptFor(feature, research);
   const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
   const messages = [{ role: "user", content: userPrompt }];
-  const aiResult = recordMainResult(await callAI(provider, model, systemPrompt, messages, reasoningEffort, "attack", workSignal, ctx.stream));
+  const aiResult = recordMainResult(await callAI(model, systemPrompt, messages, reasoningEffort, "attack", workSignal, ctx.stream));
   const output = cleanGeneratedText(aiResult.output);
-  enforceAttackControls(output, detectFallacies, analyzeWeighing);
+  enforceAttackControls(output, detectFallacies, analyzeWeighing, sanitizedInput.language);
 
   const discoveredSources = buildDiscoveredSources(research);
   console.log(`[ATTACK] Found ${discoveredSources.length} sources`);

@@ -112,3 +112,12 @@ export async function providerCall(feature: string) {
   }, { message: `provider call for ${feature}` }).toBe(true);
   return match!;
 }
+
+/** Makes another of the student's debates the current one. */
+export async function switchDebate(page: Page, motion: string) {
+  await debateControl(page).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Switch debate" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: `Switch to ${motion}` }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(debateControl(page)).toHaveAttribute("aria-label", `Current debate: ${motion}`);
+}

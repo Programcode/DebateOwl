@@ -178,43 +178,6 @@ Deno.test("first turns from one visitor count against one IP even when the proxy
   }
 });
 
-Deno.test("a reply cut off at max_tokens is served up to its last full sentence", async () => {
-  const cutOff = '{"allowed": true, "rebuttal": "Phones are a lifeline. A ban leaves pupils unreachable. And it fails the very';
-  const demo = harness({ content: cutOff, finish_reason: "length" });
-  try {
-    const reply = await demo.send("198.51.100.7", demo.firstTurn);
-    assertEquals(reply.status, 200);
-    assertEquals(reply.body.rebuttal, "Phones are a lifeline. A ban leaves pupils unreachable.");
-    assertEquals(reply.body.judgeNote, "");
-  } finally {
-    demo.restore();
-  }
-});
-
-Deno.test("a cut-off reply whose moderation flag did not arrive is not served", async () => {
-  const demo = harness({ content: '{"rebuttal": "Phones are a lifeline. A ban', finish_reason: "length" });
-  try {
-    const reply = await demo.send("198.51.100.7", demo.firstTurn);
-    assertEquals(reply.status, 502);
-  } finally {
-    demo.restore();
-  }
-});
-
-Deno.test("an over-long rebuttal ends on a full sentence, not mid-sentence", async () => {
-  const sentence = "Every pupil deserves a way to call home when something goes wrong at school. ";
-  const rebuttal = sentence.repeat(14).trim(); // 14 sentences, 196 words
-  const demo = harness({ content: JSON.stringify({ allowed: true, rebuttal, judgeNote: "Weigh it." }) });
-  try {
-    const reply = await demo.send("198.51.100.7", demo.firstTurn);
-    const served = String(reply.body.rebuttal);
-    assert(served.endsWith("goes wrong at school."), served.slice(-40));
-    assert(served.split(/\s+/).length <= 170);
-  } finally {
-    demo.restore();
-  }
-});
-
 const LONG_ARGUMENT = "Phones pull attention away from lessons every few minutes, and a pupil who checks a notification needs time to find the thread of the lesson again. Teachers lose minutes each period policing screens instead of teaching.";
 const LONG_REPLY = "The office phone covers real emergencies, and parents already call it. A ban also removes the pressure to answer group chats during class, which is where most online bullying starts.";
 

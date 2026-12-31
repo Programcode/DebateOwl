@@ -186,14 +186,15 @@ export const useDebateStore = create<DebateState>()(
           .single();
         if (error || !data) throw new Error(error?.message ?? 'Could not create debate');
         const debate = fromRow(data as DebateRow);
-        await setCurrentPointer(userId, debate.id);
         debateWrites += 1;
+        // Listed before it is made current: if that fails, trying again must not start a second one.
         set((state) => ({
           ownerUserId: userId,
           debates: sortDebates([debate, ...state.debates.filter((item) => item.id !== debate.id)]),
-          currentDebateId: debate.id,
-          oneOff: false,
         }));
+        await setCurrentPointer(userId, debate.id);
+        debateWrites += 1;
+        set({ currentDebateId: debate.id, oneOff: false });
         return debate;
       },
 
@@ -272,7 +273,6 @@ export const useDebateStore = create<DebateState>()(
       name: 'debatelab-current-debate',
       storage: createJSONStorage(() => localStorage),
       version: 1,
-      merge: mergePersistedDebateState,
       partialize: (state) => ({
         ownerUserId: state.ownerUserId,
         debates: state.debates,
@@ -281,18 +281,6 @@ export const useDebateStore = create<DebateState>()(
     },
   ),
 );
-
-/**
- * A rehydrate that finishes after sign-in must not restore another account's
- * debate list. Lists saved before an owner was recorded stay only until this
- * account is bound.
- */
-export function mergePersistedDebateState(persistedState: unknown, currentState: DebateState): DebateState {
-  const saved = persistedState && typeof persistedState === 'object' ? persistedState as Partial<DebateState> : {};
-  const savedOwner = typeof saved.ownerUserId === 'string' ? saved.ownerUserId : null;
-  if (currentState.ownerUserId && savedOwner !== currentState.ownerUserId) return currentState;
-  return { ...currentState, ...saved, ownerUserId: savedOwner ?? currentState.ownerUserId };
-}
 
 export function selectCurrentDebate(state: Pick<DebateState, 'debates' | 'currentDebateId'>): Debate | null {
   return state.debates.find((debate) => debate.id === state.currentDebateId) ?? null;

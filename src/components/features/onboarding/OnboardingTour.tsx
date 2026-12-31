@@ -1,12 +1,11 @@
 // src/components/features/onboarding/OnboardingTour.tsx
-import { useEffect, useLayoutEffect, useCallback, useMemo, useRef, useState } from 'react';
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Joyride, { ACTIONS, CallBackProps, EVENTS, STATUS, Step } from 'react-joyride';
 import { useLocation } from 'react-router-dom';
 import { Owl } from '@/components/brand/Owl';
 import { Button } from '@/components/ui/button';
 import { hasCompletedOnboarding as completedFor, useOnboardingStore } from '@/hooks/use-onboarding';
-import { focusCurrentDebate, focusTourPrimary } from '@/lib/onboarding-tour-load';
 import { useDebateStore } from '@/lib/stores/debate-store';
 
 // Below `lg` the tour draws no overlay, so a tap still reaches the page.
@@ -28,16 +27,13 @@ function useCompactLayout() {
     return compact;
 }
 
-export function OnboardingTour({
-    eligibleAt,
-    userId,
-    continueFromIntro = false,
-}: {
-    eligibleAt?: number;
-    userId: string;
-    /** The owl welcome just closed, so the Start debate step opens before the next paint. */
-    continueFromIntro?: boolean;
-}) {
+/** The Current Debate card is what the first step was pointing at. */
+function focusCurrentDebate(): void {
+    const card = document.querySelector<HTMLElement>('[data-tour="current-debate"]');
+    (card?.querySelector<HTMLElement>('button:not([disabled]), a[href]') ?? card)?.focus();
+}
+
+export function OnboardingTour({ userId }: { userId: string }) {
     const { t } = useTranslation();
     const hasCompletedOnboarding = useOnboardingStore((state) => completedFor(state, userId));
     const { isTourRunning, setOnboardingComplete, startTour, stopTour } = useOnboardingStore();
@@ -132,42 +128,15 @@ export function OnboardingTour({
         setScrollOffset((document.querySelector('header')?.getBoundingClientRect().height ?? 0) + 24);
     }, [resolveTourSteps]);
 
-    // The parent leaves `continueFromIntro` true for the whole Start debate step.
-    // Consume it once the spotlight has opened. `startTour` does not reset
-    // `stepIndex`, and the create-dialog pause still depends on `debateDialog`,
-    // so a later language or debate change must not run this handoff again.
-    // If the card is not in the document yet, leave it pending for the next pass.
-    const handoffPending = useRef(continueFromIntro);
-    useLayoutEffect(() => {
-        if (!handoffPending.current || hasCompletedOnboarding || location.pathname !== '/app') return;
-        if (!document.querySelector('[data-tour="current-debate"]')) return;
-        handoffPending.current = false;
-        prepareTour();
-        startTour();
-    }, [hasCompletedOnboarding, location.pathname, prepareTour, startTour]);
-
-    // Joyride also focuses a hidden beacon. That runs in its mount timeout, so
-    // the visible Next button has to take focus after it. The welcome dialog
-    // has already given up restoring focus to the page body.
-    useEffect(() => {
-        if (!continueFromIntro || hasCompletedOnboarding || !isTourRunning) return;
-        const timer = window.setTimeout(() => { focusTourPrimary(); }, 0);
-        return () => window.clearTimeout(timer);
-    }, [continueFromIntro, hasCompletedOnboarding, isTourRunning]);
-
     // Start tour automatically for new users
     useEffect(() => {
         if (hasCompletedOnboarding || location.pathname !== '/app') return;
 
-        // Start as soon as the first target exists, not after a fixed delay; give up waiting after 500ms.
-        const startedAt = typeof performance === 'undefined' ? Date.now() : performance.now();
-        const waitedBefore = typeof performance === 'undefined' || eligibleAt === undefined ? 0 : startedAt - eligibleAt;
-        const autoStartDelay = Math.max(0, 500 - waitedBefore);
-        const deadline = startedAt + autoStartDelay;
+        // Wait for the first target however slowly the page loads: a step that opens
+        // without its target is pinned mid-screen and stays there once the card arrives.
         let frame = 0;
         const tryStart = () => {
-            const now = typeof performance === 'undefined' ? Date.now() : performance.now();
-            if (document.querySelector('[data-tour="current-debate"]') || now >= deadline) {
+            if (document.querySelector('[data-tour="current-debate"]')) {
                 prepareTour();
                 startTour();
                 return;
@@ -176,7 +145,7 @@ export function OnboardingTour({
         };
         frame = requestAnimationFrame(tryStart);
         return () => cancelAnimationFrame(frame);
-    }, [eligibleAt, hasCompletedOnboarding, location.pathname, prepareTour, startTour]);
+    }, [hasCompletedOnboarding, location.pathname, prepareTour, startTour]);
 
     useEffect(() => {
         if (isTourRunning) prepareTour();

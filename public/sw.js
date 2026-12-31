@@ -17,7 +17,7 @@ const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 
-// Unhashed files, fetched past the HTTP cache on every install. The two HTML
+// Unhashed files, checked with the server on every install. The two HTML
 // documents are required; an install that cannot store them fails and retries.
 const REQUIRED_DOCUMENTS = ['/', '/app-shell.html'];
 const APP_SHELL = [
@@ -25,7 +25,6 @@ const APP_SHELL = [
   '/manifest.webmanifest',
   '/favicon.ico',
   '/favicon.png',
-  '/favicon-72.png',
   '/apple-touch-icon.png',
   '/icon-192.png',
   '/icon-512.png',
@@ -34,16 +33,10 @@ const APP_SHELL = [
 ];
 
 // vercel.json serves app-shell.html at these paths, so offline the worker does too.
-// (/expocit/sources is rewritten too, but its prerendered file is served first,
-// so it is a public page here.)
 const APP_SHELL_PATHS = [/^\/app(?:\/|$)/, /^\/login\/?$/, /^\/share\//];
 
 const NETWORK_ONLY_PREFIXES = [
-  // Supabase, also when a preview proxies it on this origin.
-  '/auth/v1',
-  '/rest/v1',
-  '/functions/v1',
-  '/storage/v1',
+  // Supabase, when a preview proxies it. Otherwise it is on its own origin.
   '/__staging-supabase/',
   // The sign-in callback exchanges a one-time code; it must always reach the server.
   '/auth/callback',
@@ -82,7 +75,7 @@ self.addEventListener('install', (event) => {
       ...REQUIRED_DOCUMENTS.map((url) => store(cache, url, { cache: 'reload' })),
       ...BUILD.assets.map((url) => store(cache, url)),
     ]);
-    await Promise.allSettled(APP_SHELL.map((url) => store(cache, url, { cache: 'reload' })));
+    await Promise.allSettled(APP_SHELL.map((url) => store(cache, url, { cache: 'no-cache' })));
   })());
 });
 
@@ -118,8 +111,8 @@ async function cacheFirst(request) {
   try {
     const response = await fetch(request);
     if (response.ok && !htmlMislabeledAsAsset(response, request)) {
-      const cache = await caches.open(RUNTIME_CACHE);
-      await cache.put(request, response.clone());
+      // A full storage must not turn a file that arrived into the 504 below.
+      await caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, response.clone())).catch(() => undefined);
     }
     return response;
   } catch {

@@ -16,7 +16,6 @@ export interface AdminAnnouncement extends UserAnnouncement {
   targetType: AnnouncementTargetType;
   targetUserIds: string[] | null;
   deactivatedAt: string | null;
-  createdBy: string | null;
 }
 
 export interface CreateAnnouncementInput {
@@ -41,8 +40,6 @@ const AdminAnnouncementRowSchema = AnnouncementRowSchema.extend({
   target_type: z.enum(['all', 'users']),
   target_user_ids: z.array(z.uuid()).nullable(),
   deactivated_at: z.iso.datetime({ offset: true }).nullable(),
-  // Null once the author's account is deleted.
-  created_by: z.uuid().nullable(),
 });
 
 const ActiveAnnouncementsResponseSchema = z.object({
@@ -53,11 +50,7 @@ const AdminAnnouncementsResponseSchema = z.object({
   announcements: z.array(AdminAnnouncementRowSchema),
 });
 
-const CreateAnnouncementResponseSchema = z.object({
-  announcement: AdminAnnouncementRowSchema,
-});
-
-const DeactivateAnnouncementResponseSchema = z.object({
+const AnnouncementResponseSchema = z.object({
   announcement: AdminAnnouncementRowSchema,
 });
 
@@ -127,7 +120,6 @@ function normalizeAdminAnnouncement(row: AdminAnnouncementRow): AdminAnnouncemen
     targetType: row.target_type,
     targetUserIds: row.target_user_ids,
     deactivatedAt: row.deactivated_at,
-    createdBy: row.created_by,
   };
 }
 
@@ -177,7 +169,7 @@ export async function createAnnouncement(input: CreateAnnouncementInput): Promis
       expiresAt: toIsoOrUndefined(input.expiresAt),
     },
   });
-  const response = CreateAnnouncementResponseSchema.parse(payload);
+  const response = AnnouncementResponseSchema.parse(payload);
   return normalizeAdminAnnouncement(response.announcement);
 }
 
@@ -188,7 +180,7 @@ export async function deactivateAnnouncement(announcementId: string): Promise<Ad
     method: 'POST',
     body: { announcementId },
   });
-  const response = DeactivateAnnouncementResponseSchema.parse(payload);
+  const response = AnnouncementResponseSchema.parse(payload);
   return normalizeAdminAnnouncement(response.announcement);
 }
 

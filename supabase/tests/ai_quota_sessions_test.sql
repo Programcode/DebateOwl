@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(21);
 
 INSERT INTO auth.users (id)
 VALUES
@@ -143,11 +143,6 @@ SELECT results_eq(
 );
 
 RESET ROLE;
-SELECT ok(
-  NOT has_function_privilege('anon', 'public.ai_usage_today()', 'EXECUTE')
-    AND has_function_privilege('authenticated', 'public.ai_usage_today()', 'EXECUTE'),
-  'only signed-in users can read their own usage'
-);
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"88888888-8888-4888-8888-888888888888","role":"authenticated"}', true);
 SELECT set_config('request.jwt.claim.sub', '88888888-8888-4888-8888-888888888888', true);

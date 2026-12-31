@@ -3,10 +3,10 @@ import site from '@/config/site.json';
 import { OwlMark } from '@/components/brand/Owl';
 import { Link } from "react-router-dom";
 import { localizedPath, useRouteLanguage } from "@/lib/seo/localized-routes";
-import { AI_DEBATE_LINKS } from "@/lib/seo/ai-debate-cluster";
+import { AI_DEBATE_LINKS, aiDebateLinkLabel } from "@/lib/seo/ai-debate-cluster";
 
 const Footer = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const language = useRouteLanguage();
 
     return (
@@ -31,6 +31,10 @@ const Footer = () => {
                                 {t('footer.aiDebatePartner')}
                             </Link>
                         )}
+                        {/* An English page, linked in every language: tournaments often set motions in English. */}
+                        <Link to="/motion" className="inline-flex min-h-6 items-center text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center">
+                            {t('footer.dailyMotion')}
+                        </Link>
                         {/* Static guide pages, not app routes: plain links load them from the server. */}
                         <a href="/debateowl-pricing" className="inline-flex min-h-6 items-center text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center">
                             {t('footer.pricingGuide')}
@@ -70,10 +74,10 @@ const Footer = () => {
                     <nav aria-labelledby="footer-ai-debate" className="mt-8 flex flex-col items-center gap-2 text-sm md:items-start">
                         <p id="footer-ai-debate" className="font-semibold text-foreground">{t('footer.aiDebate')}</p>
                         <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 md:justify-start">
-                            {AI_DEBATE_LINKS.map(({ path, anchor }) => (
-                                <li key={path}>
-                                    <a href={path} className="inline-flex min-h-6 items-center text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline pointer-coarse:min-h-11">
-                                        {anchor[0].toUpperCase() + anchor.slice(1)}
+                            {AI_DEBATE_LINKS.map((link) => (
+                                <li key={link.path}>
+                                    <a href={link.path} hrefLang="en" className="inline-flex min-h-6 items-center text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                                        {aiDebateLinkLabel(link, t, i18n.language)}
                                     </a>
                                 </li>
                             ))}

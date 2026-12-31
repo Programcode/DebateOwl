@@ -21,9 +21,8 @@ export type { ExaResult, RankedSearchResult, ResearchSource };
 
 import type { ReasoningEffort } from "./model-catalog.ts";
 import { normalizeExaUsage, type NormalizedUsage } from "./cost.ts";
-import { MAX_FETCHED_PAGE_CHARS, MAX_RESEARCH_SNIPPETS } from "./prompt-budget.ts";
+import { MAX_FETCHED_PAGE_CHARS } from "./prompt-budget.ts";
 
-export type Provider = "openrouter";
 
 // Local browser gates point this at a fake provider; production leaves it unset.
 export const OPENROUTER_API_URL = Deno.env.get("OPENROUTER_API_URL") || "https://openrouter.ai/api";
@@ -73,7 +72,6 @@ export const ASK_RESEARCH: ResearchOptions = {
 };
 
 export interface ResearchDeps {
-  provider: Provider;
   model: string;
   reasoningEffort: ReasoningEffort;
   /** Request-scoped cancellation signal, if the caller has one. */
@@ -84,7 +82,6 @@ export interface ResearchDeps {
   onExaUsage?: ExaUsageSink;
   /** Injected model caller; returns the parsed JSON output of a provider call. */
   callModel: (args: {
-    provider: Provider;
     model: string;
     systemPrompt: string;
     messages: Array<{ role: string; content: string }>;
@@ -116,12 +113,12 @@ const QUERIES_SCHEMA: JsonOutputSchema = {
   },
 };
 
-const SEARCH_DECISION_SCHEMA: JsonOutputSchema = {
-  name: "search_decision",
+const ASK_SEARCH_QUERY_SCHEMA: JsonOutputSchema = {
+  name: "search_query",
   schema: {
     type: "object",
-    properties: { shouldSearch: { type: "boolean" }, query: { type: "string" } },
-    required: ["shouldSearch", "query"],
+    properties: { query: { type: "string" } },
+    required: ["query"],
     additionalProperties: false,
   },
 };
@@ -136,31 +133,6 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-function linkAbortSignals(signals: Array<AbortSignal | null | undefined>) {
-  const controller = new AbortController();
-  const cleanup: Array<() => void> = [];
-  const abort = (reason?: unknown) => {
-    if (!controller.signal.aborted) controller.abort(reason);
-  };
-
-  for (const signal of signals) {
-    if (!signal) continue;
-    if (signal.aborted) {
-      abort(signal.reason);
-      break;
-    }
-    const onAbort = () => abort(signal.reason);
-    signal.addEventListener("abort", onAbort, { once: true });
-    cleanup.push(() => signal.removeEventListener("abort", onAbort));
-  }
-
-  return {
-    signal: controller.signal,
-    abort,
-    cleanup: () => cleanup.forEach((remove) => remove()),
-  };
-}
-
 export async function fetchWithTimeoutAndConsume<T>(
   url: string,
   options: RequestInit,
@@ -168,19 +140,13 @@ export async function fetchWithTimeoutAndConsume<T>(
   signal: AbortSignal | undefined,
   consume: (response: Response, signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
-  const controller = new AbortController();
-  const linked = linkAbortSignals([options.signal, signal]);
-  const onLinkedAbort = () => controller.abort(linked.signal.reason);
-  if (linked.signal.aborted) onLinkedAbort();
-  else linked.signal.addEventListener("abort", onLinkedAbort, { once: true });
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timeout = new AbortController();
+  const linked = AbortSignal.any([timeout.signal, options.signal, signal].filter((item) => item != null));
+  const timeoutId = setTimeout(() => timeout.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    return await consume(response, controller.signal);
+    return await consume(await fetch(url, { ...options, signal: linked }), linked);
   } finally {
     clearTimeout(timeoutId);
-    linked.signal.removeEventListener("abort", onLinkedAbort);
-    linked.cleanup();
   }
 }
 
@@ -235,24 +201,10 @@ export async function readResponseText(
   signal: AbortSignal,
   truncate: boolean,
 ): Promise<{ text: string; truncated: boolean }> {
-  if (response.body) {
-    const result = await readResponseBytes(response, maxBytes, signal, truncate);
-    const text = new TextDecoder().decode(result.bytes);
-    if (text.length > maxChars) return { text: text.slice(0, maxChars), truncated: true };
-    return { text, truncated: result.truncated };
-  }
-
-  // A few injected test doubles expose json/text without a ReadableStream.
-  // Keep those calls signal-aware through the fetch wrapper and apply the same
-  // post-read bound before returning the parsed result.
-  if (typeof response.text === "function") {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes && !truncate) {
-      throw new Error(`Provider response exceeds ${maxBytes} bytes`);
-    }
-    return { text: text.slice(0, maxChars), truncated: text.length > maxChars || new TextEncoder().encode(text).byteLength > maxBytes };
-  }
-  throw new Error("Provider response body cannot be consumed");
+  const result = await readResponseBytes(response, maxBytes, signal, truncate);
+  const text = new TextDecoder().decode(result.bytes);
+  if (text.length > maxChars) return { text: text.slice(0, maxChars), truncated: true };
+  return { text, truncated: result.truncated };
 }
 
 export async function fetchJsonWithTimeout<T = unknown>(
@@ -273,29 +225,14 @@ export async function fetchJsonWithTimeout<T = unknown>(
       return { response, errorBody: body.text };
     }
 
-    if (response.body) {
-      const body = await readResponseText(
-        response,
-        MAX_PROVIDER_RESPONSE_BYTES,
-        MAX_PROVIDER_RESPONSE_BYTES,
-        bodySignal,
-        false,
-      );
-      return { response, data: JSON.parse(body.text) as T };
-    }
-
-    if (typeof response.json !== "function") throw new Error("Provider response body cannot be parsed as JSON");
-    const data = await response.json() as T;
-    let serialized: string;
-    try {
-      serialized = JSON.stringify(data);
-    } catch {
-      throw new Error("Provider response could not be serialized for size validation");
-    }
-    if (new TextEncoder().encode(serialized).byteLength > MAX_PROVIDER_RESPONSE_BYTES) {
-      throw new Error(`Provider response exceeds ${MAX_PROVIDER_RESPONSE_BYTES} bytes`);
-    }
-    return { response, data };
+    const body = await readResponseText(
+      response,
+      MAX_PROVIDER_RESPONSE_BYTES,
+      MAX_PROVIDER_RESPONSE_BYTES,
+      bodySignal,
+      false,
+    );
+    return { response, data: JSON.parse(body.text) as T };
   });
 }
 
@@ -415,15 +352,6 @@ export async function exaGetContents(
   }
 }
 
-export function verifyUrl(url: string): boolean {
-  // Do not fetch model-provided citation URLs from the Edge Function. A URL
-  // that is syntactically public can still resolve to a private service after
-  // validation, and the deployed runtime cannot safely pin DNS resolution.
-  // Citations remain visible but are explicitly marked unverified.
-  void url;
-  return false;
-}
-
 // ============== DEEP RESEARCH ==============
 
 const QUERY_GENERATION_PROMPT = `You are a research assistant. Based on the initial claim and search results so far, generate 2-3 follow-up search queries to find more specific evidence.
@@ -432,62 +360,37 @@ Return JSON: { "queries": ["query1", "query2", "query3"] }
 
 Keep queries specific, factual, and focused on statistics, studies, or official sources.`;
 
-const ASK_SEARCH_DECISION_PROMPT = `You decide whether a debate coaching answer needs live web research.
+const ASK_SEARCH_QUERY_PROMPT = `You write the web search query for a debate coaching question. The student switched web search on, so always write one.
 
-Return strict JSON:
-{
-  "shouldSearch": boolean,
-  "query": "string"
-}
+Return strict JSON: { "query": "string" }
 
-Set shouldSearch=true when the user asks for current events, recent stats, real-world examples, laws/policies, or anything time-sensitive.
-Set shouldSearch=false for timeless coaching (strategy, structure, delivery, framing).
-When shouldSearch=true, provide one concise search query.
-Do not add any fields.`;
+Write one concise query for the latest message. Use the recent conversation to fill in what a follow-up such as "and in Spain?" leaves out.`;
 
-function likelyNeedsFreshWebData(text: string): boolean {
-  return /\b(latest|today|current|recent|new|newest|update|updated|news|202[0-9]|law|policy|gdp|inflation|ceo|president|prime minister|market|stock|price|war|conflict)\b/i.test(text);
-}
-
-export async function decideAskSearch(
+/** The web search query for an Ask message, or the message itself when the model gives none. */
+export async function writeAskSearchQuery(
   message: string,
   history: Array<{ role: string; content: string }>,
   deps: ResearchDeps
-): Promise<{ shouldSearch: boolean; query: string }> {
+): Promise<string> {
   throwIfAborted(deps.signal);
   const context = history.slice(-4).map((m) => `${m.role}: ${m.content}`).join("\n");
   const prompt = `${context ? `Recent conversation:\n${context}\n\n` : ""}User message:\n${message}`;
-
+  let query: unknown;
   try {
-    const decisionResult = await deps.callModel({
-      provider: deps.provider,
+    const result = await deps.callModel({
       model: deps.model,
-      systemPrompt: ASK_SEARCH_DECISION_PROMPT,
+      systemPrompt: ASK_SEARCH_QUERY_PROMPT,
       messages: [{ role: "user", content: prompt }],
       reasoningEffort: deps.reasoningEffort,
       signal: deps.signal,
-      outputSchema: SEARCH_DECISION_SCHEMA,
+      outputSchema: ASK_SEARCH_QUERY_SCHEMA,
     });
-    const decision = decisionResult.output;
-    if (decision && typeof decision === "object") {
-      const parsed = decision as { shouldSearch?: unknown; query?: unknown };
-      const shouldSearch = Boolean(parsed.shouldSearch);
-      const query = typeof parsed.query === "string" ? parsed.query.trim().slice(0, 240) : "";
-      if (shouldSearch) {
-        return { shouldSearch: true, query: query || message.slice(0, 240) };
-      }
-      return { shouldSearch: false, query: "" };
-    }
+    query = (result.output as { query?: unknown } | null)?.query;
   } catch (err) {
     if (deps.signal?.aborted) throw err;
-    console.warn("[ASK] Search decision failed:", err);
+    console.warn("[ASK] Search query failed:", err);
   }
-
-  const fallbackShouldSearch = likelyNeedsFreshWebData(message);
-  return {
-    shouldSearch: fallbackShouldSearch,
-    query: fallbackShouldSearch ? message.slice(0, 240) : "",
-  };
+  return (typeof query === "string" && query.trim() || message).slice(0, 240);
 }
 
 async function generateFollowUpQueries(
@@ -501,7 +404,6 @@ async function generateFollowUpQueries(
   const prompt = `Claim: "${claim}"\n\nCurrent search results:\n${currentResults.slice(0, 3000)}\n\nGenerate 2-3 specific follow-up queries to find more evidence.${hint ? ` ${hint}` : ""}`;
   try {
     const result = await deps.callModel({
-      provider: deps.provider,
       model: deps.model,
       systemPrompt: QUERY_GENERATION_PROMPT,
       messages: [{ role: "user", content: prompt }],
@@ -565,7 +467,7 @@ async function deepResearchInner(
   seedResults.forEach((results) => allResults.push(...results));
 
   const initialRanked = rankSearchResults(allResults, claim, preferredSourceType, locale);
-  const initialText = formatRankedSearchResults(initialRanked.slice(0, 12));
+  const initialText = formatRankedSearchResults(initialRanked);
 
   // Round 2: AI generates follow-up queries (skipped in light mode)
   if (options.maxFollowUpQueries > 0) {
@@ -597,7 +499,11 @@ async function deepResearchInner(
 
   const readPromises = urlsToRead.map(async (result) => {
     const url = result.url || "";
-    const content = await exaGetContents(url, signal, deps.onExaUsage);
+    // The search already returned the page's text, the same text a paid page
+    // read gives. Read only a page it came without.
+    const content = result.content?.trim()
+      ? result.content.slice(0, MAX_FETCHED_PAGE_CHARS)
+      : await exaGetContents(url, signal, deps.onExaUsage);
     throwIfAborted(signal);
     if (content) {
       context.readContent.push({ url, title: result.title || sourceTitleFromUrl(url), content, result });
@@ -620,15 +526,16 @@ export async function deepResearch(
   options: ResearchOptions = DEEP_RESEARCH
 ): Promise<ResearchContext> {
   const partial = emptyResearchContext();
-  const linked = linkAbortSignals([deps.signal]);
+  const timeout = new AbortController();
+  const signal = deps.signal ? AbortSignal.any([timeout.signal, deps.signal]) : timeout.signal;
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const work = deepResearchInner(
     claim,
     region,
-    { ...deps, signal: linked.signal },
+    { ...deps, signal },
     options,
     partial,
-    linked.signal,
+    signal,
   );
   try {
     const result = await Promise.race([
@@ -640,7 +547,7 @@ export async function deepResearch(
           } catch (callbackError) {
             console.warn("[RESEARCH] Timeout accounting callback failed:", callbackError);
           }
-          linked.abort(new Error("Research timeout"));
+          timeout.abort(new Error("Research timeout"));
           reject(new Error("Research timeout"));
         }, options.overallTimeoutMs);
       }),
@@ -658,7 +565,6 @@ export async function deepResearch(
     };
   } finally {
     if (timeoutId !== undefined) clearTimeout(timeoutId);
-    linked.cleanup();
   }
 }
 
@@ -678,17 +584,12 @@ export function buildResearchContext(research: ResearchContext): string {
       if (!result.url || listed.has(result.url)) return false;
       listed.add(result.url);
       return true;
-    })
-    .slice(0, MAX_RESEARCH_SNIPPETS);
+    });
 
   if (research.searches.length > 0) {
     ctx += `Searches run: ${research.searches.map((search) => `"${search.query}"`).join("; ")}\n\n`;
   }
-  if (snippets.length > 0) {
-    ctx += `--- Search results ---\n${formatRankedSearchResults(snippets)}\n\n`;
-  }
-
-  // Add full page content
+  // Ask trims the end of long contexts. Keep fetched evidence ahead of snippets.
   if (research.readContent.length > 0) {
     ctx += "\n=== FULL PAGE CONTENT (verified sources) ===\n\n";
     for (const page of research.readContent) {
@@ -696,6 +597,10 @@ export function buildResearchContext(research: ResearchContext): string {
       const warning = page.result?.qualityLabel === "weak" ? " [WEAK, do not cite as evidence]" : "";
       ctx += `--- From: ${page.title} (${page.url}) ---\nSource quality: ${quality}${warning}\n${page.content.slice(0, MAX_FETCHED_PAGE_CHARS)}\n\n`;
     }
+  }
+
+  if (snippets.length > 0) {
+    ctx += `--- Search results ---\n${formatRankedSearchResults(snippets)}\n\n`;
   }
 
   return ctx;

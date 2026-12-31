@@ -1,7 +1,7 @@
 import { admin, chooseForMotion, expect, fake, stackReady, test } from "../full-stack/stack";
 import { aiResponse, expectProviderCallsHealthy, LIVE_TIMEOUT } from "./live";
 
-test.skip(!stackReady, "Live gate is required (LIVE_PROVIDERS=1 ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Live gate is required (LIVE_PROVIDERS=1 scripts/dev/db-gate.sh)");
 test.describe.configure({ timeout: LIVE_TIMEOUT + 60_000 });
 
 test("Ask streams a live answer", async ({ signedIn: page }) => {
@@ -58,7 +58,7 @@ test("a live sparring round is judged and saved", async ({ signedIn: page, user 
     await page.getByRole("button", { name: "Submit speech" }).click();
   }
 
-  await expect(page.getByRole("heading", { name: "Here is what happened in the room." })).toBeVisible({ timeout: LIVE_TIMEOUT });
+  await expect(page.getByRole("heading", { name: "Round review" })).toBeVisible({ timeout: LIVE_TIMEOUT });
   await expect.poll(async () => {
     const { data } = await admin.from("sparring_sessions").select("status").eq("user_id", await user.userId());
     return data?.map((row) => row.status);

@@ -157,6 +157,9 @@ const server = await createServer({
   // pages then fail to load their lazy routes (npm run verify builds while the
   // smoke tests run).
   cacheDir: 'node_modules/.vite-prerender',
+  // The pages run in Node, so nothing needs prebundling for a browser. Doing it
+  // anyway left another 50 MB in that cache after most builds.
+  optimizeDeps: { noDiscovery: true },
   plugins: [builtAssetUrls()],
   server: { middlewareMode: true, hmr: false, ws: false },
 });

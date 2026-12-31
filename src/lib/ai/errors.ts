@@ -39,19 +39,12 @@ export class AIAuthError extends AIError {
  * Error for rate limit exceeded (429).
  */
 export class AIRateLimitError extends AIError {
-  readonly limit?: number;
-  readonly current?: number;
-  readonly retryAfter?: number;
-
   constructor(
     message: string = 'Rate limit exceeded. Please try again later.',
-    options?: { statusCode?: number; requestId?: string; limit?: number; current?: number; retryAfter?: number }
+    options?: { statusCode?: number; requestId?: string }
   ) {
     super(message, { statusCode: options?.statusCode ?? 429, requestId: options?.requestId });
     this.name = 'AIRateLimitError';
-    this.limit = options?.limit;
-    this.current = options?.current;
-    this.retryAfter = options?.retryAfter;
   }
 }
 
@@ -336,25 +329,7 @@ function mapAIErrorPayload(
     return new TimeoutError();
   }
 
-  // Try to extract status code from error context or message
-  let statusCode: number | undefined = getSupabaseErrorStatus(error);
-
-  // Parse status from message patterns if status is missing
-  if (message.includes('non-2xx') || message.includes('status code')) {
-    // Common message: "Edge Function returned a non-2xx status code"
-    // Check for hints in message
-    if (message.includes('401') || message.includes('Unauthorized')) {
-      statusCode = 401;
-    } else if (message.includes('402')) {
-      statusCode = 402;
-    } else if (message.includes('403') || message.includes('Forbidden')) {
-      statusCode = 403;
-    } else if (message.includes('429') || message.includes('rate limit')) {
-      statusCode = 429;
-    } else if (message.includes('500') || message.includes('Internal')) {
-      statusCode = 500;
-    }
-  }
+  const statusCode = getSupabaseErrorStatus(error);
 
   // Return appropriate error type based on status code
   if (statusCode === 401) {
@@ -385,12 +360,7 @@ function mapAIErrorPayload(
   }
 
   if (statusCode === 429) {
-    return new AIRateLimitError(message, {
-      statusCode,
-      requestId,
-      limit: typeof payload?.limit === 'number' ? payload.limit : undefined,
-      current: typeof payload?.current === 'number' ? payload.current : undefined,
-    });
+    return new AIRateLimitError(message, { statusCode, requestId });
   }
 
   // The model answered, but in a shape the feature could not use, even after
@@ -416,8 +386,9 @@ function mapAIErrorPayload(
   if (!statusCode) {
     return new AIUnknownError(i18n.t('aiErrors.unexpected'), { requestId, causeType: privacySafeCauseType(error) });
   }
-  // A known code reads in the interface language; anything else keeps the server's text.
-  const serviceMessage = serverErrorMessage(errorCode, i18n.t('serverErrors.aiService', { message }));
+  // A known code has its own words. The server's text is English and written for us, so it is only logged.
+  if (payloadMessage) console.warn('[AI] Request failed:', payloadMessage);
+  const serviceMessage = serverErrorMessage(errorCode, i18n.t('aiErrors.unexpected'));
   if (statusCode >= 500) {
     return new AIServerError(serviceMessage, { statusCode, requestId });
   }
@@ -425,10 +396,10 @@ function mapAIErrorPayload(
   return new AIError(serviceMessage, { statusCode, requestId });
 }
 
-export function isProviderErrorMessage(message: string): boolean {
+function isProviderErrorMessage(message: string): boolean {
   return /OpenAI|Anthropic|Google|Gemini/i.test(message);
 }
 
-export function isProviderErrorCode(code?: string): boolean {
+function isProviderErrorCode(code?: string): boolean {
   return !!code && /quota|billing|api[_-]?key|provider|insufficient|overloaded|rate/i.test(code);
 }

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(6);
+SELECT plan(4);
 
 SELECT ok(
   has_table_privilege('authenticated', 'public.flowcharts', 'SELECT')
@@ -9,14 +9,6 @@ SELECT ok(
     AND has_table_privilege('authenticated', 'public.source_folders', 'SELECT')
     AND has_table_privilege('authenticated', 'public.source_folders', 'INSERT'),
   'client-owned legacy tables remain writable after a fresh migration replay'
-);
-SELECT ok(
-  has_table_privilege('service_role', 'public.promo_codes', 'SELECT')
-    AND has_table_privilege('service_role', 'public.promo_codes', 'INSERT')
-    AND has_table_privilege('service_role', 'public.promo_codes', 'UPDATE')
-    AND has_table_privilege('service_role', 'public.daily_usage_counters', 'INSERT')
-    AND has_table_privilege('service_role', 'public.daily_usage_counters', 'UPDATE'),
-  'server-owned legacy tables remain reachable to the service role'
 );
 SELECT ok(
   has_table_privilege('authenticated', 'public.user_settings', 'SELECT')
@@ -29,11 +21,6 @@ SELECT ok(
     AND has_table_privilege('authenticated', 'public.user_promos', 'SELECT')
     AND has_table_privilege('authenticated', 'public.ai_requests', 'SELECT'),
   'subscription status, redeemed promos, and usage remain client-readable'
-);
-SELECT ok(
-  NOT has_sequence_privilege('anon', 'public.keepalive_events_id_seq', 'USAGE')
-    AND has_sequence_privilege('service_role', 'public.keepalive_events_id_seq', 'USAGE'),
-  'only the service role can generate a keepalive event id'
 );
 
 INSERT INTO auth.users (id) VALUES

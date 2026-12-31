@@ -3,8 +3,7 @@
 // Per-user daily limits still come from the tier defaults, daily_limit_override
 // and rate_limits rows; these values decide how fast a request uses them up.
 
-import { AUTO_FAST, AUTO_PRO, type ModelSelection } from "./model-catalog.ts";
-import { FAST_CANDIDATES, PRO_CANDIDATES } from "./auto-model-router.ts";
+import { AUTO_FAST, AUTO_MODELS, AUTO_PRO, type ModelSelection } from "./model-catalog.ts";
 
 /** Quota units a model without an entry below costs. */
 export const DEFAULT_QUOTA_UNITS = 1;
@@ -14,24 +13,19 @@ export const DEFAULT_QUOTA_UNITS = 1;
  * cost DEFAULT_QUOTA_UNITS.
  */
 const MODEL_UNITS: Readonly<Record<string, number>> = {
-  "anthropic/claude-opus-5.5": 5,
+  "anthropic/claude-opus-5.6": 5,
   "openai/gpt-6.1-sol": 3,
-  "anthropic/claude-sonnet-5.5": 2,
+  "anthropic/claude-sonnet-5.6": 2,
   "deepseek/deepseek-v4-pro-0813": 2,
 };
 
 const modelUnits = (model: string) => MODEL_UNITS[model] ?? DEFAULT_QUOTA_UNITS;
 
-/**
- * The quota is reserved before Auto picks a model, so an Auto selection costs
- * its most expensive candidate. Derived from the pools, so a pool change
- * (Auto Pro dropping Opus) cannot leave Auto charging for a model it no
- * longer uses.
- */
+/** An Auto choice costs what its model costs. */
 export const MODEL_QUOTA_UNITS: Readonly<Record<string, number>> = {
   ...MODEL_UNITS,
-  [AUTO_PRO]: Math.max(...Object.keys(PRO_CANDIDATES).map(modelUnits)),
-  [AUTO_FAST]: Math.max(...Object.keys(FAST_CANDIDATES).map(modelUnits)),
+  [AUTO_PRO]: modelUnits(AUTO_MODELS[AUTO_PRO]),
+  [AUTO_FAST]: modelUnits(AUTO_MODELS[AUTO_FAST]),
 };
 
 /**

@@ -5,12 +5,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
 import { type AuthContext, HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { createEdgeStripe, Stripe } from "../_shared/stripe.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import {
   discountPromotionCode,
   findCustomerOwnedByUser,
   hasOpenSubscription,
   isAllowedCheckoutRedirectUrl,
-} from "./checkout-security.ts";
+} from "../_shared/checkout-security.ts";
 
 // Validate required environment variables
 const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY");
@@ -34,13 +35,8 @@ function isStripePriceId(value: string): boolean {
 }
 
 class AppError extends Error {
-  status: number;
-  details: Record<string, unknown>;
-
-  constructor(status: number, message: string, details: Record<string, unknown> = {}) {
+  constructor(readonly status: number, message: string) {
     super(message);
-    this.status = status;
-    this.details = details;
   }
 }
 
@@ -105,19 +101,12 @@ async function resolveCheckoutPriceId(): Promise<{ id: string; source: string }>
     throw new AppError(
       400,
       "No active recurring Stripe prices found. Configure STRIPE_PRICE_ID or STRIPE_PRICE_LOOKUP_KEY.",
-      { configuredPriceId: STRIPE_PRICE_ID || null, configuredLookupKey: STRIPE_PRICE_LOOKUP_KEY || null },
     );
   }
 
   throw new AppError(
     400,
     "Unable to choose a Stripe price. Configure STRIPE_PRICE_ID or STRIPE_PRICE_LOOKUP_KEY, or leave exactly one active recurring price in Stripe.",
-    {
-      recurringPriceCount: recurringPrices.data.length,
-      recurringPriceIds: recurringPrices.data.map((price: Stripe.Price) => price.id),
-      configuredPriceId: STRIPE_PRICE_ID || null,
-      configuredLookupKey: STRIPE_PRICE_LOOKUP_KEY || null,
-    },
   );
 }
 
@@ -219,10 +208,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     try {
       body = await req.json();
     } catch {
-      return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Invalid JSON body" }, 400, corsHeaders);
     }
 
     const rawBody = (body && typeof body === "object") ? body as Record<string, unknown> : {};
@@ -234,17 +220,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     const promoCode = typeof rawBody.promoCode === "string" ? rawBody.promoCode.trim() : undefined;
 
     if (!successUrl || !cancelUrl) {
-      return new Response(JSON.stringify({ error: "Missing required fields: successUrl, cancelUrl" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Missing required fields: successUrl, cancelUrl" }, 400, corsHeaders);
     }
 
     if (!isAllowedCheckoutRedirectUrl(successUrl) || !isAllowedCheckoutRedirectUrl(cancelUrl)) {
-      return new Response(JSON.stringify({ error: "successUrl and cancelUrl must use an approved app origin" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "successUrl and cancelUrl must use an approved app origin" }, 400, corsHeaders);
     }
 
     const resolvedPrice = await resolveCheckoutPriceId();
@@ -258,19 +238,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       .eq("user_id", user.id);
     if (subscriptionReadError) {
       console.error(`[CHECKOUT] Could not read subscriptions for ${user.id}: ${subscriptionReadError.code}`);
-      return new Response(JSON.stringify({ error: "Failed to create checkout session" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Failed to create checkout session" }, 500, corsHeaders);
     }
     if (hasOpenSubscription(existingSubscriptions)) {
-      return new Response(JSON.stringify({
+      return jsonResponse({
         error: "You already have a subscription. Manage it from Settings.",
         code: "already_subscribed",
-      }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      }, 409, corsHeaders);
     }
 
     // A promo code is claimed through redeem_promo_code_atomic as the user, so
@@ -289,13 +263,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
       const claimed = discountPromotionCode(claimError ? null : claim);
       if (!claimed) {
-        return new Response(JSON.stringify({
+        return jsonResponse({
           error: "Invalid or expired promo code",
           code: "promo_invalid",
-        }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        }, 400, corsHeaders);
       }
       promotionCode = claimed;
     }
@@ -320,10 +291,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       .upsert({ user_id: user.id, customer_id: customerId }, { onConflict: "user_id,customer_id", ignoreDuplicates: true });
     if (customerRecordError) {
       console.error(`[CHECKOUT] Could not record customer for ${user.id}: ${customerRecordError.code}`);
-      return new Response(JSON.stringify({ error: "Failed to create checkout session" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Failed to create checkout session" }, 500, corsHeaders);
     }
 
     // Build checkout session params
@@ -345,25 +313,16 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     console.log(`[CHECKOUT] Session created for ${user.id}: ${session.id} (price=${resolvedPrice.id}, source=${resolvedPrice.source})`);
 
-    return new Response(JSON.stringify({ url: session.url, priceId: resolvedPrice.id }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ url: session.url }, 200, corsHeaders);
   } catch (err) {
     if (err instanceof AppError) {
       console.error("[CHECKOUT] Configuration error:", err.message.slice(0, 2000));
-      return new Response(JSON.stringify({ error: "Unable to create checkout session. Please try again." }), {
-        status: err.status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Unable to create checkout session. Please try again." }, err.status, corsHeaders);
     }
 
     const { status, message, details } = classifyStripeError(err);
     console.error("[CHECKOUT] Error:", JSON.stringify({ message, ...details }).slice(0, 2000));
-    return new Response(JSON.stringify({ error: "Unable to create checkout session. Please try again." }), {
-      status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Unable to create checkout session. Please try again." }, status, corsHeaders);
   }
 }
 

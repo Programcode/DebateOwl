@@ -61,7 +61,7 @@ export function parseQuotaSessionKey(value: unknown): string | null {
 }
 
 export interface SubscriptionInfo {
-  tier: string; // 'trial' | 'pro' | 'legacy_free' | 'expired'
+  tier: string; // 'trial' | 'pro' | 'expired'
   /** The resolved state the Settings card shows too; see billing-state.ts. */
   state: BillingStateName;
   /** Why an account without access is refused; null while it has access. */
@@ -83,12 +83,28 @@ export async function checkUserBanned(userId: string): Promise<boolean> {
   return data?.role === "banned";
 }
 
+/** Counts one use against a per-user daily limit kept apart from the AI quota. */
+export async function consumeDailyQuota(userId: string, quotaKey: string, limit: number): Promise<{ allowed: boolean; currentCount: number }> {
+  const { data, error } = await supabase.rpc("consume_daily_quota", { p_user_id: userId, p_limit: limit, p_quota_key: quotaKey });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return { allowed: Boolean(row?.allowed), currentCount: row?.current_count ?? 0 };
+}
+
 export async function getSubscriptionInfo(userId: string): Promise<SubscriptionInfo> {
-  const { data: user } = await supabase
-    .from("user_settings")
-    .select("subscription_tier, daily_limit_override, trial_ends_at, grace_period_ends_at")
-    .eq("user_id", userId)
-    .single();
+  const [{ data: user }, { data: subscriptions, error }] = await Promise.all([
+    supabase
+      .from("user_settings")
+      .select("subscription_tier, daily_limit_override, trial_ends_at, grace_period_ends_at")
+      .eq("user_id", userId)
+      .single(),
+    supabase
+      .from("subscriptions")
+      .select("*")
+      .eq("user_id", userId)
+      .order("current_period_end", { ascending: false })
+      .limit(10),
+  ]);
 
   // A settings row is provisioned for every account by the on_auth_user_created
   // trigger and can no longer be deleted by the client (see 20260819000000
@@ -99,14 +115,6 @@ export async function getSubscriptionInfo(userId: string): Promise<SubscriptionI
   // Every state but promo Pro needs the Stripe rows: a past-due payer keeps
   // Pro through the payment grace, and a former subscriber is refused with
   // subscription_ended rather than told their trial ended.
-  // `*` so a function deployed before 20261023020000 (payment_failed_at) reads
-  // the columns that exist instead of failing every request.
-  const { data: subscriptions, error } = await supabase
-    .from("subscriptions")
-    .select("*")
-    .eq("user_id", userId)
-    .order("current_period_end", { ascending: false })
-    .limit(10);
   // Without the rows, settings alone can still prove access (promo Pro, a
   // trial, an override). An account they cannot prove is not told its trial
   // ended when it may be paying: the check fails and the caller answers 500.
@@ -148,13 +156,13 @@ async function readRateLimit(userId: string | null, limitType: string): Promise<
 }
 
 export async function getConfiguredDailyLimit(userId: string, fallbackLimit: number, limitType = "daily_requests"): Promise<number> {
-  const userLimit = await readRateLimit(userId, limitType);
-  if (userLimit !== null) return userLimit;
+  return await readConfiguredLimit(userId, limitType) ?? fallbackLimit;
+}
 
-  const globalLimit = await readRateLimit(null, limitType);
-  if (globalLimit !== null) return globalLimit;
-
-  return fallbackLimit;
+/** The account's own limit, else the global one, else null. */
+async function readConfiguredLimit(userId: string, limitType = "daily_requests"): Promise<number | null> {
+  const [userLimit, globalLimit] = await Promise.all([readRateLimit(userId, limitType), readRateLimit(null, limitType)]);
+  return userLimit ?? globalLimit;
 }
 
 /**
@@ -193,20 +201,47 @@ type AccessCheck =
   | { denied: RateLimitResult }
   | { denied?: undefined; tier: string; dailyLimit: number; weeklyBudgetUsd: number | null; canAccessProModels: boolean };
 
+/** The account's ban, plan and limits, being read. */
+export interface AccessReads {
+  banned: Promise<boolean>;
+  subscription: Promise<SubscriptionInfo>;
+  configuredLimit: Promise<number | null>;
+  weeklyBudgetUsd: Promise<number | null>;
+}
+
+/**
+ * Starts every read checkRateLimit needs, all at once. One after another they
+ * were six round trips to the database before each AI answer could begin. An
+ * endpoint with other loading to do starts them first and passes them on.
+ * Reads only: nothing is reserved until checkRateLimit has judged them.
+ */
+export function startAccessReads(userId: string): AccessReads {
+  const reads: AccessReads = {
+    banned: checkUserBanned(userId),
+    subscription: getSubscriptionInfo(userId),
+    configuredLimit: readConfiguredLimit(userId),
+    weeklyBudgetUsd: getWeeklyBudgetUsd(userId),
+  };
+  // checkAccess awaits them in order and may refuse before reaching one that
+  // failed; that failure is then not an unhandled rejection.
+  for (const read of Object.values(reads)) read.catch(() => undefined);
+  return reads;
+}
+
 // Ban, plan, and model access: everything that refuses a request before quota is read.
-async function checkAccess(userId: string, model?: ModelSelection): Promise<AccessCheck> {
-  if (await checkUserBanned(userId)) {
+async function checkAccess(reads: AccessReads, model?: ModelSelection): Promise<AccessCheck> {
+  if (await reads.banned) {
     return { denied: { allowed: false, reason: "Your account has been suspended. Please contact support.", code: "banned", statusCode: 403 } };
   }
 
-  const sub = await getSubscriptionInfo(userId);
+  const sub = await reads.subscription;
   // No plan and no override: refused with a code naming why (the browser
   // localizes it). Extended access (an override on an expired trial, or the
   // extra_limit promo) has access and goes on to the quota like any plan.
   if (sub.refusal) {
     return { denied: { allowed: false, reason: ACCESS_REFUSAL_REASONS[sub.refusal], code: sub.refusal, limit: 0, current: 0, statusCode: 402 } };
   }
-  const dailyLimit = await getConfiguredDailyLimit(userId, sub.dailyLimit);
+  const dailyLimit = await reads.configuredLimit ?? sub.dailyLimit;
 
   if (model && (model === AUTO_PRO || (!isAutoModelSelection(model) && getModelCatalogEntry(model)?.isProOnly)) && !sub.canAccessProModels) {
     return { denied: { allowed: false, reason: "This model requires a Pro subscription. Upgrade to unlock advanced models.", code: "upgrade_required", statusCode: 403 } };
@@ -216,7 +251,7 @@ async function checkAccess(userId: string, model?: ModelSelection): Promise<Acce
     return { denied: { allowed: false, reason: "Your daily request limit is currently set to zero. Contact support if this seems wrong.", code: "limit_reached", limit: 0, current: 0, statusCode: 402 } };
   }
 
-  return { tier: sub.tier, dailyLimit, weeklyBudgetUsd: await getWeeklyBudgetUsd(userId), canAccessProModels: sub.canAccessProModels };
+  return { tier: sub.tier, dailyLimit, weeklyBudgetUsd: await reads.weeklyBudgetUsd, canAccessProModels: sub.canAccessProModels };
 }
 
 function quotaDenial(deniedBy: unknown, tier: string, dailyLimit: number, current: number, units: number): RateLimitResult {
@@ -235,15 +270,16 @@ function quotaDenial(deniedBy: unknown, tier: string, dailyLimit: number, curren
 /**
  * Checks access and reserves quota for one AI request. With a session, only
  * the session's first call (or one past its call cap or lifetime) reserves
- * units; the rest pass with `charged: false`.
+ * units; the rest pass with `charged: false`. `reads` are this user's
+ * startAccessReads, when the caller started them earlier.
  */
-export async function checkRateLimit(userId: string | null, model?: ModelSelection, session?: QuotaSession): Promise<RateLimitResult> {
+export async function checkRateLimit(userId: string | null, model?: ModelSelection, session?: QuotaSession, reads?: AccessReads): Promise<RateLimitResult> {
   // Every caller requires a signed-in user first. Without one there is no
   // account to check or charge, so refuse rather than wave the request through.
   if (!userId) return { allowed: false, reason: "Sign in to use AI tools.", code: "unauthenticated", statusCode: 401 };
 
   try {
-    const access = await checkAccess(userId, model);
+    const access = await checkAccess(reads ?? startAccessReads(userId), model);
     if (access.denied) return access.denied;
     const { tier, dailyLimit, weeklyBudgetUsd, canAccessProModels } = access;
 
@@ -270,14 +306,7 @@ export async function checkRateLimit(userId: string | null, model?: ModelSelecti
         p_units: units,
         p_weekly_cap_usd: weeklyBudgetUsd,
       });
-    let { data: quota, error: quotaError } = await reserve(session);
-    // A database without 20261022220000_ai_quota_sessions.sql (functions
-    // deployed before the migration) charges per call, as before.
-    if (session && quotaError && isMissingFunction(quotaError)) {
-      console.warn("[RATE LIMIT] Session quota ledger missing; charging per call");
-      session = undefined;
-      ({ data: quota, error: quotaError } = await reserve(undefined));
-    }
+    const { data: quota, error: quotaError } = await reserve(session);
 
     if (quotaError) {
       console.error("[RATE LIMIT] Quota reservation failed:", quotaError);
@@ -304,7 +333,7 @@ export async function checkRateLimit(userId: string | null, model?: ModelSelecti
  */
 export async function peekRateLimit(userId: string, model?: ModelSelection): Promise<RateLimitResult> {
   try {
-    const access = await checkAccess(userId, model);
+    const access = await checkAccess(startAccessReads(userId), model);
     if (access.denied) return { ...access.denied, units: quotaUnitsFor(model) };
     const { tier, dailyLimit, weeklyBudgetUsd } = access;
     const units = quotaUnitsFor(model);
@@ -356,11 +385,6 @@ export async function refundQuotaReservation(userId: string, reservation: Pick<R
     console.error("[RATE LIMIT] Quota refund failed:", err);
     return false;
   }
-}
-
-/** PostgREST's "function not found" (PGRST202), or Postgres's undefined_function. */
-function isMissingFunction(error: { code?: string }): boolean {
-  return error.code === "PGRST202" || error.code === "42883";
 }
 
 // ai_requests.error_code holds a short code the admin views can group by.

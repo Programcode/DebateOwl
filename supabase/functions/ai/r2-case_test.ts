@@ -13,10 +13,9 @@ const partClaims = (prompt: string) => [...prompt.matchAll(/^(\d+)\) (claim \d+)
 
 function request(callAI: (prompt: string, cap: string, signal?: AbortSignal, stream?: GenerationStream) => Promise<AIResult>, stream?: GenerationStream) {
   return {
-    callAI: (_provider: string, _model: string, _system: string, messages: Array<{ content: string }>, _effort: string, cap: string, signal?: AbortSignal, partStream?: GenerationStream) =>
+    callAI: (_model: string, _system: string, messages: Array<{ content: string }>, _effort: string, cap: string, signal?: AbortSignal, partStream?: GenerationStream) =>
       callAI(messages[0].content, cap, signal, partStream),
-    provider: "openrouter" as const,
-    model: "anthropic/claude-sonnet-5.5",
+    model: "anthropic/claude-sonnet-5.6",
     reasoningEffort: "medium" as const,
     systemPrompt: "SYSTEM",
     userPrompt: "Role: r2",

@@ -3,7 +3,7 @@ import pg from "pg";
 import type { Page } from "@playwright/test";
 import { admin, createDemoUser, deleteDemoUser, expect, fake, signIn, stackReady, startDebate, test } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
 const accountUrl = `${process.env.LOCAL_SUPABASE_URL}/functions/v1/account`;
 

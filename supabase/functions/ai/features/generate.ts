@@ -1,7 +1,9 @@
 import { logUsage } from "../../_shared/entitlements.ts";
 import { mergeNormalizedUsage } from "../../_shared/cost.ts";
 import { callAI } from "../provider.ts";
+import { writePlannedCase } from "../planned-case.ts";
 import { writeR2Case } from "../r2-case.ts";
+import { readCaseSection, writeCaseSection } from "../case-section.ts";
 import { isRecord } from "../request.ts";
 import { cleanGeneratedText } from "../text.ts";
 import { buildUserPrompt } from "../prompt-builder.ts";
@@ -15,7 +17,9 @@ import {
 } from "../../_shared/research.ts";
 import { researchCountryForLanguage } from "../../_shared/source-quality.ts";
 import { enforceGenerateControls, enforceGenerateSources } from "../../_shared/control-enforcement.ts";
+import { canPlanCase } from "../../_shared/model-catalog.ts";
 import { boundPromptSources } from "../../_shared/prompts.ts";
+import { CASE_PLAN_PROMPT, CASE_WRITER_PROMPT } from "../../_shared/prompts/generate.ts";
 import { JEV_MODEL } from "../../_shared/jev.ts";
 import {
   identifyCaseSourceUsage,
@@ -27,8 +31,13 @@ import type { FeatureContext } from "./types.ts";
 
 // GENERATE: Use deep research for evidence-backed arguments
 export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
+  const section = readCaseSection(ctx.input);
+  const written = section && await writeCaseSection(ctx, section);
+  if (written) return await ctx.respond({ output: written, discoveredSources: [], sourceAssessments: ctx.sourceAssessments });
   const feature = "generate" as const;
-  const { req, userId, provider, model, reasoningEffort, workSignal, sources, sourceAssessments, sourceDecisionCandidates, researchDeps, startTime, researchUsageForLog, recordMainResult, buildSystemPromptFor, input: sanitizedInput } = ctx;
+  const { req, userId, provider, model, reasoningEffort, workSignal, sources, sourceAssessments, sourceDecisionCandidates, researchDeps, startTime, researchUsageForLog, recordMainResult, buildSystemPromptFor } = ctx;
+  // A whole case never sees the kept one.
+  const { section: _section, currentCase: _currentCase, ...sanitizedInput } = ctx.input;
   const motion = String(sanitizedInput.motion || sanitizedInput.topic || "");
   const side = String(sanitizedInput.side || "pro");
   const format = String(sanitizedInput.format || "custom");
@@ -37,7 +46,7 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   const language = String(sanitizedInput.language || "en");
 
   // Perform deep research to find supporting evidence
-  console.log("[GENERATE] Starting deep research for motion:", motion);
+  console.log(`[GENERATE] Starting deep research motionLength=${motion.length}`);
   ctx.stream?.phase("research");
   // A Hungarian or Spanish case looks for that country's sources first.
   const research = await deepResearch(motion, "", researchDeps, withResearchPreferences(DEEP_RESEARCH, {
@@ -84,15 +93,28 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
   research.readContent.sort((a, b) => (discoveredOrder.get(a.url) ?? Number.MAX_SAFE_INTEGER) - (discoveredOrder.get(b.url) ?? Number.MAX_SAFE_INTEGER));
   const searchContext = buildResearchContext(research);
 
-  // Build prompt with research context
-  const systemPrompt = await buildSystemPromptFor(feature, research);
-  const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
-  const messages = [{ role: "user", content: userPrompt }];
-  // R2 is the longest reply by far, so it is planned and written in parts at
-  // the same time to finish well inside the request budget (see r2-case.ts).
-  const aiResult = recordMainResult(role === "r2"
-    ? await writeR2Case({ callAI, provider, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream })
-    : await callAI(provider, model, systemPrompt, messages, reasoningEffort, "generate", workSignal, ctx.stream));
+  const writeCase = async () => {
+    // R2 has a plan of its own, and the Conclusor's speech is short enough for one call.
+    if (role !== "r2" && role !== "conc" && canPlanCase(model, reasoningEffort)) {
+      const [planSystemPrompt, writerSystemPrompt] = await Promise.all([CASE_PLAN_PROMPT, CASE_WRITER_PROMPT]
+        .map((task) => buildSystemPromptFor(feature, research, sources, task)));
+      return await writePlannedCase({
+        callAI, model, searchContext,
+        planSystemPrompt,
+        writerSystemPrompt,
+        input: { ...sanitizedInput, motion, side, role, length },
+        signal: workSignal,
+        stream: ctx.stream,
+      });
+    }
+    const systemPrompt = await buildSystemPromptFor(feature, research);
+    const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
+    // R2 is the longest reply by far, so it is planned and written in parts at
+    // the same time to finish well inside the request budget (see r2-case.ts).
+    if (role === "r2") return await writeR2Case({ callAI, model, reasoningEffort, systemPrompt, userPrompt, length, signal: workSignal, stream: ctx.stream });
+    return await callAI(model, systemPrompt, [{ role: "user", content: userPrompt }], reasoningEffort, "generate", workSignal, ctx.stream);
+  };
+  const aiResult = recordMainResult(await writeCase());
   const output = cleanGeneratedText(aiResult.output);
 
   // Preserve model evidence warnings when research exists. If research
@@ -109,15 +131,9 @@ export async function handleGenerate(ctx: FeatureContext): Promise<Response> {
     }
   }
 
-  // Post-process: fix timestamp
   if (output && typeof output === "object" && "metadata" in output) {
     const metadata = (output as { metadata: { generatedAt?: string; model?: string; provider?: string; durationMs?: number } }).metadata;
-    if (!metadata.generatedAt ||
-      metadata.generatedAt === "CURRENT_ISO_TIMESTAMP" ||
-      metadata.generatedAt.includes("CURRENT") ||
-      isNaN(new Date(metadata.generatedAt).getTime())) {
-      metadata.generatedAt = new Date().toISOString();
-    }
+    metadata.generatedAt = new Date().toISOString();
     metadata.model = model;
     metadata.provider = provider;
   }

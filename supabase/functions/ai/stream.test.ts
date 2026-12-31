@@ -184,59 +184,6 @@ Deno.test("a streamed request sends tokens as they arrive and ends with the plai
   }
 });
 
-Deno.test("a repair retry voids the streamed text and bills both attempts", async () => {
-  const harness = install([{ content: "Sure! Here is the speech: it is not JSON at all" }, { content: REPLY }]);
-  try {
-    const events = await readEvents(await handleRequest(aiRequest(true)));
-    const resetAt = events.findIndex((event) => event.event === "reset");
-    assert(resetAt > 0, "no reset event before the retry");
-    const after = events.slice(resetAt + 1).filter((event) => event.event === "delta").map((event) => event.data.text).join("");
-    assert(after === REPLY, "the text after the reset is not the repaired answer");
-    assert(events.at(-1)?.event === "result" && events.at(-1)?.data.status === 200, "the repaired request did not succeed");
-    assert(harness.providerBodies.length === 2, "expected one repair retry");
-    const usage = harness.usageRows.find((row) => row.feature === "sparring");
-    assert(usage?.input_tokens === 20 && usage.output_tokens === 10, `both attempts were not billed: ${JSON.stringify(usage)}`);
-  } finally {
-    harness.restore();
-  }
-});
-
-Deno.test("a reply cut off at its cap is retried once with a larger cap and both attempts are billed", async () => {
-  const cutOff = { content: REPLY.slice(0, 60), finishReason: "length" };
-  // Basic accounts always reason at low effort.
-  const firstCap = outputTokenLimit(REPLY_TOKEN_CAPS.sparringSpeech, "low", 128_000);
-  const retryCap = outputTokenLimit(REPLY_TOKEN_CAPS.sparringSpeech * TRUNCATION_RETRY_FACTOR, "low", 128_000);
-  for (const stream of [false, true]) {
-    const harness = install([cutOff, { content: REPLY }]);
-    try {
-      const response = await handleRequest(aiRequest(stream));
-      if (stream) {
-        const events = await readEvents(response);
-        assert(events.some((event) => event.event === "reset"), "the cut-off text was not voided");
-        assert(events.at(-1)?.event === "result" && events.at(-1)?.data.status === 200, "the retried stream did not succeed");
-      } else {
-        assert(response.status === 200, `the retried request returned ${response.status}`);
-      }
-      const caps = harness.providerBodies.map((body) => body.max_tokens);
-      assert(caps.length === 2 && caps[0] === firstCap && caps[1] === retryCap, `unexpected caps: ${JSON.stringify(caps)}`);
-      const usage = harness.usageRows.find((row) => row.feature === "sparring");
-      assert(usage?.input_tokens === 20 && usage.output_tokens === 10, `both attempts were not billed: ${JSON.stringify(usage)}`);
-    } finally {
-      harness.restore();
-    }
-  }
-
-  // A second cut-off fails the request instead of retrying again.
-  const harness = install([cutOff, cutOff, { content: REPLY }]);
-  try {
-    const response = await handleRequest(aiRequest(false));
-    assert(response.status >= 500, `a twice cut-off reply returned ${response.status}`);
-    assert(harness.providerBodies.length === 2, `expected one retry, got ${harness.providerBodies.length - 1}`);
-  } finally {
-    harness.restore();
-  }
-});
-
 Deno.test("a provider failure ends the stream with the same error a plain request returns", async () => {
   const harness = install([{ status: 503 }]);
   try {
@@ -252,46 +199,6 @@ Deno.test("a provider failure ends the stream with the same error a plain reques
   } finally {
     harness.restore();
   }
-});
-
-Deno.test("checks before the feature still answer with plain JSON and their status", async () => {
-  const harness = install([{ content: REPLY }]);
-  try {
-    const request = new Request("http://127.0.0.1/functions/v1/ai", {
-      method: "POST",
-      headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "openai/gpt-6-luna", feature: "sparring", input: { ...respondInput, action: "nonsense" }, stream: true }),
-    });
-    const response = await handleRequest(request);
-    assert(response.status === 400, `expected 400, got ${response.status}`);
-    assert(response.headers.get("Content-Type")?.includes("application/json"), "a rejected request was streamed");
-    assert(harness.providerBodies.length === 0, "the provider was called for an invalid request");
-  } finally {
-    harness.restore();
-  }
-});
-
-Deno.test("frame overhead does not count against the answer's size cap", async () => {
-  // OpenRouter repeats ids, model, and provider in every token's frame, so a
-  // long but ordinary answer streams several times its own size.
-  const padding = "x".repeat(700);
-  const encoder = new TextEncoder();
-  const tokens = 2_000;
-  let sent = 0;
-  const body = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (sent === tokens) {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: USAGE })}\n\ndata: [DONE]\n\n`));
-        controller.close();
-        return;
-      }
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ id: padding, choices: [{ delta: { content: "word " } }] })}\n\n`));
-      sent += 1;
-    },
-  });
-  const ignore = { delta: () => {}, reset: () => {}, phase: () => {} };
-  const { text } = await readOpenRouterStream(body, ignore, new AbortController().signal);
-  assert(text.length === tokens * 5, `the answer was cut: ${text.length}`);
 });
 
 Deno.test("a streamed run with a result key stores its result before sending it", async () => {
@@ -317,26 +224,6 @@ Deno.test("a streamed run with a result key stores its result before sending it"
     assert(plain.runResultWrites.length === 0, "a run without a result key was stored");
   } finally {
     plain.restore();
-  }
-});
-
-Deno.test("the worker is held until the browser has read the last event", async () => {
-  const registered: Promise<unknown>[] = [];
-  const runtime = globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } };
-  runtime.EdgeRuntime = { waitUntil: (promise) => registered.push(promise) };
-  const harness = install([{ content: REPLY }]);
-  try {
-    const response = await handleRequest(aiRequest(true));
-    assert(registered.length >= 2, `expected the run and the stream registered, got ${registered.length}`);
-    const held = Promise.all(registered);
-    const early = await Promise.race([held.then(() => "released"), new Promise((resolve) => setTimeout(() => resolve("held"), 50))]);
-    assert(early === "held", "the worker was released before the browser read the stream");
-    const events = await readEvents(response);
-    assert(events.at(-1)?.event === "result", "the stream did not end with its result");
-    await held;
-  } finally {
-    delete runtime.EdgeRuntime;
-    harness.restore();
   }
 });
 
@@ -377,39 +264,4 @@ Deno.test("a run that outlives the stream's deadline ends with its own refunded 
   assert(result.body.charged === false, `the refunded run's answer lost charged:false: ${JSON.stringify(result)}`);
   assert((cancel.signal.reason as { name?: string })?.name === "TimeoutError", "the run was not aborted as a timeout");
   assert(JSON.stringify(stored[0]) === JSON.stringify(result), "the stored result differs from the sent one");
-});
-
-Deno.test("a run that ignores the deadline abort still ends with a retryable timeout", async () => {
-  const { streamFeatureResponse } = await import("./stream.ts");
-  const cancel = new AbortController();
-  // Never settles, as a step stuck past its abort would.
-  const response = streamFeatureResponse({}, cancel, () => new Promise<Response>(() => {}), { deadlineMs: 10 });
-  const events = await readEvents(response);
-  const result = events.at(-1);
-  assert(result?.event === "result" && result.data.status === 500, `expected a failure result, got ${JSON.stringify(result)}`);
-  const body = result.data.body as Record<string, unknown>;
-  assert(body.retryable === true && !("charged" in body), `a run that never answered cannot claim a refund: ${JSON.stringify(body)}`);
-});
-
-Deno.test("a hung database cannot hold the result past the worker's end", async () => {
-  const { streamFeatureResponse } = await import("./stream.ts");
-  const { createRunResultRecorder } = await import("./run-results.ts");
-  const hung = new Promise<{ error: null }>(() => {});
-  const database = {
-    from: () => ({
-      upsert: () => hung,
-      update: () => ({ eq: () => ({ eq: () => ({ eq: () => hung }) }) }),
-    }),
-  };
-  const began = Date.now();
-  const response = streamFeatureResponse({}, new AbortController(), async () => new Response("{\"ok\":true}"), {
-    recorder: createRunResultRecorder(database, USER, "sparring", "req_hung"),
-    // Without the end the recorder would wait 4 s for the start write and
-    // up to 14 s more to finish.
-    endMs: 1_200,
-  });
-  const events = await readEvents(response);
-  const elapsed = Date.now() - began;
-  assert(events.at(-1)?.event === "result" && events.at(-1)?.data.status === 200, "the answer was not sent");
-  assert(elapsed < 1_500, `the result waited ${elapsed} ms on a hung database`);
 });

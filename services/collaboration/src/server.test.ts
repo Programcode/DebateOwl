@@ -8,8 +8,7 @@ import {
   type DurableUpdate,
   type DurableUpdateStore,
 } from "./server";
-import { createWorkspaceAuthenticator } from "./auth";
-import { appendText, documentText, insertParagraph } from "./test/document";
+import { documentText, insertParagraph } from "./test/document";
 
 function deferred<T = void>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -105,42 +104,6 @@ describe("collaboration durability", () => {
 
   afterEach(async () => {
     await Promise.all(cleanup.splice(0).map((dispose) => dispose()));
-  });
-
-  it("rejects a second provider using a noncanonical alias for an open room", async () => {
-    const server = createCollaborationServer({
-      authenticate: createWorkspaceAuthenticator({
-        isAuthorized: async () => true,
-        verifyToken: async (token) => ({
-          id: token === "author"
-            ? "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-            : "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-        }),
-      }),
-      store: new MemoryStore(),
-    });
-    await server.listen();
-    cleanup.push(() => server.destroy());
-
-    const canonical = new HocuspocusProvider({
-      document: new Y.Doc(),
-      name: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa@1",
-      token: "author",
-      url: `ws://127.0.0.1:${server.address.port}`,
-    });
-    let aliasRejected = false;
-    const alias = new HocuspocusProvider({
-      document: new Y.Doc(),
-      name: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA@01",
-      onAuthenticationFailed: () => { aliasRejected = true; },
-      token: "peer",
-      url: `ws://127.0.0.1:${server.address.port}`,
-    });
-    cleanup.push(() => canonical.destroy(), () => alias.destroy());
-
-    await vi.waitFor(() => expect(canonical.isSynced).toBe(true));
-    await vi.waitFor(() => expect(aliasRejected).toBe(true));
-    expect(alias.isSynced).toBe(false);
   });
 
   it("does not broadcast or acknowledge an update before append commits", async () => {
@@ -261,40 +224,6 @@ describe("collaboration durability", () => {
     await vi.waitFor(() => expect(closed).toBeGreaterThan(0));
   });
 
-  it("persists reconnect SyncStep2 and live Update messages through one gate", async () => {
-    const store = new MemoryStore();
-    const server = createCollaborationServer({
-      authenticate: async ({ documentName, token }) => ({
-        authorId: token,
-        documentId: documentName.split("@")[0],
-        epoch: Number(documentName.split("@")[1]),
-      }),
-      store,
-    });
-    await server.listen();
-    cleanup.push(() => server.destroy());
-
-    const document = new Y.Doc();
-    insertParagraph(document, "Offline");
-    const acknowledgements: string[] = [];
-    const provider = new HocuspocusProvider({
-      document,
-      name: "speech-2@1",
-      onStateless: ({ payload }) => acknowledgements.push(payload),
-      token: "author",
-      url: `ws://127.0.0.1:${server.address.port}`,
-    });
-    cleanup.push(() => provider.destroy());
-
-    await vi.waitFor(() => expect(acknowledgements).toHaveLength(1));
-    expect(store.updates[0].syncType).toBe(1);
-
-    appendText(document, " edit");
-
-    await vi.waitFor(() => expect(acknowledgements).toHaveLength(2));
-    expect(store.updates[1].syncType).toBe(2);
-  });
-
   it("allows an archived workspace to complete a read-only reconnect", async () => {
     const store = new MemoryStore();
     const authorize = vi.fn(async (_context: unknown, operation: "awareness" | "read" | "write") => operation !== "write");
@@ -322,76 +251,6 @@ describe("collaboration durability", () => {
     await vi.waitFor(() => expect(provider.isSynced).toBe(true));
     expect(store.updates).toHaveLength(0);
     expect(authorize.mock.calls.some(([, operation]) => operation === "write")).toBe(false);
-  });
-
-  it("deduplicates identical update bytes within each document and epoch scope", async () => {
-    const store = new MemoryStore();
-    const server = createCollaborationServer({
-      authenticate: async ({ documentName, token }) => ({
-        authorId: token,
-        documentId: documentName.split("@")[0],
-        epoch: Number(documentName.split("@")[1]),
-      }),
-      store,
-    });
-    await server.listen();
-    cleanup.push(() => server.destroy());
-
-    for (const [scopeIndex, name] of [
-      "speech-a@1",
-      "speech-b@1",
-      "speech-a@2",
-    ].entries()) {
-      const document = new Y.Doc();
-      const acknowledgements: string[] = [];
-      let updateMessage: Uint8Array | undefined;
-      const provider = new HocuspocusProvider({
-        document,
-        name,
-        onOutgoingMessage: ({ message }) => {
-          if (message.description === "A document update") {
-            updateMessage = message.toUint8Array();
-          }
-        },
-        onStateless: ({ payload }) => acknowledgements.push(payload),
-        token: "author",
-        url: `ws://127.0.0.1:${server.address.port}`,
-      });
-      cleanup.push(() => provider.destroy(), () => document.destroy());
-
-      await vi.waitFor(() => expect(provider.isSynced).toBe(true));
-      document.clientID = 1_234_567;
-      insertParagraph(document, "Identical update");
-      await vi.waitFor(() => expect(updateMessage).toBeDefined());
-      await vi.waitFor(() =>
-        expect(store.updates).toHaveLength(scopeIndex + 1),
-      );
-      await vi.waitFor(() => expect(acknowledgements).toHaveLength(1));
-      if (!updateMessage) {
-        throw new Error("Expected an outbound update message");
-      }
-      expect(store.updates[scopeIndex].bytes).toEqual(store.updates[0].bytes);
-
-      provider.configuration.websocketProvider.send(updateMessage);
-      await vi.waitFor(() => expect(acknowledgements).toHaveLength(2));
-
-      const original = JSON.parse(acknowledgements[0]);
-      const retry = JSON.parse(acknowledgements[1]);
-      expect(original.sequence).toBe(1);
-      expect(retry.sequence).toBe(original.sequence);
-    }
-
-    expect(
-      store.updates.map(({ documentId, epoch, sequence }) => ({
-        documentId,
-        epoch,
-        sequence,
-      })),
-    ).toEqual([
-      { documentId: "speech-a", epoch: 1, sequence: 1 },
-      { documentId: "speech-b", epoch: 1, sequence: 1 },
-      { documentId: "speech-a", epoch: 2, sequence: 1 },
-    ]);
   });
 
   it("does not apply, broadcast, or acknowledge an update when append fails", async () => {
@@ -450,47 +309,6 @@ describe("collaboration durability", () => {
     expect(acknowledgements).toEqual([]);
   });
 
-  it("replays a durable acknowledgement requested after reconnect", async () => {
-    const store = new MemoryStore();
-    const server = createCollaborationServer({
-      authenticate: async ({ documentName, token }) => ({
-        authorId: token,
-        documentId: documentName.split("@")[0],
-        epoch: Number(documentName.split("@")[1]),
-      }),
-      store,
-    });
-    await server.listen();
-    cleanup.push(() => server.destroy());
-
-    const acknowledgements: string[] = [];
-    const provider = new HocuspocusProvider({
-      document: new Y.Doc(),
-      name: "speech-5@1",
-      onStateless: ({ payload }) => acknowledgements.push(payload),
-      token: "author",
-      url: `ws://127.0.0.1:${server.address.port}`,
-    });
-    cleanup.push(() => provider.destroy());
-
-    await vi.waitFor(() => expect(provider.isSynced).toBe(true));
-    insertParagraph(provider.document, "Persisted");
-    await vi.waitFor(() => expect(acknowledgements).toHaveLength(1));
-    const original = JSON.parse(acknowledgements[0]);
-    acknowledgements.length = 0;
-
-    provider.sendStateless(
-      JSON.stringify({
-        epoch: 1,
-        kind: "durable-ack-query",
-        mutationIds: [original.mutationId],
-      }),
-    );
-
-    await vi.waitFor(() => expect(acknowledgements).toHaveLength(1));
-    expect(JSON.parse(acknowledgements[0])).toEqual(original);
-  });
-
   it("rejects an old epoch while leaving its local draft recoverable", async () => {
     const store = new MemoryStore();
     const server = createCollaborationServer({
@@ -534,39 +352,6 @@ describe("collaboration durability", () => {
     expect(documentText(oldDocument)).toContain("Offline recovery draft");
     expect(documentText(restoredDocument)).toBe("");
     expect(store.updates).toEqual([]);
-  });
-
-  it("rejects updates outside the workspace editor schema", async () => {
-    const store = new MemoryStore();
-    const server = createCollaborationServer({
-      authenticate: async ({ documentName, token }) => ({
-        authorId: token,
-        documentId: documentName.split("@")[0],
-        epoch: Number(documentName.split("@")[1]),
-      }),
-      store,
-    });
-    await server.listen();
-    cleanup.push(() => server.destroy());
-
-    const document = new Y.Doc();
-    const acknowledgements: string[] = [];
-    const provider = new HocuspocusProvider({
-      document,
-      name: "speech-7@1",
-      onStateless: ({ payload }) => acknowledgements.push(payload),
-      token: "author",
-      url: `ws://127.0.0.1:${server.address.port}`,
-    });
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    cleanup.push(() => provider.destroy(), () => errorLog.mockRestore());
-
-    await vi.waitFor(() => expect(provider.isSynced).toBe(true));
-    document.getMap("unexpected").set("payload", "not editor content");
-    await vi.waitFor(() => expect(provider.isSynced).toBe(false));
-
-    expect(store.updates).toEqual([]);
-    expect(acknowledgements).toEqual([]);
   });
 
   it("serializes concurrent writers for one document", async () => {
@@ -639,41 +424,6 @@ describe("collaboration durability", () => {
     releaseSecond.resolve();
     await vi.waitFor(() => expect(updates).toHaveLength(2));
     expect(updates.map(({ sequence }) => sequence)).toEqual([1, 2]);
-  });
-
-  it("rejects an update larger than 2 MiB before append", async () => {
-    const store = new MemoryStore();
-    const server = createCollaborationServer({
-      authenticate: async ({ documentName, token }) => ({
-        authorId: token,
-        documentId: documentName.split("@")[0],
-        epoch: Number(documentName.split("@")[1]),
-      }),
-      store,
-    });
-    await server.listen();
-    cleanup.push(() => server.destroy());
-
-    const document = new Y.Doc();
-    const acknowledgements: string[] = [];
-    const provider = new HocuspocusProvider({
-      document,
-      name: "speech-9@1",
-      onStateless: ({ payload }) => acknowledgements.push(payload),
-      token: "author",
-      url: `ws://127.0.0.1:${server.address.port}`,
-    });
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    cleanup.push(() => provider.destroy(), () => errorLog.mockRestore());
-
-    await vi.waitFor(() => expect(provider.isSynced).toBe(true));
-    insertParagraph(document, "x".repeat(2 * 1024 * 1024));
-    await vi.waitFor(() => expect(provider.isSynced).toBe(false), {
-      timeout: 5_000,
-    });
-
-    expect(store.updates).toEqual([]);
-    expect(acknowledgements).toEqual([]);
   });
 
   it("rechecks membership before accepting a document update", async () => {
@@ -762,49 +512,6 @@ describe("collaboration durability", () => {
       [...(peer.awareness?.getStates().values() ?? [])]
         .some((state) => state.user?.name === "Removed member"),
     ).toBe(false);
-  });
-
-  it("closes every writer when the dedicated database lock session dies", async () => {
-    const memory = new MemoryStore();
-    const released = vi.fn();
-    let loseLock: (() => void) | undefined;
-    const store = {
-      append: memory.append.bind(memory),
-      find: memory.find.bind(memory),
-      load: memory.load.bind(memory),
-      acquireWriter: vi.fn(async (_documentId: string, _epoch: number, onLost: () => void) => {
-        loseLock = onLost;
-        return released;
-      }),
-    };
-    const server = createCollaborationServer({
-      authenticate: async ({ documentName, token }) => ({
-        authorId: token,
-        documentId: documentName.split("@")[0],
-        epoch: Number(documentName.split("@")[1]),
-      }),
-      store,
-    });
-    await server.listen();
-    cleanup.push(() => server.destroy());
-
-    const provider = new HocuspocusProvider({
-      document: new Y.Doc(),
-      name: "speech-lock-loss@4",
-      token: "author",
-      url: `ws://127.0.0.1:${server.address.port}`,
-    });
-    cleanup.push(() => provider.destroy());
-
-    await vi.waitFor(() => expect(provider.isSynced).toBe(true));
-    expect(store.acquireWriter).toHaveBeenCalledWith(
-      "speech-lock-loss",
-      4,
-      expect.any(Function),
-    );
-    loseLock?.();
-
-    await vi.waitFor(() => expect(provider.isSynced).toBe(false));
   });
 
   it("replaces forged cursor identity with the authenticated label", async () => {

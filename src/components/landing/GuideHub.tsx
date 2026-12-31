@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { localizedPath, useRouteLanguage } from "@/lib/seo/localized-routes";
-import { AI_DEBATE_LINKS, AI_DEBATE_PARTNER } from "@/lib/seo/ai-debate-cluster";
+import { AI_DEBATE_LINKS, AI_DEBATE_PARTNER, aiDebateLinkLabel } from "@/lib/seo/ai-debate-cluster";
 import { Reveal } from "./Reveal";
 
 /**
@@ -14,7 +14,7 @@ const GROUPS = [
     { id: "formats", paths: ["/public-forum-debate", "/lincoln-douglas-debate", "/policy-debate", "/british-parliamentary-debate", "/world-schools-debate", "/congress-debate"] },
     { id: "skills", paths: ["/how-to-write-a-debate-case", "/debate-case-example", "/how-to-practice-rebuttals", "/debate-clash-points", "/debate-fallacies", "/debate-judge-adaptation", "/how-to-prepare-for-a-debate-tournament"] },
     { id: "tools", paths: ["/tools", "/tools/debate-timer", "/tools/debate-motion-generator", "/tools/debate-flow-sheet", "/tools/speech-time-calculator"] },
-    { id: "compare", paths: ["/best-ai-debate-tools", "/best-ai-for-debate", "/free-vs-paid-ai-debate-tools", "/chatgpt-vs-claude-for-debate", "/best-ai-for-public-forum"] },
+    { id: "compare", paths: ["/best-ai-debate-tools", "/best-ai-for-debate", "/free-vs-paid-ai-debate-tools", "/chatgpt-vs-claude-for-debate", "/best-ai-for-public-forum", "/best-ai-for-debate-formats"] },
     // Every /debateowl-vs-* page, so each one is a click from the home page.
     {
         id: "versus",
@@ -41,7 +41,7 @@ const HubGroup = ({ id, title, links }: { id: string; title: string; links: read
         <ul className={chipRowClass}>
             {links.map(({ path, label }) => (
                 <li key={path} className="shrink-0">
-                    <a href={path} className={chipClass}>{label}</a>
+                    <a href={path} hrefLang="en" className={chipClass}>{label}</a>
                 </li>
             ))}
         </ul>
@@ -99,7 +99,7 @@ const TranslatedToolsHub = ({ language }: { language: "hu" | "es" }) => {
 };
 
 const GuideHub = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const language = useRouteLanguage();
     if (language !== "en") return <TranslatedToolsHub language={language} />;
 
@@ -110,7 +110,7 @@ const GuideHub = () => {
 
                 <Reveal delay={0.05} className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8 lg:grid-cols-3">
                     {/* The AI debate pages by the phrases people search for them with, from src/config/ai-debate-cluster.json. */}
-                    <HubGroup id="ai-debate" title={t('guideHub.aiDebate')} links={AI_DEBATE_LINKS.map(({ path, anchor }) => ({ path, label: anchor[0].toUpperCase() + anchor.slice(1) }))} />
+                    <HubGroup id="ai-debate" title={t('guideHub.aiDebate')} links={AI_DEBATE_LINKS.map((link) => ({ path: link.path, label: aiDebateLinkLabel(link, t, i18n.language) }))} />
                     {GROUPS.map((group) => (
                         <HubGroup key={group.id} id={group.id} title={t(`guideHub.${group.id}`)} links={group.paths.map((path) => ({ path, label: t(`guideHub.links.${path.slice(1)}`) }))} />
                     ))}

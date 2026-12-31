@@ -3,48 +3,39 @@ import { E2E_SUPABASE_URL, assertE2eSupabaseTarget, e2eRefusesProductionRequest 
 import { resolveSupabaseConfig } from "@/lib/supabase/env";
 import { SUPABASE_PROJECTS } from "@/lib/supabase/projects";
 
-const noToggle = { getItem: (): string | null => null };
-const stagingToggle = { getItem: () => "staging" };
-
 describe("build-pinned Supabase project", () => {
-  it("uses staging when the build pins staging, with no saved toggle", () => {
-    expect(resolveSupabaseConfig({ VITE_SUPABASE_ENV: "staging" }, noToggle)).toMatchObject({
+  it("uses staging when the build pins staging", () => {
+    expect(resolveSupabaseConfig({ VITE_SUPABASE_ENV: "staging" })).toMatchObject({
       env: "staging",
       url: "https://brifeyypjauyusmkptkx.supabase.co",
     });
   });
 
-  it("ignores a saved staging toggle when the build pins production", () => {
-    expect(resolveSupabaseConfig({ VITE_SUPABASE_ENV: "production" }, stagingToggle)).toMatchObject({
-      env: "production",
-      url: "https://uziwdtkzofptihahfooo.supabase.co",
-    });
-  });
-
   it("fails closed on an unknown pinned project", () => {
-    expect(() => resolveSupabaseConfig({ VITE_SUPABASE_ENV: "prod" }, noToggle))
+    expect(() => resolveSupabaseConfig({ VITE_SUPABASE_ENV: "prod" }))
       .toThrow("Unknown VITE_SUPABASE_ENV");
   });
 
-  it("keeps the saved toggle when nothing is pinned", () => {
-    expect(resolveSupabaseConfig({}, stagingToggle)).toMatchObject({ env: "staging" });
-    expect(resolveSupabaseConfig({ VITE_SUPABASE_ENV: " " }, noToggle)).toMatchObject({ env: "production" });
+  it("uses production when nothing is pinned", () => {
+    for (const environment of [{}, { VITE_SUPABASE_ENV: " " }]) {
+      expect(resolveSupabaseConfig(environment)).toMatchObject({ env: "production", url: SUPABASE_PROJECTS.production.url });
+    }
   });
 
   it("sends credential-free e2e away from the production project", () => {
-    expect(resolveSupabaseConfig({ VITE_E2E: "1" }, noToggle)).toMatchObject({
+    expect(resolveSupabaseConfig({ VITE_E2E: "1" })).toMatchObject({
       env: "production",
       url: E2E_SUPABASE_URL,
     });
-    expect(resolveSupabaseConfig({ VITE_E2E: "1" }, stagingToggle)).toMatchObject({
+    expect(resolveSupabaseConfig({ VITE_E2E: "1", VITE_SUPABASE_ENV: "staging" })).toMatchObject({
       env: "staging",
       url: SUPABASE_PROJECTS.staging.url,
     });
-    expect(resolveSupabaseConfig({ VITE_E2E: "1", VITE_E2E_ALLOW_PROD: "1" }, noToggle)).toMatchObject({
+    expect(resolveSupabaseConfig({ VITE_E2E: "1", VITE_E2E_ALLOW_PROD: "1" })).toMatchObject({
       env: "production",
       url: SUPABASE_PROJECTS.production.url,
     });
-    expect(() => resolveSupabaseConfig({ VITE_E2E: "1", VITE_SUPABASE_ENV: "production" }, noToggle))
+    expect(() => resolveSupabaseConfig({ VITE_E2E: "1", VITE_SUPABASE_ENV: "production" }))
       .toThrow("production Supabase project");
   });
 });

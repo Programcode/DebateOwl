@@ -21,15 +21,6 @@ interface DebateContextControlProps {
   /** The debate the request will use when it is not the Current Debate, such as a reopened chat. */
   debateId?: string | null;
   hidden?: boolean;
-  className?: string;
-}
-
-function listFormat(language: string, parts: string[]): string {
-  try {
-    return new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(parts);
-  } catch {
-    return parts.join(', ');
-  }
 }
 
 /**
@@ -37,7 +28,7 @@ function listFormat(language: string, parts: string[]): string {
  * Current Debate material the next request will send, with a Review sheet to
  * change it for that request.
  */
-export function DebateContextControl({ feature, side, includeSources = true, debateId: debateIdOverride, hidden = false, className = '' }: DebateContextControlProps) {
+export function DebateContextControl({ feature, side, includeSources = true, debateId: debateIdOverride, hidden = false }: DebateContextControlProps) {
   const { t, i18n } = useTranslation();
   const debate = useCurrentDebate();
   const oneOff = useDebateStore((state) => state.oneOff);
@@ -78,14 +69,14 @@ export function DebateContextControl({ feature, side, includeSources = true, deb
       : t(`debate.kinds.${output.ref.kind}`));
     return {
       text: parts.length > 0
-        ? t('debateContext.using', { list: listFormat(i18n.resolvedLanguage ?? 'en', parts) })
+        ? t('debateContext.using', { list: new Intl.ListFormat(i18n.resolvedLanguage ?? 'en').format(parts) })
         : t('debateContext.usingMotionOnly'),
       names: names.join(', '),
     };
   }, [i18n.resolvedLanguage, plan, t]);
 
   if (hidden) return null;
-  const base = `flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm ${className}`;
+  const base = 'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm';
 
   if (!debateId || !plan || !summary) {
     // With no Current Debate the page's debate strip already says so; one notice is enough.
@@ -99,7 +90,7 @@ export function DebateContextControl({ feature, side, includeSources = true, deb
 
   return (
     <div className={`${base} border-primary/20 bg-primary/5`} data-testid="debate-context-control">
-      <p className="min-w-0 flex-1 basis-56">
+      <p className="min-w-0 flex-1 max-md:line-clamp-1 md:basis-56">
         <span className="font-medium text-foreground">{summary.text}</span>
         {summary.names && <span className="text-muted-foreground">: {summary.names}</span>}
       </p>
@@ -107,7 +98,9 @@ export function DebateContextControl({ feature, side, includeSources = true, deb
         {t('debateContext.review', 'Review')}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-md">
+        {/* On phones Vaul puts a block twice the sheet's height below it, to fill the gap when it is pulled up.
+            This sheet scrolls itself, so there the block would cover the rows after the first screen. */}
+        <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 after:hidden sm:max-w-md">
           <DebateContextReview
             plan={plan}
             motion={debate?.id === debateId ? debate.motion : undefined}

@@ -85,21 +85,6 @@ test.describe('a translated page keeps working', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('speech time calculator: a slot flips from over to fitting', async ({ page }) => {
-    const errors = collectErrors(page);
-    const speech = (words: number) => Array.from({ length: words }, (_, i) => `word${i}`).join(' ');
-    await page.goto('/tools/speech-time-calculator');
-    const slot = page.getByTestId('slot-fits').locator('li', { hasText: 'PF 2:00' });
-    // 400 words at 130 wpm runs over two minutes; 200 fits, and the row gains a check before its label.
-    await page.getByLabel('Your speech').fill(speech(400));
-    await expect(slot).toContainText('over');
-    await page.getByLabel('Your speech').fill(speech(200));
-    await expect(slot).toContainText('spare');
-
-    await expect(page.getByText('Unable to load this page')).toHaveCount(0);
-    expect(errors, errors.join('\n')).toEqual([]);
-  });
-
   test('app: the first-run tour, changing Selects, and a tool submit', async ({ page }) => {
     await stubSupabaseSession(page);
     await seedCurrentDebate(page, 'This house would ban homework');

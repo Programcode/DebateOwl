@@ -7,7 +7,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/compon
 import { formatRelativeDate } from '@/lib/date-format';
 import { cn } from '@/lib/utils';
 import { useCurrentDebate, useDebateStore } from '@/lib/stores/debate-store';
-import { debateCountsLabel, useDebateCounts } from './CurrentDebateStrip';
+import { debateCountsLabel, useDebateCounts, useDebateLoad } from './CurrentDebateStrip';
 import { navSectionFor } from '@/components/layout/nav-sections';
 
 /**
@@ -25,6 +25,7 @@ export function CurrentDebateMenu({ variant }: { variant: 'desktop' | 'mobile' }
   const counts = useDebateCounts(debate?.id);
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const loading = useDebateLoad() === 'loading';
   const active = navSectionFor(pathname, Boolean(debate)) === 'debate';
 
   const itemClass = cn(
@@ -36,8 +37,9 @@ export function CurrentDebateMenu({ variant }: { variant: 'desktop' | 'mobile' }
     return (
       <button
         type="button"
-        className={cn(itemClass, 'px-3 active:scale-[0.97]', variant === 'desktop' && 'xl:px-3.5 whitespace-nowrap', variant === 'mobile' && 'w-full justify-center text-primary')}
+        className={cn(itemClass, 'px-3 active:scale-[0.97] disabled:opacity-60', variant === 'desktop' && 'xl:px-3.5 whitespace-nowrap', variant === 'mobile' && 'w-full justify-center text-primary')}
         onClick={() => openDialog('create')}
+        disabled={loading}
         data-testid={`current-debate-${variant}`}
       >
         {t('debate.startDebate', 'Start debate')}

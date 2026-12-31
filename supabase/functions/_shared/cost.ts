@@ -30,8 +30,6 @@ export interface NormalizedUsage {
   cachedInputTokens?: number;
   /** Anthropic 5-minute cache write tokens. */
   cacheWriteTokens?: number;
-  /** Anthropic 1-hour cache write tokens. */
-  cacheWrite1hTokens?: number;
   /** Billable output tokens. For Google this is candidates + thoughts; for OpenAI and Anthropic the provider already includes reasoning/thinking in output. */
   outputTokens?: number;
   /** Reported reasoning/thinking subset of outputTokens. Never billed twice. */
@@ -68,17 +66,13 @@ export interface CostResult {
   rawUsage?: Record<string, unknown>;
 }
 
-function intOrUndefined(value: unknown): number | undefined {
-  // Negative token counts are provider anomalies; drop them rather than bill them.
+function nonNegativeOrUndefined(value: unknown): number | undefined {
+  // Negative counts and charges are provider anomalies; drop them rather than bill them.
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-}
-
-function reportedCostOrUndefined(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 /**
@@ -89,9 +83,9 @@ function reportedCostOrUndefined(value: unknown): number | undefined {
  * unpriced rather than logging the fee alone as the whole bill.
  */
 function openRouterCostOrUndefined(usage: Record<string, unknown>): number | undefined {
-  const fee = reportedCostOrUndefined(usage.cost);
+  const fee = nonNegativeOrUndefined(usage.cost);
   if (usage.is_byok !== true || fee === undefined) return fee;
-  const upstream = reportedCostOrUndefined(asRecord(usage.cost_details)?.upstream_inference_cost);
+  const upstream = nonNegativeOrUndefined(asRecord(usage.cost_details)?.upstream_inference_cost);
   return upstream === undefined ? undefined : fee + upstream;
 }
 
@@ -99,11 +93,11 @@ export function normalizeOpenRouterUsage(usage: Record<string, unknown>): Normal
   const promptDetails = asRecord(usage.prompt_tokens_details);
   const completionDetails = asRecord(usage.completion_tokens_details);
   return {
-    inputTokens: intOrUndefined(usage.prompt_tokens),
-    cachedInputTokens: intOrUndefined(promptDetails?.cached_tokens),
-    cacheWriteTokens: intOrUndefined(promptDetails?.cache_write_tokens),
-    outputTokens: intOrUndefined(usage.completion_tokens),
-    reasoningOutputTokens: intOrUndefined(completionDetails?.reasoning_tokens),
+    inputTokens: nonNegativeOrUndefined(usage.prompt_tokens),
+    cachedInputTokens: nonNegativeOrUndefined(promptDetails?.cached_tokens),
+    cacheWriteTokens: nonNegativeOrUndefined(promptDetails?.cache_write_tokens),
+    outputTokens: nonNegativeOrUndefined(usage.completion_tokens),
+    reasoningOutputTokens: nonNegativeOrUndefined(completionDetails?.reasoning_tokens),
     // The logged charge: for a BYOK call, OpenRouter's fee plus what the
     // provider billed our key (calculator v2).
     reportedCostUsd: openRouterCostOrUndefined(usage),
@@ -111,7 +105,7 @@ export function normalizeOpenRouterUsage(usage: Record<string, unknown>): Normal
     // logged cost (QB-17: counting only OpenRouter's fee left Claude's BYOK
     // provider charge out, so a call logged at $0.037-0.042 added $0.033).
     // A BYOK response without the upstream figure counts the fee alone.
-    capCostUsd: openRouterCostOrUndefined(usage) ?? reportedCostOrUndefined(usage.cost),
+    capCostUsd: openRouterCostOrUndefined(usage) ?? nonNegativeOrUndefined(usage.cost),
     raw: usage,
   };
 }
@@ -125,7 +119,7 @@ export function normalizeOpenRouterUsage(usage: Record<string, unknown>): Normal
 export function normalizeExaUsage(endpoint: "search" | "contents", data: unknown): NormalizedUsage {
   const body = asRecord(data);
   const costDollars = asRecord(body?.costDollars);
-  const total = reportedCostOrUndefined(costDollars?.total);
+  const total = nonNegativeOrUndefined(costDollars?.total);
   return {
     incomplete: total === undefined || undefined,
     reportedCostUsd: total,
@@ -197,19 +191,13 @@ export function calculateRequestCost(args: {
 }): CostResult {
   const { usage } = args;
   if (args.provider === ELEVENLABS_PROVIDER) return calculateElevenLabsCost(args.model, usage);
-  // Cache writes report the combined 5m + 1h total for storage; raw_usage
-  // keeps the exact TTL split for audit.
-  const combinedCacheWrite = usage?.cacheWriteTokens !== undefined || usage?.cacheWrite1hTokens !== undefined
-    ? (usage?.cacheWriteTokens ?? 0) + (usage?.cacheWrite1hTokens ?? 0)
-    : undefined;
-
   // OpenRouter is the only provider the app routes through, and it reports the
   // authoritative account charge per response. Incomplete work stays unpriced
   // rather than publishing a lower bound.
   const result: CostResult = {
     inputTokens: usage?.inputTokens ?? null,
     cachedInputTokens: usage?.cachedInputTokens ?? null,
-    cacheWriteTokens: combinedCacheWrite ?? null,
+    cacheWriteTokens: usage?.cacheWriteTokens ?? null,
     outputTokens: usage?.outputTokens ?? null,
     reasoningOutputTokens: usage?.reasoningOutputTokens ?? null,
     costUsd: usage?.incomplete ? null : usage?.reportedCostUsd ?? null,
@@ -244,7 +232,6 @@ export function mergeNormalizedUsage(usages: Array<NormalizedUsage | undefined>)
     inputTokens: sum(defined.map((u) => u.inputTokens)),
     cachedInputTokens: sum(defined.map((u) => u.cachedInputTokens)),
     cacheWriteTokens: sum(defined.map((u) => u.cacheWriteTokens)),
-    cacheWrite1hTokens: sum(defined.map((u) => u.cacheWrite1hTokens)),
     outputTokens: sum(defined.map((u) => u.outputTokens)),
     reasoningOutputTokens: sum(defined.map((u) => u.reasoningOutputTokens)),
     reportedCostUsd: defined.every((u) => !u.incomplete && typeof u.reportedCostUsd === "number")

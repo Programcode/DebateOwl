@@ -9,7 +9,9 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
+  AUTO_MODELS,
   BACKGROUND_MODEL,
+  CASE_PLAN_MODEL,
   DEFAULT_MODEL,
   DEFAULT_PRO_MODEL,
 } from '../../../supabase/functions/_shared/model-catalog';
@@ -29,28 +31,20 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('Anthropic BYOK only', () => {
-  it('app defaults and the research background model are Claude', () => {
-    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL]) expect(isClaude(id), id).toBe(true);
+  it('app defaults, the research background model and the case planner are Claude', () => {
+    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL, CASE_PLAN_MODEL]) expect(isClaude(id), id).toBe(true);
   });
 
   it('Claude is pinned to the Anthropic provider with fallbacks off', () => {
-    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL]) {
+    for (const id of [DEFAULT_MODEL, DEFAULT_PRO_MODEL, BACKGROUND_MODEL, CASE_PLAN_MODEL]) {
       const options = openRouterProviderOptions(id);
       expect(options.only).toEqual(['anthropic']);
       expect(options.allow_fallbacks).toBe(false);
     }
   });
 
-  it('Auto Fast and Auto Pro route only among Claude models', () => {
-    const router = read('supabase/functions/_shared/auto-model-router.ts');
-    for (const pool of ['FAST_CANDIDATES', 'PRO_CANDIDATES']) {
-      const body = new RegExp(`export const ${pool} = \\{([\\s\\S]*?)\\} as const;`).exec(router)?.[1];
-      expect(body, `${pool} not found`).toBeTruthy();
-      const ids = [...body!.matchAll(/^\s*"([^"]+)":/gm)].map((match) => match[1]);
-      expect(ids.length).toBeGreaterThan(0);
-      for (const id of ids) expect(isClaude(id), `${pool} has ${id}`).toBe(true);
-    }
-    expect(router).toMatch(/fallbackFor[\s\S]*?"anthropic\/claude-haiku-5\.5" : "anthropic\/claude-sonnet-5\.5"/);
+  it('Auto Fast and Auto Pro run on Claude', () => {
+    for (const id of Object.values(AUTO_MODELS)) expect(isClaude(id), id).toBe(true);
   });
 
   it('the agentic testing agent runs on Claude pinned to Anthropic: Haiku acts, Sonnet judges', () => {
@@ -72,7 +66,7 @@ describe('Anthropic BYOK only', () => {
     const verify = read('.claude/skills/verify-debatelab/bin/verify.sh');
     expect(verify).toMatch(/^LIVE_MODEL="\$\{VERIFY_LIVE_MODEL:-anthropic\/[^}]+\}"$/m);
     expect(verify).toMatch(/case "\$LIVE_MODEL" in anthropic\/\*\) ;; \*\)/);
-    const gate = read('.superset/db-gate.sh');
+    const gate = read('scripts/dev/db-gate.sh');
     expect(gate).toMatch(/^LIVE_MODEL="\$\{LIVE_MODEL:-anthropic\/[^}]+\}"/m);
     expect(gate).toMatch(/case "\$LIVE_MODEL" in anthropic\/\*\|as-requested\) ;; \*\)/);
     const proxy = read('e2e/full-stack/fake-openrouter.mjs');

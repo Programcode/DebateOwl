@@ -4,7 +4,6 @@
  */
 
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:']);
-const BLOCKED_PROTOCOLS = new Set(['javascript:', 'data:', 'vbscript:', 'file:']);
 
 /**
  * Validates a URL string and returns a safe URL or undefined.
@@ -35,12 +34,6 @@ export function validateUrl(url?: string): string | undefined {
 
     try {
         const parsed = new URL(urlToValidate);
-
-        // Check for blocked protocols first
-        if (BLOCKED_PROTOCOLS.has(parsed.protocol.toLowerCase())) {
-            console.warn(`[SECURITY] Blocked dangerous URL protocol: ${parsed.protocol}`);
-            return undefined;
-        }
 
         // Only allow http and https
         if (!ALLOWED_PROTOCOLS.has(parsed.protocol.toLowerCase())) {

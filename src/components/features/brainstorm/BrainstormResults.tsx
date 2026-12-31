@@ -1,25 +1,22 @@
 // src/components/features/brainstorm/BrainstormResults.tsx
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TrendingUp, ArrowRight, AlertTriangle, Lightbulb } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SectionCard } from '@/components/ui/section-card';
 import type { BrainstormOutput, Idea } from '@/lib/ai/schemas/brainstorm';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
+import { brainstormDocument } from '@/lib/export/document';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
-import { CopyResultButton, SaveResultAction } from '@/components/features/tools/result-actions';
-import { brainstormText } from '@/components/features/tools/result-text';
+import { SaveResultAction } from '@/components/features/tools/result-actions';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
-import { GoogleDriveAuthModal } from '@/components/features/export/GoogleDriveAuthModal';
-import { SourceQualityList } from '@/components/features/shared/SourceQualityList';
 import type { DiscoveredSource } from '@/lib/ai/client';
-import { openExternalUrl } from '@/lib/native';
 
 interface BrainstormResultsProps {
   result: BrainstormOutput;
+  /** The motion or claim it is about, for the exported file. */
+  motion?: string;
   discoveredSources?: DiscoveredSource[];
   onDiscuss?: () => void;
   onSave?: () => void;
@@ -56,7 +53,7 @@ function IdeaCard({ idea }: { idea: Idea }) {
             {side === 'pro' ? t('brainstormResults.pro') : side === 'con' ? t('brainstormResults.con') : t('brainstormResults.neutral')}
           </Badge>
           <Badge variant="outline" className="text-xs">
-            {strength}
+            {t(`brainstormResults.strength.${strength}`, strength)}
           </Badge>
         </div>
       </div>
@@ -71,60 +68,8 @@ function IdeaCard({ idea }: { idea: Idea }) {
   );
 }
 
-export function BrainstormResults({ result, discoveredSources, onDiscuss, onSave, saved = false, saving = false }: BrainstormResultsProps) {
+export function BrainstormResults({ result, motion, discoveredSources, onDiscuss, onSave, saved = false, saving = false }: BrainstormResultsProps) {
   const { t } = useTranslation();
-  const [isExportingGDocs, setIsExportingGDocs] = useState(false);
-  const [showDriveAuth, setShowDriveAuth] = useState(false);
-
-  const handleDocxExport = async () => {
-    try {
-      const { exportBrainstormToDocx } = await import('@/lib/export-utils');
-      const success = await exportBrainstormToDocx(result);
-      if (success) {
-        toast.success(t('brainstormResults.exportedDocx'));
-      } else {
-        toast.error(t('brainstormResults.exportFailedDocx'));
-      }
-    } catch {
-      toast.error(t('brainstormResults.exportError'));
-    }
-  };
-
-  const handleGoogleDocsExport = async () => {
-    setIsExportingGDocs(true);
-    try {
-      const { exportBrainstormToGoogleDocs } = await import('@/lib/export-utils');
-      const exportResult = await exportBrainstormToGoogleDocs(result);
-      if (exportResult.success && exportResult.documentUrl) {
-        const openDocument = (): void => void openExternalUrl(exportResult.documentUrl!, { newWindow: true })
-          .catch(() => toast.error(t('brainstormResults.exportError')));
-        toast.success(t('brainstormResults.exportedGdocs'), {
-          action: {
-            label: t('brainstormResults.open'),
-            onClick: openDocument,
-          },
-        });
-        openDocument();
-      } else if (exportResult.requiresReauth) {
-        setShowDriveAuth(true);
-      } else {
-        toast.error(exportResult.error || t('brainstormResults.exportFailedGdocs'));
-      }
-    } catch {
-      toast.error(t('brainstormResults.exportError'));
-    } finally {
-      setIsExportingGDocs(false);
-    }
-  };
-
-  const handlePdfExport = async () => {
-    try {
-      const { exportBrainstormToPdf } = await import('@/lib/pdf-export-utils');
-      await exportBrainstormToPdf(result);
-    } catch {
-      toast.error(t('brainstormResults.exportError'));
-    }
-  };
 
   // Show clarifying questions if needed
   if (result.needsMoreInfo && result.clarifyingQuestions?.length) {
@@ -150,18 +95,15 @@ export function BrainstormResults({ result, discoveredSources, onDiscuss, onSave
 
   return (
     <div className="space-y-6">
-      <GoogleDriveAuthModal open={showDriveAuth} onOpenChange={setShowDriveAuth} />
       <ResultHeader
         title={t('brainstormResults.resultTitle', 'Angles')}
         actions={(
           <ExportToolbar
-            onPdf={handlePdfExport}
-            onDocx={handleDocxExport}
-            onGoogleDocs={handleGoogleDocsExport}
-            isExportingGDocs={isExportingGDocs}
+            tool="brainstorm"
+            result={result}
+            document={() => brainstormDocument(result, motion)}
             onDiscuss={onDiscuss}
             discussLabel={t('brainstormResults.discuss')}
-            extraExports={<CopyResultButton getText={() => brainstormText(result, t)} />}
             secondaryActions={onSave || saved ? <SaveResultAction saved={saved} onSave={onSave} disabled={saving} /> : undefined}
           />
         )}

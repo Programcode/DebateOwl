@@ -28,9 +28,7 @@ interface SettingsState {
   language: AppLanguage;
   outputLanguage: AppLanguage;
   theme: 'light' | 'dark' | 'system';
-  customSystemPrompt?: string;
   featureConfigs: FeatureConfigs;
-  wikiResearchEnabled: boolean;
 
   setLanguage: (lang: AppLanguage) => void;
   /** A ?lang= link's choice, which may arrive before the account's settings load. */
@@ -39,11 +37,9 @@ interface SettingsState {
   setTheme: (theme: 'light' | 'dark' | 'system') => void;
   setFeatureConfig: (feature: FeatureTab, config: Partial<ProviderConfig>) => void;
   getFeatureConfig: (feature: FeatureTab) => ProviderConfig;
-  setSystemPrompt: (prompt: string) => void;
-  setWikiResearchEnabled: (enabled: boolean) => void;
   hydrateFromServer: () => Promise<void>;
   resetLocalData: (preserveLanguage?: boolean) => void;
-  /** Drops another account's prompt and model choices before the server copy loads. */
+  /** Drops another account's model choices before the server copy loads. */
   prepareForUser: (userId: string) => void;
 }
 
@@ -55,7 +51,7 @@ const LEGACY_MODEL_SUCCESSORS: Record<string, string> = {
   'gpt-5.4-mini': DEFAULT_MODEL,
   'gpt-4o': DEFAULT_MODEL,
   'gpt-4o-mini': DEFAULT_MODEL,
-  'claude-opus-4-7': 'anthropic/claude-opus-5.5',
+  'claude-opus-4-7': 'anthropic/claude-opus-5.6',
   'claude-sonnet-4-6': DEFAULT_PRO_MODEL,
   'claude-haiku-4-5-20251001': DEFAULT_MODEL,
   'gemini-3.1-pro-preview': 'google/gemini-3.8-flash',
@@ -175,7 +171,6 @@ async function updateSettings(payload: {
   output_language: string;
   theme: string;
   feature_configs: Record<string, ProviderConfig>;
-  custom_system_prompt: string | null;
 }) {
   const userId = await getUserId();
   if (!userId) return;
@@ -225,18 +220,6 @@ async function persistMigratedFeatureConfigs(
   }
 }
 
-/**
- * A rehydrate that finishes after sign-in must not restore another account's
- * prompt or model choices. Settings saved before an owner was recorded stay
- * only until this account is bound.
- */
-export function mergePersistedSettingsState(persistedState: unknown, currentState: SettingsState): SettingsState {
-  const saved = persistedState && typeof persistedState === 'object' ? persistedState as Partial<SettingsState> : {};
-  const savedOwner = typeof saved.ownerUserId === 'string' ? saved.ownerUserId : null;
-  if (currentState.ownerUserId && savedOwner !== currentState.ownerUserId) return currentState;
-  return { ...currentState, ...saved, ownerUserId: savedOwner ?? currentState.ownerUserId };
-}
-
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
@@ -245,9 +228,7 @@ export const useSettingsStore = create<SettingsState>()(
       outputLanguage: 'en',
       // Light by default; System and Dark are a choice in Settings or the header toggle.
       theme: 'light',
-      customSystemPrompt: undefined as string | undefined,
       featureConfigs: getDefaultFeatureConfigs(),
-      wikiResearchEnabled: false,
 
       setLanguage: (language) => {
         // A choice made here beats an earlier ?lang= link.
@@ -272,7 +253,6 @@ export const useSettingsStore = create<SettingsState>()(
           output_language: outputLanguage,
           theme: get().theme,
           feature_configs: get().featureConfigs,
-          custom_system_prompt: get().customSystemPrompt ?? null,
         });
       },
       setTheme: (theme) => {
@@ -282,23 +262,8 @@ export const useSettingsStore = create<SettingsState>()(
           output_language: get().outputLanguage,
           theme,
           feature_configs: get().featureConfigs,
-          custom_system_prompt: get().customSystemPrompt ?? null,
         });
       },
-      setSystemPrompt: (prompt) => {
-        set({ customSystemPrompt: prompt });
-        void updateSettings({
-          language: get().language,
-          output_language: get().outputLanguage,
-          theme: get().theme,
-          feature_configs: get().featureConfigs,
-          custom_system_prompt: prompt || null,
-        });
-      },
-      setWikiResearchEnabled: (enabled) => {
-        set({ wikiResearchEnabled: enabled });
-      },
-
       setFeatureConfig: (feature, config) => {
         set((state) => ({
           featureConfigs: {
@@ -314,7 +279,6 @@ export const useSettingsStore = create<SettingsState>()(
           output_language: get().outputLanguage,
           theme: get().theme,
           feature_configs: get().featureConfigs,
-          custom_system_prompt: get().customSystemPrompt ?? null,
         });
       },
 
@@ -353,15 +317,12 @@ export const useSettingsStore = create<SettingsState>()(
         const language = linked ?? (neverSaved ? get().language : isAppLanguage(data.language) ? data.language : 'en');
         const outputLanguage = neverSaved ? get().outputLanguage : isAppLanguage(data.output_language) ? data.output_language : 'en';
         const theme = neverSaved ? get().theme : (data.theme as 'light' | 'dark' | 'system') || 'light';
-        const customSystemPrompt = data.custom_system_prompt || undefined;
         await applyAppLanguage(language);
         set({
           language,
           outputLanguage,
           theme,
           featureConfigs: mergedConfigs,
-          customSystemPrompt,
-          wikiResearchEnabled: get().wikiResearchEnabled,
         });
         if (neverSaved) {
           await updateSettings({
@@ -369,7 +330,6 @@ export const useSettingsStore = create<SettingsState>()(
             output_language: outputLanguage,
             theme,
             feature_configs: mergedConfigs,
-            custom_system_prompt: customSystemPrompt ?? null,
           });
         } else if (configsNeedMigration && get().featureConfigs === mergedConfigs) {
           await persistMigratedFeatureConfigs(
@@ -390,9 +350,7 @@ export const useSettingsStore = create<SettingsState>()(
           language,
           outputLanguage: 'en',
           theme: 'light',
-          customSystemPrompt: undefined,
           featureConfigs: getDefaultFeatureConfigs(),
-          wikiResearchEnabled: false,
         });
         void applyAppLanguage(language);
       },
@@ -400,31 +358,18 @@ export const useSettingsStore = create<SettingsState>()(
         if (get().ownerUserId === userId) return;
         set({
           ownerUserId: userId,
-          customSystemPrompt: undefined,
           featureConfigs: getDefaultFeatureConfigs(),
-          wikiResearchEnabled: false,
         });
       },
     }),
     {
       name: 'debate-trainer-settings',
-      version: 2,
-      merge: mergePersistedSettingsState,
-      migrate: (persistedState: unknown, version) => {
-        const saved = asRecord(persistedState);
-        if (!saved) return persistedState;
-        const featureConfigs = normalizeFeatureConfigs(saved.featureConfigs);
-        if (version < 2) {
-          for (const config of Object.values(featureConfigs)) {
-            if (config.model === 'z-ai/glm-5.3-flash') config.model = DEFAULT_MODEL;
-          }
-        }
-        return {
-          ...saved,
-          language: isAppLanguage(saved.language) ? saved.language : 'en',
-          outputLanguage: isAppLanguage(saved.outputLanguage) ? saved.outputLanguage : 'en',
-          featureConfigs,
-        };
+      // v3 drops a system prompt and a wiki research switch the app no longer has. Left
+      // in, they would be saved again and stay after another account signs in.
+      version: 3,
+      migrate: (persistedState) => {
+        const { customSystemPrompt, wikiResearchEnabled, ...saved } = asRecord(persistedState) ?? {};
+        return saved;
       },
       onRehydrateStorage: () => (state) => {
         if (!state) return;
@@ -432,7 +377,6 @@ export const useSettingsStore = create<SettingsState>()(
         if (!isAppLanguage(state.language)) state.language = 'en';
         if (!isAppLanguage(state.outputLanguage)) state.outputLanguage = 'en';
         if (!state.theme) state.theme = 'light';
-        if (typeof state.wikiResearchEnabled !== 'boolean') state.wikiResearchEnabled = false;
         void applyAppLanguage(state.language);
       },
     }

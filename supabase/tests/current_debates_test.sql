@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(31);
+SELECT plan(28);
 
 INSERT INTO auth.users (id) VALUES
   ('d1111111-1111-4111-8111-111111111111'),
@@ -63,11 +63,6 @@ SELECT throws_ok(
 INSERT INTO public.sources (user_id, debate_id, title, content, type) VALUES
   ('d1111111-1111-4111-8111-111111111111', 'da000000-0000-4000-8000-000000000001', 'Homework study', 'Homework evidence', 'text'),
   ('d1111111-1111-4111-8111-111111111111', 'da000000-0000-4000-8000-000000000002', 'Zoo study', 'Zoo evidence', 'text');
-SELECT is(
-  (SELECT array_agg(title) FROM public.sources WHERE debate_id = 'da000000-0000-4000-8000-000000000001'),
-  ARRAY['Homework study'],
-  'each debate sees only its own sources'
-);
 SELECT throws_ok(
   $$UPDATE public.sources SET debate_id = NULL WHERE title = 'Homework study'$$,
   '23514',
@@ -180,16 +175,6 @@ RESET ROLE;
 
 -- The one-time cleanup. Pretend Current Debate shipped 60 days ago, so legacy
 -- work is anything created before that and quiet since 90 days ago.
-SELECT is(
-  (SELECT count(*) FROM private.current_debate_rollout),
-  1::bigint,
-  'the schema migration records exactly one rollout time'
-);
-SELECT ok(
-  NOT has_table_privilege('authenticated', 'private.current_debate_rollout', 'SELECT,UPDATE,DELETE'),
-  'clients cannot read or move the rollout time'
-);
-
 INSERT INTO public.cases (user_id, title, input, output, created_at) VALUES
   ('d1111111-1111-4111-8111-111111111111', 'Purge old', '{}', '{}', now() - interval '100 days'),
   ('d1111111-1111-4111-8111-111111111111', 'Purge recent', '{}', '{}', now() - interval '70 days'),

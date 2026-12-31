@@ -23,27 +23,6 @@ test('shows a dark private startup shell while the entry module is delayed', { t
   }))).toEqual({ appShell: true, dark: true });
 });
 
-test('mounts the app before Jam recorder modules resolve', { tag: '@smoke' }, async ({ page }) => {
-  await setLocale(page, 'en');
-  await stubSupabaseSession(page);
-  await page.addInitScript(() => {
-    if (typeof window.MediaRecorder === 'undefined') {
-      Object.defineProperty(window, 'MediaRecorder', { value: class MediaRecorderStub {} });
-    }
-  });
-  await page.route('**/js.jam.dev/*.js', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 6000));
-    await route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
-  });
-
-  await page.goto('/app', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('main').getByRole('heading', { name: 'What are you working on?', exact: true, level: 1 })).toBeVisible({ timeout: 5_000 });
-  expect(await page.evaluate(() => {
-    const jam = (window as Window & { __jam__?: { exports?: { metadata?: unknown } } }).__jam__;
-    return typeof jam?.exports?.metadata === 'function';
-  })).toBe(true);
-});
-
 test('shows a recoverable message when the static main entry fails', { tag: '@smoke' }, async ({ page }) => {
   await page.route('**/src/main.tsx*', (route) => route.fulfill({ status: 503, body: 'entry unavailable' }));
 

@@ -6,6 +6,8 @@ import type { TFunction } from 'i18next';
 export interface DraftBlock {
   /** A bold first line, such as a contention's claim. */
   heading?: string;
+  /** Both debaters' scores out of 25, shown beside the heading. */
+  scores?: { user: number; ai: number };
   label?: string;
   text?: string;
   items?: string[];
@@ -150,7 +152,7 @@ export function brainstormDraftSections(draft: Draft, t: TFunction): DraftSectio
         ...list(bucket.ideas).flatMap(ideaBlocks),
       ]);
     }),
-    ...section('topFive', t('brainstormResults.argMap'), list(draft.topFive).flatMap((value) => {
+    ...section('topFive', t('brainstormResults.top5'), list(draft.topFive).flatMap((value) => {
       const entry = record(value);
       return [...ideaBlocks(entry.idea), ...block(undefined, entry.whyTop)];
     })),
@@ -198,18 +200,39 @@ export function crossfireDebriefDraftSections(draft: Draft, t: TFunction): Draft
   ];
 }
 
+/** A category's scores, once the feedback after them has begun: until then the last digit may be missing. */
+function categoryScores(category: Draft): DraftBlock['scores'] {
+  const { userScore, aiScore } = category;
+  return typeof userScore === 'number' && typeof aiScore === 'number' && text(category.feedback)
+    ? { user: userScore, ai: aiScore }
+    : undefined;
+}
+
+/**
+ * Both totals, once all four categories are scored. The server replaces the
+ * judge's own totals with this sum, so the judge's early ones are not shown.
+ */
+export function sparringDraftTotals(draft: Draft): { user: number; ai: number; winner: 'user' | 'ai' | 'tie' } | undefined {
+  const scores = list(record(draft.scorecard).categories).map((value) => categoryScores(record(value)));
+  if (scores.length !== 4 || scores.includes(undefined)) return undefined;
+  const user = scores.reduce((total, score) => total + score!.user, 0);
+  const ai = scores.reduce((total, score) => total + score!.ai, 0);
+  return { user, ai, winner: user === ai ? 'tie' : user > ai ? 'user' : 'ai' };
+}
+
 export function sparringScoreDraftSections(draft: Draft, t: TFunction): DraftSection[] {
   const scorecard = record(draft.scorecard);
   return [
-    ...section('overall', t('sparring.scorecard.overallFeedback', 'Overall feedback'), block(undefined, scorecard.overallFeedback)),
     ...section('categories', t('sparring.scorecard.categoryNotes', 'Category notes'), list(scorecard.categories).flatMap((value) => {
       const category = record(value);
       const name = text(category.name);
       return [
-        ...heading(name ? t(`sparring.category.${name}`, name) : undefined),
+        ...(name ? [{ heading: t(`sparring.category.${name}`, name), scores: categoryScores(category) }] : []),
         ...block(undefined, category.feedback),
       ];
     })),
+    // In the order the judge writes, so nothing lands above what the student is reading.
+    ...section('overall', t('sparring.scorecard.overallFeedback', 'Overall feedback'), block(undefined, scorecard.overallFeedback)),
     ...section('keyMoments', t('sparring.scorecard.keyMoments', 'Key moments'), itemsBlock(undefined, scorecard.keyMoments ?? draft.keyMoments)),
     ...section('workOnNext', t('sparring.scorecard.workOnNext', 'Work on next'), itemsBlock(undefined, scorecard.improvementAreas ?? draft.improvementAreas)),
     ...section('verdict', t('sparring.scorecard.verdict', "Judge's verdict"), block(undefined, scorecard.verdict ?? draft.verdict)),

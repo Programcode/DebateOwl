@@ -1,7 +1,7 @@
 import type { Page, Response } from "@playwright/test";
-import { AI_TIMEOUT, expect, expectStreamed, fake, readAIResponse, startDebate, test } from "./fixtures";
+import { admin, AI_TIMEOUT, expect, expectStreamed, fake, LIVE, providerCalls, readAIResponse, startDebate, test } from "./fixtures";
 
-// Feature map: features/live-generation.md.
+// Feature map: features/README.md#ai-tools-and-live-generation.
 const motion = "This House would make public transport free at the point of use";
 
 /** The next `ai` request for a feature, with the body the page sent. */
@@ -60,53 +60,36 @@ test("live-generate: a case fills in section by section while the model writes i
   await expectStreamed(["generate"]);
 });
 
-test("live-cancel: Cancel stops a live run and leaves no draft or result", async ({ signedIn: page, evidence }) => {
+test("live-planned: without Pro, one Sonnet call plans the case and four Haiku calls write it", async ({ signedIn: page, user, evidence }) => {
+  // Demo sign-in grants Pro, whose default model writes the case in one call.
+  const { error } = await admin.from("user_settings").update({
+    subscription_tier: "trial",
+    trial_ends_at: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+    grace_period_ends_at: null,
+    daily_limit_override: null,
+    feature_configs: {},
+  }).eq("user_id", await user.userId());
+  if (error) throw error;
+  await fake.streamDelay(80);
   await startDebate(page, motion);
   await page.goto("/app/generate");
+  await expect(page.getByRole("combobox", { name: "Select AI model for generate" })).toContainText("Claude Haiku 5.5");
+  const request = aiRequest(page, "generate");
   await page.getByRole("button", { name: "Generate debate case" }).click();
+
   const draft = page.getByTestId("live-draft");
-  await expect(draft).toBeVisible({ timeout: AI_TIMEOUT });
-  await draft.getByRole("button", { name: "Cancel" }).click();
-  await expect(draft).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Your case will appear here" })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await evidence.shot("01-canceled");
-});
+  await expect(draft.getByRole("region", { name: "Opening" })).toBeVisible({ timeout: AI_TIMEOUT });
+  await evidence.shot("01-writing-live");
 
-test("live-tools: Attack, Brainstorm, Factoids, and cited Ask stream their answers", async ({ signedIn: page, evidence }) => {
-  await startDebate(page, motion);
-
-  await page.goto("/app/attack");
-  await page.getByLabel("Your argument *").fill("Free transit raises ridership, so it always pays for itself.");
-  let request = aiRequest(page, "attack");
-  await page.getByRole("button", { name: "Find weaknesses" }).click();
-  await expectLiveStream(await request);
-  await evidence.shot("01-attack");
-
-  await page.goto("/app/brainstorm");
-  request = aiRequest(page, "brainstorm");
-  await page.getByRole("button", { name: "Start brainstorming" }).click();
-  await expectLiveStream(await request);
-  await evidence.shot("02-brainstorm");
-
-  await page.goto("/app/factoids");
-  await page.getByLabel("Statement *").fill("Free fares increase public transport ridership.");
-  request = aiRequest(page, "factoids");
-  await page.getByRole("button", { name: "Find factoids" }).click();
-  await expectLiveStream(await request);
-  await evidence.shot("03-factoids");
-
-  await page.goto("/app/ask");
-  await page.getByRole("button", { name: "Options" }).click();
-  await page.locator("#citation-mode").click();
-  await page.keyboard.press("Escape");
-  await page.getByPlaceholder("Ask your debate coach…").fill("How should I weigh access against cost?");
-  request = aiRequest(page, "ask");
-  await page.getByRole("button", { name: "Send message" }).click();
   const { body } = await expectLiveStream(await request);
-  const answer = (body.output as { response: string }).response;
-  await expect(page.getByText(answer.slice(0, 30)).first()).toBeVisible();
-  await evidence.shot("04-ask-cited");
-
-  await expectStreamed(["attack", "brainstorm", "factoids", "ask"]);
+  const output = body.output as { caseStructure: { thesis: string }; contentions: Array<{ id: string }>; counters: unknown[] };
+  expect(output.contentions.map(({ id }) => id)).toEqual(["1", "2", "3"]);
+  expect(output.counters.length).toBeGreaterThan(2);
+  await expect(draft).toHaveCount(0);
+  await expect(page.getByText(output.caseStructure.thesis).first()).toBeVisible();
+  await evidence.shot("02-finished-case");
+  if (!LIVE) {
+    const models = (await providerCalls()).filter((call) => call.feature === "generate").map((call) => call.model).sort();
+    expect(models).toEqual([...Array<string>(4).fill("anthropic/claude-haiku-5.5"), "anthropic/claude-sonnet-5.5"]);
+  }
 });

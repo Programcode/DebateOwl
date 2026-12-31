@@ -37,7 +37,7 @@ export function isAllowedOrigin(origin: string): boolean {
       .split(",").some((allowed) => allowed.trim() === origin));
 }
 
-export type CorsMethods = "POST, OPTIONS" | "GET, POST, OPTIONS" | "POST, GET, OPTIONS";
+export type CorsMethods = "POST, OPTIONS" | "GET, POST, OPTIONS";
 
 /**
  * Matches the exact hostname and requires http:, rather than a string prefix.
@@ -59,24 +59,18 @@ export function isDevOrigin(origin: string): boolean {
   );
 }
 
-export interface CorsOptions {
-  /** Allow any localhost/127.0.0.1/192.168.x.x origin, for on-device testing. */
-  allowDevOrigins?: boolean;
-  methods?: CorsMethods;
-}
-
 export function getCorsHeaders(
   origin: string | null,
-  { allowDevOrigins = false, methods = "POST, OPTIONS" }: CorsOptions = {},
+  { methods = "POST, OPTIONS" }: { methods?: CorsMethods } = {},
 ): Record<string, string> {
-  const permitted = Boolean(origin) && (
-    isAllowedOrigin(origin as string) ||
-    (allowDevOrigins && isDevOrigin(origin as string))
-  );
+  const permitted = origin !== null && isAllowedOrigin(origin);
   return {
     "Vary": "Origin",
-    "Access-Control-Allow-Origin": permitted ? origin as string : ALLOWED_ORIGINS[0],
+    "Access-Control-Allow-Origin": permitted ? origin : ALLOWED_ORIGINS[0],
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": methods,
+    // Without this a browser asks again before nearly every call, 110-250 ms
+    // each. An hour, as Supabase's own REST API allows.
+    "Access-Control-Max-Age": "3600",
   };
 }

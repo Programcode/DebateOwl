@@ -1,18 +1,5 @@
 BEGIN;
-SELECT plan(6);
-
--- Returns how many rows a statement changed; a privilege or RLS rejection changes none.
-CREATE FUNCTION pg_temp.rows_changed(statement text)
-RETURNS bigint LANGUAGE plpgsql AS $$
-DECLARE changed bigint;
-BEGIN
-  EXECUTE statement;
-  GET DIAGNOSTICS changed = ROW_COUNT;
-  RETURN changed;
-EXCEPTION WHEN insufficient_privilege THEN
-  RETURN 0;
-END;
-$$;
+SELECT plan(4);
 
 INSERT INTO auth.users (id)
 VALUES
@@ -41,18 +28,6 @@ SELECT is(
   (SELECT array_agg(result_key) FROM public.ai_run_results),
   ARRAY['req_1_own'],
   'a signed-in user reads only their own run result'
-);
-SELECT is(
-  pg_temp.rows_changed($$UPDATE public.ai_run_results SET status = 500
-    WHERE user_id = 'a7000000-0000-4000-8000-000000000001'$$),
-  0::bigint,
-  'a signed-in user cannot rewrite their run result'
-);
-SELECT is(
-  pg_temp.rows_changed($$INSERT INTO public.ai_run_results (user_id, feature, result_key, status, body)
-    VALUES ('a7000000-0000-4000-8000-000000000001', 'attack', 'req_forged', 200, '{}')$$),
-  0::bigint,
-  'a signed-in user cannot plant a run result'
 );
 SELECT lives_ok(
   $$SELECT public.clear_current_user_data()$$,

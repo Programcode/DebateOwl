@@ -22,11 +22,9 @@ interface ModelSelectorProps {
   showLabel?: boolean;
 }
 
-// Every catalog model routes through OpenRouter, so the provider fan-out that
-// used to wrap this collapses to one tag.
 const allModels = [
-  ...AUTO_MODEL_SELECTIONS.map((model) => ({ ...model, provider: PROVIDER_ID, providerName: 'OpenRouter', isAuto: true })),
-  ...AVAILABLE_MODELS.map((model) => ({ ...model, provider: PROVIDER_ID, providerName: 'OpenRouter', isAuto: false })),
+  ...AUTO_MODEL_SELECTIONS.map((model) => ({ ...model, isAuto: true })),
+  ...AVAILABLE_MODELS.map((model) => ({ ...model, isAuto: false })),
 ];
 
 const reasoningOptions: { value: ReasoningEffort; labelKey: string; fallback: string }[] = [
@@ -38,18 +36,16 @@ const reasoningOptions: { value: ReasoningEffort; labelKey: string; fallback: st
 export function ModelSelector({ feature, className, showLabel = false }: ModelSelectorProps) {
   const { t } = useTranslation();
   const { featureConfigs, setFeatureConfig } = useSettingsStore();
-  const { isPro, loading: subscriptionLoading } = useSubscription();
+  const { isPro } = useSubscription();
   const config = featureConfigs?.[feature];
   const selectedModel = allModels.find((model) => model.id === config?.model);
   const currentModel = selectedModel?.id ?? DEFAULT_MODEL;
   const automatic = isAutoModelSelection(currentModel);
   const shownModel = allModels.find((model) => model.id === currentModel) ?? allModels[0];
   const autoDescription = (id: string) => id === 'auto-fast'
-    ? t('modelSelector.autoFastDescription', 'Fast routing, usually GLM')
-    : t('modelSelector.autoProDescription', 'Routes among the strongest models');
-  const currentReasoning = !automatic && (isPro || subscriptionLoading) && config?.reasoningEffort && isReasoningEffort(config.reasoningEffort)
-    ? config.reasoningEffort
-    : 'low';
+    ? t('modelSelector.autoFastDescription')
+    : t('modelSelector.autoProDescription');
+  const currentReasoning = isReasoningEffort(config?.reasoningEffort) ? config.reasoningEffort : 'low';
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -99,34 +95,30 @@ export function ModelSelector({ feature, className, showLabel = false }: ModelSe
       {shownModel.isAuto && (
         <p data-testid="model-auto-description" className="text-xs leading-5 text-muted-foreground">{autoDescription(shownModel.id)}</p>
       )}
-      <div className="space-y-2">
-        <Label className="text-sm font-medium">
-          {t('modelSelector.reasoning', 'Reasoning')}
-        </Label>
-        <Select
-          value={currentReasoning}
-          disabled={!isPro || automatic}
-          onValueChange={(value) => {
-            if (!isPro || automatic || !isReasoningEffort(value)) return;
-            setFeatureConfig(feature, { reasoningEffort: value });
-          }}
-        >
-          {/* Locked, not broken: the dimmed field keeps its value readable (4.5:1) instead of fading to 50%. */}
-          <SelectTrigger
-            className="h-10 w-full text-sm disabled:bg-muted/50 disabled:text-muted-foreground disabled:opacity-100"
-            aria-label={t('modelSelector.reasoning', 'Reasoning')}
+      {isPro && !automatic && (
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">
+            {t('modelSelector.reasoning', 'Reasoning')}
+          </Label>
+          <Select
+            value={currentReasoning}
+            onValueChange={(value) => {
+              if (isReasoningEffort(value)) setFeatureConfig(feature, { reasoningEffort: value });
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {reasoningOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value} className="text-xs">
-                {t(option.labelKey, option.fallback)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+            <SelectTrigger className="h-10 w-full text-sm" aria-label={t('modelSelector.reasoning', 'Reasoning')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {reasoningOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value} className="text-xs">
+                  {t(option.labelKey, option.fallback)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
     </div>
   );
 }

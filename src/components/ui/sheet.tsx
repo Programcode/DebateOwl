@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Drawer } from "vaul";
 
 import { cn } from "@/lib/utils";
+import { useReturnFocus } from "./use-return-focus";
 
 // On phones a side sheet becomes a bottom sheet you can drag down to dismiss (Vaul:
 // velocity-based dismissal and rubber-banding); wider screens keep the side sheet.
@@ -29,10 +30,6 @@ const Sheet = ({ children, ...props }: React.ComponentProps<typeof SheetPrimitiv
   );
 };
 
-const SheetTrigger = SheetPrimitive.Trigger;
-
-const SheetClose = SheetPrimitive.Close;
-
 const SheetPortal = SheetPrimitive.Portal;
 
 const SheetOverlay = React.forwardRef<
@@ -55,9 +52,6 @@ const sheetVariants = cva(
   {
     variants: {
       side: {
-        top: "inset-x-0 top-0 rounded-b-xl border-b-2 data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
-        bottom:
-          "inset-x-0 bottom-0 rounded-t-xl border-t-2 pb-[calc(1.5rem+var(--native-safe-bottom,0px))] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
         left: "inset-y-0 left-0 h-full w-3/4 rounded-r-xl border-r-2 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
         right:
           "inset-y-0 right-0 h-full w-3/4 rounded-l-xl border-l-2 data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
@@ -77,6 +71,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
   ({ side = "right", className, children, ...props }, ref) => {
     const { t } = useTranslation();
     const drawer = React.useContext(SheetDrawerContext);
+    const focus = useReturnFocus(props);
     const close = (
       <SheetPrimitive.Close className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-90 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1">
         <X className="h-5 w-5" strokeWidth={2.5} />
@@ -97,6 +92,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
               "inset-x-0 w-full max-w-none pb-(--native-safe-bottom,0px)",
             )}
             {...props}
+            {...focus}
           >
             <div aria-hidden="true" className="mx-auto mb-1 mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-ink-300 dark:bg-ink-600" />
             {children}
@@ -109,7 +105,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
     return (
     <SheetPortal>
       <SheetOverlay />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} {...focus}>
         {children}
         {close}
       </SheetPrimitive.Content>
@@ -145,15 +141,4 @@ const SheetDescription = React.forwardRef<
 ));
 SheetDescription.displayName = SheetPrimitive.Description.displayName;
 
-export {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetOverlay,
-  SheetPortal,
-  SheetTitle,
-  SheetTrigger,
-};
+export { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle };

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Settings, Lock, Trash2, Crown, Shield, Download, UserX } from 'lucide-react';
+import { Lock, Trash2, Crown, Shield, Download, UserX } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -21,7 +21,6 @@ import { useDebateStore } from '@/lib/stores/debate-store';
 import { useSparringStore } from '@/lib/stores/sparring-store';
 import { useAuth } from '@/lib/supabase/AuthProvider';
 import { supabase } from '@/lib/supabase/client';
-import { getActiveEnv } from '@/lib/supabase/env';
 import { useToast } from '@/hooks/use-toast';
 import { useSubscription } from '@/hooks/use-subscription';
 import { useExternalRedirectPending } from '@/hooks/use-external-redirect-pending';
@@ -30,7 +29,6 @@ import { deleteAccount, downloadAccountData } from '@/lib/account';
 import { PricingModal } from '@/components/features/subscription/PricingModal';
 import { SubscriptionStatus } from '@/components/features/subscription/SubscriptionStatus';
 import { DailyUsage } from '@/components/features/subscription/DailyUsage';
-import { EnvironmentSwitcher } from '@/components/features/settings/EnvironmentSwitcher';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -85,8 +83,7 @@ export default function SettingsPage() {
   const checkoutSettled = useRef(false);
   const [checkoutPoll, setCheckoutPoll] = useState(0);
   const confirmingCheckout = checkout === 'success'
-    && subscription.tier !== 'pro'
-    && subscription.tier !== 'legacy_free';
+    && subscription.tier !== 'pro';
 
   useEffect(() => {
     const elapsed = checkoutStarted.current === null ? 0 : Date.now() - checkoutStarted.current;
@@ -176,7 +173,7 @@ export default function SettingsPage() {
     } catch (error) {
       toast({
         title: t('settings.downloadDataFailed'),
-        description: error instanceof Error ? error.message : undefined,
+        description: t('aiErrors.unexpected'),
         variant: 'destructive',
       });
     } finally {
@@ -193,7 +190,7 @@ export default function SettingsPage() {
       setDeletingAccount(false);
       toast({
         title: t('settings.deleteAccountFailed'),
-        description: error instanceof Error ? error.message : undefined,
+        description: t('aiErrors.unexpected'),
         variant: 'destructive',
       });
       return;
@@ -241,8 +238,8 @@ export default function SettingsPage() {
 
   return (
     <div className="container py-8 px-4">
-      <div className="max-w-4xl mx-auto">
-        <PageHeader className="mb-8" icon={<Settings />} title={t('settings.title')} />
+      <div className="max-w-6xl mx-auto">
+        <PageHeader title={t('settings.title')} />
 
         {/* Subscription Status */}
         <Card id="subscription" data-testid="subscription-card" className="mb-8 scroll-mt-20 border-primary/20">
@@ -398,7 +395,6 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         )}
-        {(isAdmin || getActiveEnv() === 'staging') && <EnvironmentSwitcher />}
 
         {/* Danger Zone */}
         <Card className="border-destructive/20 bg-destructive/5 mt-8">

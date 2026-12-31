@@ -1,5 +1,5 @@
 // src/pages/AttackPage.tsx
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { History, Swords } from 'lucide-react';
 import { useSessionStore } from '@/lib/stores/session-store';
@@ -10,7 +10,8 @@ import { AttackResults } from '@/components/features/attack/AttackResults';
 import { attackCase, type DiscoveredSource } from '@/lib/ai/client';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
 import { DailyUsage, SubscriptionErrorModals } from '@/components/features/subscription';
-import type { AttackInput } from '@/lib/ai/schemas/attack';
+import type { AttackInput, AttackOutput } from '@/lib/ai/schemas/attack';
+import { useSaveResult } from '@/components/features/tools/result-actions';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -21,30 +22,25 @@ import { attackDiscussPrompt, openDiscussion } from '@/components/features/tools
 import { prefillFromAttack } from '@/lib/crossfire/prefill';
 import { WorkspaceToolScope, useWorkspaceToolScope } from '@/components/features/workspace/WorkspaceToolScope';
 import { workspaceRouteState } from '@/lib/workspace/tool-context';
-import { recordInDebate } from '@/lib/debate/record';
+import { publishResult } from '@/lib/debate/record';
 import { CurrentDebateStrip } from '@/components/features/debate/CurrentDebateStrip';
-import { activeDebateId } from '@/lib/stores/debate-store';
+import { activeDebateId, useDebateStore } from '@/lib/stores/debate-store';
+
+const critiqueTitle = (critique: AttackOutput, text: string) => (critique.overallAssessment?.summary || text || 'Attack').slice(0, 80);
 
 export default function AttackPage() {
   const workspace = useWorkspaceToolScope('attack');
-  const { attackResult, attackLoading, attackForm, setAttackResult, setAttackLoading, recordResult } = useSessionStore(useShallow((state) => ({
+  const { attackResult, attackLoading, attackForm, showResult, setAttackLoading } = useSessionStore(useShallow((state) => ({
     attackResult: state.attackResult,
     attackLoading: state.attackLoading,
     attackForm: state.attackForm,
-    setAttackResult: state.setAttackResult,
+    showResult: state.showResult,
     setAttackLoading: state.setAttackLoading,
-    recordResult: state.recordResult,
   })));
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('attack');
   const run = useToolRun('attack');
-  const results = useRevealResults();
-  // On phones the answer sits below the form; bring it into view once the model starts writing.
-  const drafting = Boolean(run.liveState.draft);
-  const revealResults = results.reveal;
-  useEffect(() => {
-    if (drafting) revealResults();
-  }, [drafting, revealResults]);
+  const results = useRevealResults(Boolean(run.liveState.sources?.length || run.liveState.draft));
   const lastInput = useRef<AttackInput | null>(null);
   const navigate = useNavigate();
   const subError = useSubscriptionError('attack');
@@ -56,27 +52,27 @@ export default function AttackPage() {
   // The critique that a later run, for different text, failed or was refused to replace.
   const [staleCritique, setStaleCritique] = useState<object | null>(null);
   // Only that exact critique is labelled; one reopened from History is not.
+  const motion = useDebateStore((state) => state.oneOff ? undefined : state.debates.find((debate) => debate.id === state.currentDebateId)?.motion);
+  const { saved, saving, save } = useSaveResult('attack', () => attackResult && { input: {}, output: attackResult });
   const critiqueIsStale = staleCritique !== null && staleCritique === attackResult;
 
   const handleSubmit = async (data: AttackInput) => {
     lastInput.current = data;
-    const signal = run.start();
-    setAttackLoading(true);
     // Attack critiques pasted text, not a motion, so it follows the Current Debate directly.
     const debateId = workspace.context ? null : activeDebateId();
+    const signal = run.start();
+    setAttackLoading(true);
     try {
       const { result, discoveredSources } = await attackCase(data, config, workspace.context ?? undefined, workspace.context ? undefined : debateId, signal, run.live());
       // A canceled request can still resolve (its last step ignores the signal); never publish it.
       if (signal.aborted) return;
-      setDiscoveredSources(discoveredSources);
-      setAttackResult(result);
-      critiquedText.current = data.caseText;
-      setStaleCritique(null);
+      await publishResult('attack', { title: critiqueTitle(result, data.caseText), input: data, output: result, debateId, side: debateId ? 'neutral' : null }, workspace.context ? undefined : debateId, () => {
+        setDiscoveredSources(discoveredSources);
+        showResult('attack', result, { debateId, side: debateId ? 'neutral' : null });
+        critiquedText.current = data.caseText;
+        setStaleCritique(null);
+      });
       await workspace.attach(data, result);
-      if (debateId) {
-        const title = result.overallAssessment?.summary?.slice(0, 80) || data.caseText.slice(0, 80);
-        await recordInDebate(() => recordResult('attack', { title, input: data, output: result, debateId, side: 'neutral' }));
-      }
       results.reveal();
     } catch (error) {
       const shown = useSessionStore.getState().attackResult;
@@ -119,7 +115,7 @@ export default function AttackPage() {
           </div>
 
           {/* Results */}
-          <div ref={results.ref} className="scroll-mt-24">
+          <div ref={results.ref} className="scroll-mt-24 wrap-anywhere max-md:scroll-mt-32">
             {run.error && (
               <ToolRunErrorPanel
                 error={run.error}
@@ -142,8 +138,12 @@ export default function AttackPage() {
                 )}
                 <AttackResults
                   result={attackResult}
+                  motion={motion}
                   discoveredSources={discoveredSources}
                   onDiscuss={handleDiscuss}
+                  onSave={() => void save(critiqueTitle(attackResult, attackForm?.caseText ?? ''))}
+                  saved={saved}
+                  saving={saving}
                   onPracticeCrossfire={handlePracticeCrossfire}
                 />
               </div>

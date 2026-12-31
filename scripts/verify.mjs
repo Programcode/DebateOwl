@@ -17,7 +17,7 @@ import { join } from "node:path";
 const LOG_DIR = ".verify/npm-verify";
 const TAIL_LINES = 40;
 
-const port = execFileSync("bash", [".superset/e2e-port.sh"], { encoding: "utf8" }).trim();
+const port = execFileSync("bash", ["scripts/dev/e2e-port.sh"], { encoding: "utf8" }).trim();
 const smokeEnv = { CI: "1", PORT: port, PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${port}` };
 
 const LANES = [
@@ -25,14 +25,14 @@ const LANES = [
     { name: "docs", command: "npm run docs:check" },
     { name: "jargon", command: "npm run seo:jargon" },
     { name: "lint", command: "npm run lint" },
-    { name: "build", command: "bash .superset/heavy.sh npm run build" },
+    { name: "build", command: "bash scripts/dev/heavy.sh npm run build" },
     { name: "sw-offline", command: "npm run test:sw" },
   ],
   [
     { name: "typecheck", command: "npm run typecheck" },
     { name: "guards", command: "npm test" },
     { name: "edge", command: "npm run test:edge" },
-    { name: "smoke", command: "npm run test:e2e:smoke", env: smokeEnv },
+    { name: "smoke", command: "python3 scripts/dev/lib/steady-network.py npm run test:e2e:smoke", env: smokeEnv },
   ],
 ];
 

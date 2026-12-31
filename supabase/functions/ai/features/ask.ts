@@ -7,14 +7,14 @@ import {
   ASK_RESEARCH,
   buildResearchContext,
   deepResearch,
-  decideAskSearch,
   exaGetContents,
   getResearchSources,
-  verifyUrl,
+  writeAskSearchQuery,
   type ResearchContext,
   type ResearchSource,
 } from "../../_shared/research.ts";
 import { enforceAskControls } from "../../_shared/control-enforcement.ts";
+import { serverNote } from "../../_shared/server-notes.ts";
 import { boundAskHistory, MAX_ASK_CONTEXT_CHARS } from "../../_shared/prompt-budget.ts";
 import { hasResearch, type FeatureContext } from "./types.ts";
 
@@ -57,8 +57,7 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
   let webSearchContext = "";
   if (shouldUseResearch) {
     ctx.stream?.phase("research");
-    const searchDecision = await decideAskSearch(message, history, researchDeps);
-    askSearchQuery = searchDecision.query || message.slice(0, 240);
+    askSearchQuery = await writeAskSearchQuery(message, history, researchDeps);
     if (askSearchQuery) {
       askResearch = await deepResearch(askSearchQuery, "", researchDeps, ASK_RESEARCH);
       const renderedResearch = hasResearch(askResearch) ? buildResearchContext(askResearch) : "";
@@ -75,6 +74,7 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
     webSearchEnabled,
     prosConsMode,
     argumentMapMode,
+    language: sanitizedInput.language,
     researchAvailable: Boolean(webSearchContext || urlContext),
   };
   const initialBasePrompt = buildAskBasePrompt(askPromptInput);
@@ -97,7 +97,7 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
   const systemPrompt = await buildSystemPromptFor(feature, effectiveResearch);
   const prompt = `${basePrompt}${urlContext}${webSearchContext}`;
   const messages = [...history, { role: "user", content: prompt }];
-  const aiResult = recordMainResult(await callAI(provider, model, systemPrompt, messages, reasoningEffort, "ask", workSignal, ctx.stream));
+  const aiResult = recordMainResult(await callAI(model, systemPrompt, messages, reasoningEffort, "ask", workSignal, ctx.stream));
   const output = cleanGeneratedText(aiResult.output);
 
   if (output && typeof output === "object") {
@@ -108,12 +108,11 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
     };
     const citations = typedOutput.citations;
     if (Array.isArray(citations)) {
-      await Promise.all(citations.map(async (citation) => {
-        const source = typeof citation.source === "string" ? citation.source : "";
-        const url = extractUrls(source)[0];
-        if (!url) return;
-        citation.verified = await verifyUrl(url);
-      }));
+      // Never fetch a citation address the model wrote: it can resolve to a
+      // private service. A cited link stays visible, marked unverified.
+      for (const citation of citations) {
+        if (typeof citation.source === "string" && extractUrls(citation.source).length > 0) citation.verified = false;
+      }
     }
 
     const researchSources = effectiveResearch
@@ -132,7 +131,7 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
     const citationFallbackSources = researchSources.filter((source) => source.qualityLabel !== "weak");
     if (citationMode && citationFallbackSources.length > 0 && (!Array.isArray(typedOutput.citations) || typedOutput.citations.length === 0)) {
       typedOutput.citations = citationFallbackSources.slice(0, 3).map((source) => ({
-        claim: "Research source used for this answer",
+        claim: serverNote("researchSource", sanitizedInput.language),
         source: source.url,
         verified: source.verified,
         note: `${source.title} (${source.qualityLabel} ${source.sourceType})`,
@@ -144,12 +143,12 @@ export async function handleAsk(ctx: FeatureContext): Promise<Response> {
       typedOutput.citations = [];
       typedOutput.uncertainties = [
         ...(Array.isArray(typedOutput.uncertainties) ? typedOutput.uncertainties : []),
-        "Search ran, but the available sources were too weak for citation fallback.",
+        serverNote("weakSources", sanitizedInput.language),
       ];
     }
     // Deterministic control enforcement runs last so fallback citations
     // respect the toggles too, and clarify mode always surfaces its note.
-    enforceAskControls(typedOutput, { mode, citationMode, prosConsMode, argumentMapMode });
+    enforceAskControls(typedOutput, { mode, citationMode, prosConsMode, argumentMapMode }, sanitizedInput.language);
   }
 
   // Log usage and return

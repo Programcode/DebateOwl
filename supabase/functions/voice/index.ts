@@ -8,10 +8,12 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.114.0";
 import { HttpError, requireUser } from "../_shared/auth.ts";
+import { readBoundedBody } from "../_shared/bounded-body.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
 import { ELEVENLABS_PROVIDER, normalizeElevenLabsUsage } from "../_shared/cost.ts";
 import {
   checkUserBanned,
+  consumeDailyQuota,
   getConfiguredDailyLimit,
   getSubscriptionInfo,
   logUsage,
@@ -25,6 +27,10 @@ const DEFAULT_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb";
 // Below the browser's own 30-second wait, so a slow clip ends here with an
 // error the browser acts on rather than being paid for and then discarded.
 const PROVIDER_TIMEOUT_MS = 25_000;
+// One voice in mono. The browser downloads a whole clip before it plays, so
+// 128 kbps would double the wait on a slow connection for detail speech hardly has.
+// ElevenLabs bills by character, whatever the format.
+const OUTPUT_FORMAT = "mp3_44100_64";
 const MAX_REQUEST_BODY_BYTES = 8_000;
 
 // Full-quality v4 for prepared speeches; Turbo for the quick exchanges of
@@ -57,36 +63,10 @@ function errorResponse(status: number, error: string, corsHeaders: Record<string
   return Response.json({ error, ...(code ? { code } : {}) }, { status, headers: corsHeaders });
 }
 
-// The body is read up to the limit and no further, so an oversized request
-// is refused without being held in memory.
-async function readBoundedBody(req: Request): Promise<string | null> {
-  if (Number(req.headers.get("content-length")) > MAX_REQUEST_BODY_BYTES) return null;
-  if (!req.body) return "";
-  const reader = req.body.getReader();
-  const decoder = new TextDecoder();
-  let received = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return text + decoder.decode();
-      received += value.byteLength;
-      if (received > MAX_REQUEST_BODY_BYTES) return null;
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch {
-    return null;
-  } finally {
-    reader.cancel().catch(() => undefined);
-  }
-}
-
 async function readRequest(req: Request): Promise<{ feature: VoiceFeature; text: string; token: string } | null> {
-  const raw = await readBoundedBody(req);
-  if (raw === null) return null;
   let body: unknown;
   try {
-    body = JSON.parse(raw);
+    body = JSON.parse(await readBoundedBody(req, MAX_REQUEST_BODY_BYTES));
   } catch {
     return null;
   }
@@ -141,20 +121,14 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (limit <= 0) return errorResponse(402, "Voice is not included in your current access.", corsHeaders, "voice_limit_reached");
 
     // The same atomic counter as the AI quota, under its own key.
-    const { data: quota, error: quotaError } = await supabase.rpc("consume_daily_quota", {
-      p_user_id: userId,
-      p_limit: limit,
-      p_quota_key: VOICE_QUOTA_KEY,
-    });
-    if (quotaError) throw new Error("Voice quota reservation failed");
-    const quotaRow = Array.isArray(quota) ? quota[0] : quota;
-    if (!quotaRow?.allowed) {
+    const quota = await consumeDailyQuota(userId, VOICE_QUOTA_KEY, limit);
+    if (!quota.allowed) {
       await logUsage(userId, usageFeature, ELEVENLABS_PROVIDER, model, undefined, undefined, "rate_limited", "voice_limit_reached");
       return Response.json({
         error: "You have used today's opponent voice allowance.",
         code: "voice_limit_reached" satisfies VoiceErrorCode,
         limit,
-        current: quotaRow?.current_count ?? limit,
+        current: quota.currentCount,
       }, { status: 402, headers: corsHeaders });
     }
   } catch (error) {
@@ -167,7 +141,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   let providerResponse: Response;
   try {
     providerResponse = await fetch(
-      `${ELEVENLABS_API_URL}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      `${ELEVENLABS_API_URL}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${OUTPUT_FORMAT}`,
       {
         method: "POST",
         headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },

@@ -4,7 +4,7 @@
 # Uses the Supabase CLI's experimental stack engine (the repo-pinned CLI, 2.121 or newer) with
 # the native runtime, so several agents can each run migrations, pgTAP, and
 # real RLS queries at once without sharing ports, containers, or the
-# ~/.superset/debatelab-db.lock that ./.superset/db-gate.sh holds.
+# stack slots that scripts/dev/db-gate.sh takes.
 #
 # The stack cannot serve auth email templates from `content_path`, so the
 # project it starts is an overlay directory: symlinks to this checkout's
@@ -24,7 +24,8 @@
 #   serve ENV_FILE  serve the Edge Functions with ENV_FILE's variables
 #             (runs in the foreground; stop it with Ctrl-C or kill its PID)
 #   stop      stop the stack, keeping its data
-#   destroy   stop the stack and delete its data
+#   destroy   stop the stack and delete its data; the downloaded services
+#             (1.6 GB) stay in ~/.supabase/cache/stack for the next start
 #
 # NAME defaults to the checkout's directory name. Never point this at a
 # hosted project: every command here targets the local stack's DB_URL.
@@ -39,7 +40,7 @@ cmd="${1:-}"
 shift || true
 
 root="$(git rev-parse --show-toplevel)"
-source "$root/.superset/lib/supabase-cli.sh"
+source "$root/scripts/dev/lib/supabase-cli.sh"
 use_pinned_supabase_cli "$root"
 name="${name:-$(basename "$root")}"
 case "$name" in
@@ -72,6 +73,7 @@ db_url() {
 
 case "$cmd" in
   start)
+    require_free_disk
     prepare_overlay
     sb start --runtime native --output-format json > "$dir/stack.json"
     jq -r '.env | to_entries[] | "\(.key)=\(.value)"' "$dir/stack.json" > "$dir/stack.env"
@@ -89,7 +91,7 @@ case "$cmd" in
     ;;
   test)
     sb test db "$@"
-    for script in test-daily-quota test-opus-default-migration test-workspace-invite-concurrency test-workspace-mutation-concurrency; do
+    for script in test-daily-quota test-workspace-invite-concurrency test-workspace-mutation-concurrency; do
       SUPABASE_DB_URL="$(db_url)" bash "$root/scripts/$script.sh"
     done
     ;;
@@ -115,7 +117,7 @@ case "$cmd" in
     rm -rf "$dir"
     ;;
   *)
-    sed -n '2,30p' "$0" >&2
+    sed -n '2,31p' "$0" >&2
     exit 2
     ;;
 esac

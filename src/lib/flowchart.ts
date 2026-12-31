@@ -1,11 +1,15 @@
 // src/lib/flowchart.ts
-import { MarkerType, type Edge, type Node } from 'reactflow';
+import type { Edge, MarkerType, Node } from 'reactflow';
 import type { TFunction } from 'i18next';
 import i18n from '@/i18n';
 import { APP_LANGUAGES, type AppLanguage } from '@/lib/languages';
 import type { GenerateOutput } from '@/lib/ai/schemas/generate';
 import { readCase } from '@debatelab/core/ai/case-view';
 import type { FlowchartData } from '@/lib/stores/session-store';
+
+// The value of MarkerType.ArrowClosed. Generate uses this module too, and importing
+// the enum made it download the whole chart engine.
+const ARROW_CLOSED = 'arrowclosed' as MarkerType.ArrowClosed;
 
 export type NodeType = 'thesis' | 'contention' | 'attack' | 'rebuttal' | 'dropped';
 export type EdgeKind = 'support' | 'attack' | 'rebuttal';
@@ -144,7 +148,7 @@ export function edgeOfKind(kind: EdgeKind, source: string, target: string, t: TF
         label: String(t(EDGE_LABEL_KEYS[kind])),
         data: { kind },
         style: { stroke: style.stroke, strokeWidth: 2, ...(style.dash ? { strokeDasharray: style.dash } : {}) },
-        markerEnd: { type: MarkerType.ArrowClosed },
+        markerEnd: { type: ARROW_CLOSED },
     };
 }
 
@@ -169,6 +173,15 @@ function appNode(id: string, x: number, y: number, type: NodeType, t: TFunction,
 }
 
 /** The blank-start template. */
+/** Whether two charts say the same, whatever React Flow has measured or selected since. */
+export function sameChart(a: FlowchartData, b: FlowchartData): boolean {
+    const content = ({ nodes, edges }: FlowchartData) => JSON.stringify([
+        nodes.map(({ id, position, data }) => [id, position, data]),
+        edges.map(({ id, source, target, data }) => [id, source, target, data]),
+    ]);
+    return content(a) === content(b);
+}
+
 export function starterFlowchart(t: TFunction): FlowchartData {
     const starter = (name: string) => ({ labelKey: `flowchart.starter.${name}Label`, descriptionKey: `flowchart.starter.${name}Desc` });
     return {
@@ -181,11 +194,11 @@ export function starterFlowchart(t: TFunction): FlowchartData {
             appNode('r1', 150, 500, 'rebuttal', t, starter('rebuttal')),
         ],
         edges: [
-            { id: 'e-thesis-c1', source: 'thesis', target: 'c1', markerEnd: { type: MarkerType.ArrowClosed } },
-            { id: 'e-thesis-c2', source: 'thesis', target: 'c2', markerEnd: { type: MarkerType.ArrowClosed } },
-            { id: 'e-thesis-c3', source: 'thesis', target: 'c3', markerEnd: { type: MarkerType.ArrowClosed } },
-            { id: 'e-c1-a1', source: 'c1', target: 'a1', style: { stroke: EDGE_STYLES.attack.stroke }, markerEnd: { type: MarkerType.ArrowClosed } },
-            { id: 'e-a1-r1', source: 'a1', target: 'r1', style: { stroke: EDGE_STYLES.rebuttal.stroke, strokeDasharray: EDGE_STYLES.rebuttal.dash }, markerEnd: { type: MarkerType.ArrowClosed } },
+            { id: 'e-thesis-c1', source: 'thesis', target: 'c1', markerEnd: { type: ARROW_CLOSED } },
+            { id: 'e-thesis-c2', source: 'thesis', target: 'c2', markerEnd: { type: ARROW_CLOSED } },
+            { id: 'e-thesis-c3', source: 'thesis', target: 'c3', markerEnd: { type: ARROW_CLOSED } },
+            { id: 'e-c1-a1', source: 'c1', target: 'a1', style: { stroke: EDGE_STYLES.attack.stroke }, markerEnd: { type: ARROW_CLOSED } },
+            { id: 'e-a1-r1', source: 'a1', target: 'r1', style: { stroke: EDGE_STYLES.rebuttal.stroke, strokeDasharray: EDGE_STYLES.rebuttal.dash }, markerEnd: { type: ARROW_CLOSED } },
         ],
     };
 }
@@ -261,7 +274,7 @@ export function flowchartFromCase(result: GenerateOutput, t: TFunction): Flowcha
             description,
             strength: 'strong',
         }));
-        edges.push({ id: `e-thesis-${id}`, source: 'thesis', target: id, markerEnd: { type: MarkerType.ArrowClosed } });
+        edges.push({ id: `e-thesis-${id}`, source: 'thesis', target: id, markerEnd: { type: ARROW_CLOSED } });
     });
 
     // Older cases listed the opposing arguments; newer ones name each in "If they say…".

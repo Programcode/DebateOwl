@@ -70,9 +70,10 @@ CSS = """
 @font-face{font-family:'Fredoka Variable';font-style:normal;font-display:swap;font-weight:300 700;src:url(/fonts/fredoka-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Nunito Variable';font-style:normal;font-display:swap;font-weight:200 1000;src:url(/fonts/nunito-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Nunito Fallback';src:local('Arial');size-adjust:96.8%;ascent-override:104.4%;descent-override:36.2%;line-gap-override:0%}
+@font-face{font-family:'Fredoka Hungarian';font-display:swap;font-weight:300 700;src:url(/fonts/nunito-800-hungarian.woff2) format('woff2');unicode-range:U+0150-0151,U+0170-0171}
 @font-face{font-family:'Fredoka Fallback';src:local('Arial');size-adjust:94.4%;ascent-override:102.8%;descent-override:25.4%;line-gap-override:0%}
 .goal-page{font-family:'Nunito Variable','Nunito Fallback',ui-rounded,ui-sans-serif,system-ui,sans-serif;font-weight:600}
-.goal-page h1,.goal-page h2,.goal-page h3,.goal-page .btn,.goal-page .brand,.goal-page summary{font-family:'Fredoka Variable','Fredoka Fallback','Nunito Variable',ui-rounded,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
+.goal-page h1,.goal-page h2,.goal-page h3,.goal-page .btn,.goal-page .brand,.goal-page summary{font-family:'Fredoka Variable','Fredoka Hungarian','Fredoka Fallback','Nunito Variable',ui-rounded,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
 .goal-page .direct{max-width:840px;font-size:clamp(1.08rem,1.8vw,1.28rem);margin:0 0 8px;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:20px;background:rgba(19,30,51,.85);padding:20px 24px}
 .disclosure{max-width:840px;color:var(--muted);font-size:.98rem;margin-top:8px}
 .checklist{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}.checklist label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:rgba(255,255,255,.05);cursor:pointer}.checklist input{accent-color:#14B37D;width:1.1rem;height:1.1rem;margin-top:5px;flex:none}
@@ -288,7 +289,8 @@ EXTRA_RELATED = {
         ("/free-vs-paid-ai-debate-tools", "Free vs paid AI debate tools: what you actually get"),
         ("/chatgpt-vs-claude-for-debate", "ChatGPT vs Claude for debate prep"),
         ("/ai-debate-tools-for-teachers", "AI debate tools for teachers"),
-        ("/best-ai-for-public-forum", "Best AI for Public Forum debate"),
+        ("/best-ai-for-public-forum", "Public Forum practice with AI"),
+        ("/best-ai-for-debate-formats", "AI practice by debate format"),
         ("/debateowl-vs-argufight", "DebateOwl vs ArguFight: which debater should pick which"),
         ("/debateowl-vs-mindduel", "DebateOwl vs MindDuel: one motion, two workflows"),
         ("/debateowl-vs-debate-ladder", "DebateOwl vs Debate Ladder"),
@@ -302,6 +304,11 @@ EXTRA_RELATED = {
         ("/debateowl-vs-debatethis", "DebateOwl vs DebateThis: a ladder game or a coach"),
         ("/debateowl-vs-kialo-edu", "DebateOwl vs Kialo Edu: argument maps and round prep in one classroom"),
     ],
+    # Each format guide links the AI tools for its format and the format hub.
+    "lincoln-douglas-debate": [("/best-ai-for-lincoln-douglas", "Lincoln-Douglas practice with AI"), ("/best-ai-for-debate-formats", "AI practice by debate format")],
+    "public-forum-debate": [("/best-ai-for-debate-formats", "AI practice by debate format")],
+    "british-parliamentary-debate": [("/best-ai-for-british-parliamentary", "British Parliamentary practice with AI"), ("/best-ai-for-debate-formats", "AI practice by debate format")],
+    "world-schools-debate": [("/best-ai-for-world-schools-debate", "World Schools practice with AI"), ("/best-ai-for-debate-formats", "AI practice by debate format")],
     "debateowl-vs-debateclub": [("/debateowl-vs-mindduel", "DebateOwl vs MindDuel: one motion, two workflows")],
     "debateowl-vs-windebate": [("/debateowl-vs-argufight", "DebateOwl vs ArguFight: which debater should pick which")],
 }
@@ -924,7 +931,11 @@ COMPARE_LINKS = [
     ("debateowl-vs-debatethis", (f"{PRODUCT} vs DebateThis", "a free ranked debate game or a coach for a set motion: four questions for a new debater choosing where to start, as of November 2026")),
     ("debateowl-vs-kialo-edu", (f"{PRODUCT} vs Kialo Edu", "for the classroom: argument mapping vs case and round prep, and one 50-minute lesson that uses both, as of November 2026")),
     ("free-vs-paid-ai-debate-tools", ("Free vs paid AI debate tools", "what free plans include and what paid AI debate tools cost, checked October 2026")),
-    ("best-ai-for-public-forum", ("Best AI for Public Forum debate", "Public Forum AI tools compared speech by speech, with prices as of October 2026")),
+    ("best-ai-for-public-forum", ("Public Forum practice with AI", "a partner drill for crossfire, summary and final focus")),
+    ("best-ai-for-debate-formats", ("AI practice by debate format", f"pick a practice drill for Lincoln-Douglas, Public Forum, British Parliamentary or World Schools, and see which formats {PRODUCT} can simulate")),
+    ("best-ai-for-lincoln-douglas", ("Lincoln-Douglas practice with AI", "the LD clock, a fairness test and a four-minute rebuttal drill")),
+    ("best-ai-for-british-parliamentary", ("British Parliamentary practice with AI", "an extension drill for four teams, a 15-minute prep routine, and POI timing")),
+    ("best-ai-for-world-schools-debate", ("World Schools practice with AI", "a prepared motion, an impromptu hour rehearsed offline, and a drill that turns six speeches into a four-minute reply")),
     ("ai-debate-tools-for-teachers", ("AI debate tools for teachers", "AI tools for classroom debate by scenario: no-signup timers, AI opponents, class tournaments and graded discussion")),
     ("how-to-prepare-for-a-debate-with-ai", ("How to prepare for a debate with AI", 'a 7-step AI prep plan with a worked R2 example of "If they say X, we answer Y" replies')),
 ]
@@ -951,7 +962,7 @@ def llms_txt():
 
 > {DEFINITION}
 
-{BRAND} runs at {BASE}/. It is a separate product from debatelab.ai. It is not Owl AI (owl.ai), a computer-vision platform for sports. {BRAND} was called {FORMERLY["name"]} ({FORMERLY["host"]}) until {long_date_dmy(FORMERLY["until"])}.
+{BRAND} runs at {BASE}/. It is separate from [DebateAI]({BASE}/about#not-debateai) at debateai.org, debatelab.ai and the sports platform at owl.ai. {BRAND} was called {FORMERLY["name"]} ({FORMERLY["host"]}) until {long_date_dmy(FORMERLY["until"])}.
 
 ## Key facts (as of {FACTS_AS_OF})
 
@@ -965,7 +976,7 @@ def llms_txt():
 - Pricing: {PLAN_FACTS}
 - Trial and free tools: {FREE_PLAN}
 - Free demo: [AI debate partner]({BASE}/ai-debate) has a mini round with no account: one argument, one AI rebuttal with a judge note and one follow-up, up to three rounds a day per network.
-- Pro adds expanded AI prep access, all 10 models (including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini), Active Grounding research and priority support.
+- Pro adds expanded AI prep access, all 9 models (including Claude Opus and Sonnet, GPT-6.1 Sol and Gemini), Active Grounding research and priority support.
 - Privacy: cases, sources, practice rounds and history stay behind sign-in and are not indexed.
 - Listed elsewhere: {", ".join(ORGANIZATION["sameAs"])}
 
@@ -977,6 +988,7 @@ def llms_txt():
 - [Contact]({BASE}/contact): email {SITE["contactEmail"]} for support and feedback, {SITE["privacyEmail"]} for privacy and data requests
 - [Press kit and facts]({BASE}/press): a one-sentence definition, former name, maker, languages, pricing, logo downloads and what {PRODUCT} is not
 {case_example_llms_line()}
+- [Daily debate motion]({BASE}/motion): a daily pick from 30 numbered topics, with arguments for both sides, a question for the group and speech times
 - [Full text]({BASE}/llms-full.txt): this file plus the plain text of the home page, About, Which AI is best for debate?, the press kit and the debate case examples
 - [Sitemap]({BASE}/sitemap.xml): every public page
 

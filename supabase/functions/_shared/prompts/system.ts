@@ -4,11 +4,10 @@
 //   1. PRODUCT_IDENTITY  who the assistant is (includes humanizer rules)
 //   2. feature task      what this feature produces (per-feature schema)
 //   3. OUTPUT RULES      JSON-only contract, single-sourced
-//   4. admin             operator instructions from global_prompts
-//   5. knowledge base    the student's Library sources for this debate
-//   6. current debate    motion, side, settings, instructions, saved results
-//   7. RESEARCH_RULES    citation honesty, present only when research ran
-//   8. student material  untrusted-content rules, last so nothing above
+//   4. knowledge base    the student's Library sources for this debate
+//   5. current debate    motion, side, settings, instructions, saved results
+//   6. RESEARCH_RULES    citation honesty, present only when research ran
+//   7. student material  untrusted-content rules, last so nothing above
 //                        them in student material can countermand them
 
 import {
@@ -17,7 +16,7 @@ import {
   PRODUCT_IDENTITY,
   RESEARCH_RULES,
 } from "./common.ts";
-import { ASK_PROMPT, buildAskUserPrompt } from "./ask.ts";
+import { ASK_PROMPT } from "./ask.ts";
 import { ATTACK_PROMPT, buildAttackUserPrompt } from "./attack.ts";
 import { BRAINSTORM_PROMPT, buildBrainstormUserPrompt } from "./brainstorm.ts";
 import { buildCrossfireUserPrompt, CROSSFIRE_PROMPT } from "./crossfire.ts";
@@ -43,10 +42,10 @@ export const FEATURE_PROMPTS: Record<Feature, string> = {
 
 export interface SystemPromptOptions {
   feature: Feature;
+  /** Replaces the feature's task prompt, for one step of a feature. */
+  task?: string;
   /** Rendered current-date line replacing [DATE_CONTEXT]. */
   dateContext?: string;
-  /** Admin-configured instruction from global_prompts. */
-  globalPrompt?: string | null;
   /** Saved local sources acting as primary knowledge base. */
   sources?: Array<{ title: string; content: string; origin?: string; type: string }>;
   /** The Current Debate material this request may use. */
@@ -59,17 +58,14 @@ export interface SystemPromptOptions {
 
 export function buildSystemPrompt(options: SystemPromptOptions): string {
   if (!FEATURE_PROMPTS[options.feature]) throw new Error(`Unsupported feature: ${options.feature}`);
-  const taskTemplate = options.feature === "sparring"
+  const taskTemplate = options.task ?? (options.feature === "sparring"
     ? sparringTaskPrompt(options.sparringVoice)
-    : FEATURE_PROMPTS[options.feature];
+    : FEATURE_PROMPTS[options.feature]);
   // Always resolve the placeholder so it never reaches the model verbatim.
   const task = taskTemplate.replace("[DATE_CONTEXT]", options.dateContext ?? "").replace(/\n{3,}/g, "\n\n");
 
   const sections: string[] = [PRODUCT_IDENTITY, task, JSON_RULES];
 
-  if (options.globalPrompt) {
-    sections.push(`ADMIN-CONFIGURED INSTRUCTIONS:\n${options.globalPrompt}`);
-  }
   const hasSources = Boolean(options.sources && options.sources.length > 0);
   if (hasSources) sections.push(renderKnowledgeBase(options.sources!));
   if (options.debateContext) sections.push(renderDebateContext(options.debateContext));
@@ -81,7 +77,8 @@ export function buildSystemPrompt(options: SystemPromptOptions): string {
   return sections.join("\n\n");
 }
 
-export function buildUserPrompt(feature: Feature, input: Record<string, unknown>, searchContext: string): string {
+/** Ask is missing here: it builds its prompt with buildAskBasePrompt. */
+export function buildUserPrompt(feature: Exclude<Feature, "ask">, input: Record<string, unknown>, searchContext: string): string {
   switch (feature) {
     case "generate":
       return buildGenerateUserPrompt(input, searchContext);
@@ -95,7 +92,5 @@ export function buildUserPrompt(feature: Feature, input: Record<string, unknown>
       return buildSparringUserPrompt(input);
     case "crossfire":
       return buildCrossfireUserPrompt(input);
-    default:
-      return buildAskUserPrompt(input);
   }
 }

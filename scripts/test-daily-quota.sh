@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 database_url="${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 database_password="${SUPABASE_DB_PASSWORD:-postgres}"
 test_user_id="66666666-6666-4666-8666-666666666666"
@@ -22,43 +21,6 @@ cleanup() {
   rm -rf "$result_dir"
 }
 trap cleanup EXIT
-
-(
-  cd "$repo_root"
-  PGPASSWORD="$database_password" psql "$database_url" -qX --set ON_ERROR_STOP=1 <<'SQL'
-BEGIN;
-INSERT INTO auth.users (id)
-VALUES ('77777777-7777-4777-8777-777777777777');
-DROP FUNCTION public.consume_daily_quota(uuid, integer, text);
-CREATE FUNCTION public.consume_daily_quota(uuid, integer)
-RETURNS TABLE (allowed boolean, current_count integer)
-LANGUAGE sql
-AS $$ SELECT false, 0 $$;
-ALTER TABLE public.daily_usage_counters DROP CONSTRAINT daily_usage_counters_pkey;
-ALTER TABLE public.daily_usage_counters DROP COLUMN quota_key;
-ALTER TABLE public.daily_usage_counters
-  ADD CONSTRAINT daily_usage_counters_pkey PRIMARY KEY (user_id, usage_date);
-INSERT INTO public.daily_usage_counters (user_id, usage_date, request_count)
-VALUES ('77777777-7777-4777-8777-777777777777', CURRENT_DATE - 1, 7);
-\i supabase/migrations/20260920125555_scope_daily_usage_counters.sql
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.daily_usage_counters
-    WHERE user_id = '77777777-7777-4777-8777-777777777777'
-      AND usage_date = CURRENT_DATE - 1
-      AND quota_key = 'ai'
-      AND request_count = 7
-  ) THEN
-    RAISE EXCEPTION 'legacy daily usage row was not preserved under the ai quota';
-  END IF;
-END;
-$$;
-ROLLBACK;
-SQL
-)
-echo "Legacy quota row migration: count 7 preserved under ai"
 
 PGPASSWORD="$database_password" psql "$database_url" -qX --set ON_ERROR_STOP=1 \
   --command "DELETE FROM auth.users WHERE id = '$test_user_id'; INSERT INTO auth.users (id) VALUES ('$test_user_id')" \

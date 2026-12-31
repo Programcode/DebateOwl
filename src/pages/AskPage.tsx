@@ -4,12 +4,13 @@ import { useSessionStore } from '@/lib/stores/session-store';
 import { useAuth } from '@/lib/supabase/AuthProvider';
 import { useSettingsStore } from '@/lib/stores/settings-store';
 import { AskChat } from '@/components/features/ask/AskChat';
-import { askChat, isAIModelRestrictionError, isAIProviderError, isAISubscriptionError, isAskMessageWithinBudget, isTimeoutError } from '@/lib/ai/client';
+import { AIError, askChat, isAIModelRestrictionError, isAIProviderError, isAISubscriptionError, isAskMessageWithinBudget, isTimeoutError } from '@/lib/ai/client';
 import { isAskStreamingSupported, streamAskChat } from '@/lib/ai/streaming';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
 import { aiFailureRecovery } from '@/lib/ai/failure-reason';
 import { DailyUsage, SubscriptionErrorModals } from '@/components/features/subscription';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { useToast } from '@/hooks/use-toast';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -63,6 +64,7 @@ export default function AskPage() {
   })));
   const [chatError, setChatError] = useState<AskChatError | null>(null);
   const chatScope = useDebateStore((state) => state.oneOff ? null : state.currentDebateId);
+  const oneOff = useDebateStore((state) => state.oneOff);
   const { user } = useAuth();
   const { getFeatureConfig } = useSettingsStore();
   const config = getFeatureConfig('ask');
@@ -88,35 +90,26 @@ export default function AskPage() {
   // Leaving the page aborts the request. The in-flight handler then sees a new
   // request id and will not clear the flags, so do it here or Ask comes back
   // stuck on Typing with the composer disabled. A partial answer is kept.
-  const leaveCleanupRef = useRef({
-    abortActiveRequest,
-    addAskMessage,
-    setAskLoading,
-    setAskStreamingAssistant,
-    stoppedNote: t('ask.stopped', 'You stopped this answer before it finished.'),
-  });
-  leaveCleanupRef.current = {
-    abortActiveRequest,
-    addAskMessage,
-    setAskLoading,
-    setAskStreamingAssistant,
-    stoppedNote: t('ask.stopped', 'You stopped this answer before it finished.'),
-  };
+  const stoppedNoteRef = useRef('');
+  stoppedNoteRef.current = t('ask.stopped', 'You stopped this answer before it finished.');
+  const inWorkspaceRef = useRef(false);
+  inWorkspaceRef.current = Boolean(workspace.context);
   useEffect(() => () => {
-    const cleanup = leaveCleanupRef.current;
     const partial = useSessionStore.getState().askStreamingAssistant;
-    cleanup.abortActiveRequest();
-    cleanup.setAskLoading(false);
-    cleanup.setAskStreamingAssistant(null);
+    abortActiveRequest();
+    setAskLoading(false);
+    setAskStreamingAssistant(null);
     const kept = partial?.content.trim();
     if (!kept) return;
-    cleanup.addAskMessage({
+    addAskMessage({
       id: partial?.id,
       role: 'assistant',
       content: kept,
-      output: { response: kept, followUpQuestions: [], uncertainties: [cleanup.stoppedNote] },
+      output: { response: kept, followUpQuestions: [], uncertainties: [stoppedNoteRef.current] },
     });
-  }, []);
+    // Recorded now: once the student switches debate, this conversation is gone from the page.
+    if (!inWorkspaceRef.current) void syncAskChat(activeDebateId()).catch((error: unknown) => console.error('Failed to record chat in debate:', error));
+  }, [abortActiveRequest, addAskMessage, setAskLoading, setAskStreamingAssistant, syncAskChat]);
 
   // A reply still in flight belongs to the scope it was asked in; a new debate
   // or one-off mode starts a fresh conversation, so drop the late answer.
@@ -138,9 +131,11 @@ export default function AskPage() {
 
   // Each finished exchange is recorded into the Current Debate automatically,
   // including conversations started from another tool's Discuss button.
+  // Offline they wait, and are saved when the connection returns.
+  const online = useOnlineStatus();
   const lastRole = askMessages[askMessages.length - 1]?.role;
   useEffect(() => {
-    if (workspace.context || askLoading || lastRole !== 'assistant' || askPersistedCount >= askMessages.length) return;
+    if (!online || workspace.context || askLoading || lastRole !== 'assistant' || askPersistedCount >= askMessages.length) return;
     // A loaded chat keeps recording where it lives; a new one needs a Current Debate.
     const debateId = activeDebateId();
     if (!askChatId && !debateId) return;
@@ -148,7 +143,7 @@ export default function AskPage() {
       console.error('Failed to record chat in debate:', error);
       toast({ title: t('debate.recordFailed', 'Could not save this result to the debate'), variant: 'destructive' });
     });
-  }, [askChatId, askLoading, askMessages.length, askPersistedCount, lastRole, syncAskChat, t, toast, workspace.context]);
+  }, [askChatId, askLoading, askMessages.length, askPersistedCount, lastRole, online, syncAskChat, t, toast, workspace.context]);
 
   // The latest handleSend, for Retry and Discuss, which outlive the render that made them.
   const sendRef = useRef<(...args: Parameters<typeof handleSend>) => ReturnType<typeof handleSend>>(async () => false);
@@ -299,11 +294,12 @@ export default function AskPage() {
             };
           } else if (
             (isAIProviderError(streamError) && streamError.details?.code === 'provider_unavailable') ||
-            isAISubscriptionError(streamError) || isAIModelRestrictionError(streamError)
+            isAISubscriptionError(streamError) || isAIModelRestrictionError(streamError) || isTimeoutError(streamError) ||
+            (streamError instanceof AIError && streamError.statusCode === 429)
           ) {
-            // The model's provider is down or the account may not send this,
-            // not the stream: asking again through the plain endpoint would
-            // only fail the same way.
+            // The model's provider is down or slow, or the account may not send
+            // this, not the stream: asking again through the plain endpoint
+            // would only fail the same way, or make the student wait twice.
             throw streamError;
           } else {
             result = await askChat(fullMessage, history, mode, config, options);
@@ -362,7 +358,7 @@ export default function AskPage() {
         output: {
           ...result,
           model: result.model || config.model,
-          provider: result.provider || (config.provider === 'mock' ? 'mock' : 'openrouter'),
+          provider: result.provider || 'openrouter',
           durationMs: result.durationMs || Date.now() - askStartTime,
           generatedAt: result.generatedAt || new Date().toISOString(),
         }
@@ -439,13 +435,15 @@ export default function AskPage() {
 
   const handleLoadChat = (id: string) => {
     invalidateActiveRequest();
+    // The error, and its Retry, belong to the chat being left.
+    setChatError(null);
     loadSavedChat(id);
   };
 
   const handleSaveChat = async () => {
     const title = askMessages[0]?.content?.slice(0, 60) || 'Chat';
     try {
-      await saveCurrentChat(title);
+      await saveCurrentChat(title, workspace.context ? null : activeDebateId());
       toast({ title: t('ask.chatSaved', 'Chat saved'), description: t('ask.chatSavedDesc', 'You can load it from History.') });
     } catch (error) {
       console.error('Failed to save chat:', error);
@@ -457,30 +455,29 @@ export default function AskPage() {
     }
   };
 
-  const handleSaveToLibrary = (title: string, content: string) => {
-      const saveResult = addSource({ title, content, type: 'text', folder: 'Ask' });
-      const showSuccess = () => toast({ title: t('ask.saved'), description: t('ask.savedDesc') });
-      const showFailure = (error?: unknown) => toast({
+  // One function between renders: a new one would redraw every old message on each streamed word.
+  // It names no debate, so addSource files the source under the one that is current at the click.
+  const handleSaveToLibrary = useCallback((title: string, content: string) => {
+      addSource({ title, content, type: 'text', folder: 'Ask' })
+        .then(() => toast({ title: t('ask.saved'), description: t('ask.savedDesc') }))
+        .catch((error: unknown) => toast({
           title: t('ask.saveFailed', 'Save failed'),
           description: error instanceof DebateRequiredError
             ? t('debate.sourceNeedsDebate', 'Start or select a debate before saving sources.')
             : t('ask.sourceSaveFailedDesc', 'The source could not be saved. Please try again.'),
           variant: 'destructive',
-        });
-      if (saveResult && typeof saveResult.then === 'function') {
-        saveResult.then(showSuccess).catch(showFailure);
-      } else {
-        showSuccess();
-      }
-  };
-
+        }));
+  }, [addSource, t, toast]);
 
   return (
-    <div className="container px-4 py-8 max-md:flex max-md:h-[calc(100dvh-var(--app-main-top,var(--app-header-bottom,7.25rem))-var(--phone-tab-reserve,4.5rem))] max-md:flex-col max-md:overflow-hidden max-md:py-4">
+    <div className="container px-4 py-8 max-md:flex max-md:h-[max(27rem,calc(100dvh-var(--app-main-top,7.25rem)-var(--phone-tab-reserve,4.5rem)))] max-md:flex-col max-md:py-3">
       <WorkspaceToolScope context={workspace.context} />
-      <div className="mx-auto w-full max-w-5xl max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
-        <PageHeader title={t('nav.ask')} meta={<DailyUsage />} />
-        <CurrentDebateStrip hidden={Boolean(workspace.context)} />
+      <div className="mx-auto w-full max-w-6xl max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
+        <PageHeader className="max-md:mb-2" title={t('nav.ask')} meta={<DailyUsage />} />
+        {/* A phone's header already names the debate, and the chat needs the room. */}
+        <div className={oneOff ? undefined : 'max-md:hidden'}>
+          <CurrentDebateStrip className="mb-6 max-md:mb-2" hidden={Boolean(workspace.context)} />
+        </div>
         <div className="max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col">
           <AskChat
             messages={askMessages}
@@ -491,7 +488,7 @@ export default function AskPage() {
             onStop={handleStop}
             onSend={handleSend}
             onClear={handleClear}
-            onSaveChat={askChatId ? undefined : handleSaveChat}
+            onSaveChat={askChatId && !workspace.context ? undefined : handleSaveChat}
             savedChats={savedChats.filter((chat) => (chat.debateId ?? null) === chatScope).map((chat) => ({
               id: chat.id,
               title: chat.title,

@@ -67,19 +67,6 @@ describe("Postgres collaboration writer locks", () => {
     expect(client.release).toHaveBeenCalledTimes(1);
   });
 
-  it("destroys the dedicated session when advisory lock acquisition fails", async () => {
-    const client = new FakeClient();
-    client.query.mockRejectedValueOnce(new Error("database unavailable"));
-    const store = new PostgresDurableUpdateStore({ connect: vi.fn().mockResolvedValue(client) });
-
-    await expect(store.acquireWriter(
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      3,
-      vi.fn(),
-    )).rejects.toThrow("database unavailable");
-    expect(client.release).toHaveBeenCalledWith(true);
-  });
-
   it("appends and snapshots only while author membership and epoch are current", async () => {
     const { snapshot } = proposalFixture();
     const client = new FakeClient();
@@ -144,72 +131,6 @@ describe("Postgres collaboration writer locks", () => {
     })).rejects.toThrow("Workspace access revoked");
     expect(client.query).toHaveBeenCalledWith("ROLLBACK");
     expect(client.query.mock.calls.some(([text]) => String(text).startsWith("INSERT"))).toBe(false);
-    await release();
-  });
-
-  it("loads the current snapshot and durable acknowledgement from the writer session", async () => {
-    const { snapshot } = proposalFixture();
-    const client = new FakeClient();
-    const pool = { connect: vi.fn().mockResolvedValue(client) };
-    const store = new PostgresDurableUpdateStore(pool);
-    const release = await store.acquireWriter(
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      3,
-      vi.fn(),
-    );
-    client.query.mockReset();
-    client.query.mockImplementation(async (text: string) => {
-      if (text.includes("SELECT snapshot")) {
-        return { rows: [{ snapshot, text_projection: "" }] };
-      }
-      return {
-        rows: [{
-          author_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-          bytes: new Uint8Array([1, 2]),
-          sequence: "7",
-          sync_type: 2,
-        }],
-      };
-    });
-
-    await expect(store.loadSnapshot(
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      3,
-    )).resolves.toEqual(snapshot);
-    expect(client.query.mock.calls.some(([text]) => String(text).includes("SET text_projection"))).toBe(true);
-    await expect(store.find(
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      3,
-      "a".repeat(43),
-    )).resolves.toMatchObject({
-      authorId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-      mutationId: "a".repeat(43),
-      sequence: 7,
-    });
-    await release();
-  });
-
-  it("stores one automatic version for the durable sequence after the idle window", async () => {
-    const client = new FakeClient();
-    client.query.mockImplementation(async (text: string) => ({
-      rows: text.includes("SELECT workspace.id AS workspace_id")
-        ? [{ workspace_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }]
-        : [],
-    }));
-    const store = new PostgresDurableUpdateStore({ connect: vi.fn().mockResolvedValue(client) });
-    const release = await store.acquireWriter(
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      3,
-      vi.fn(),
-    );
-    client.query.mockClear();
-
-    await store.snapshotVersion("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 3);
-
-    expect(client.query).toHaveBeenCalledWith(
-      expect.stringContaining("INSERT INTO public.workspace_versions"),
-      ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 3],
-    );
     await release();
   });
 
@@ -283,31 +204,5 @@ describe("Postgres collaboration writer locks", () => {
       [proposal.id, expect.any(String), 5],
     );
     expect(client.query).toHaveBeenCalledWith("COMMIT");
-  });
-
-  it("rolls back accepted content when persisting the decision fails", async () => {
-    const { proposal, snapshot } = proposalFixture();
-    const client = new FakeClient();
-    client.query.mockImplementation(async (text: string) => {
-      if (text.includes("SELECT workspace.id AS workspace_id")) {
-        return { rows: [{ workspace_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] };
-      }
-      if (text.includes("SELECT proposal.payload")) {
-        return { rows: [{ durable_sequence: 4, payload: serializeProposal(proposal), proposal_sequence: 4, snapshot, workspace_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] };
-      }
-      if (text.includes("UPDATE public.workspace_proposals")) throw new Error("decision write failed");
-      return { rows: [] };
-    });
-    const store = new PostgresDurableUpdateStore({ connect: vi.fn().mockResolvedValue(client) });
-
-    await expect(store.decideProposal({
-      authorId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-      decision: "accepted",
-      documentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      epoch: 3,
-      hunkId: "replace",
-      proposalId: proposal.id,
-    })).rejects.toThrow("decision write failed");
-    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
   });
 });

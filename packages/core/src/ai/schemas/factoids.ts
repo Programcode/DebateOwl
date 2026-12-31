@@ -4,7 +4,7 @@ import { SafeWebUrlSchema } from './url';
 
 export const FactoidsInputSchema = z.object({
   // A catalog key, not text: the form shows it in the interface language.
-  claim: z.string().min(1, 'validation.claimRequired'),
+  claim: z.string().trim().min(1, 'validation.claimRequired'),
   direction: z.enum(['for', 'against']).default('for'),
   region: z.string().optional(),
   sourceType: z.enum(['academic', 'government', 'news', 'any']),
@@ -20,7 +20,6 @@ export const CitationSchema = z.object({
   date: z.string().optional(),
   url: SafeWebUrlSchema.optional(),
   verified: z.enum(['verified', 'unverified', 'pending']),
-  verifiedAt: z.string().optional(),
 });
 
 export const FactoidSchema = z.object({

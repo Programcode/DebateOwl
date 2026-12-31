@@ -4,6 +4,8 @@ import { useOnlineStatus } from '@/hooks/use-online-status';
 import { ArrowLeft, CircleHelp } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSparringStore } from '@/lib/stores/sparring-store';
+import { sparringDocument } from '@/lib/export/document';
+import { useFileExport } from '@/components/features/export/use-file-export';
 import { useSettingsStore } from '@/lib/stores/settings-store';
 import { AIError, generateSparringTurn, isAISubscriptionError, isInvalidOutputError, judgeSparringSession } from '@/lib/ai/client';
 import { getUserFacingAIError } from '@/lib/ai/error-display';
@@ -12,6 +14,7 @@ import type { SparringRespondInput, SparringScoreInput, SparringSpeech } from '@
 import { SparringSetup, type SparringSetupValues } from '@/components/features/sparring/SparringSetup';
 import { SparringRound } from '@/components/features/sparring/SparringRound';
 import { SparringScorecard } from '@/components/features/sparring/SparringScorecard';
+import { loadScoreRadar } from '@/components/features/sparring/score-radar';
 import type { LiveRunState } from '@/components/features/tools/tool-run';
 import { readableLiveText } from '@/lib/voice/live-text';
 import { Button } from '@/components/ui/button';
@@ -31,6 +34,8 @@ import { useSubscription } from '@/hooks/use-subscription';
 import { useAuth } from '@/lib/supabase/AuthProvider';
 import { useSubscriptionError } from '@/hooks/use-subscription-error';
 import { SubscriptionErrorModals } from '@/components/features/subscription';
+import { MAX_MOTION_LENGTH } from '@/lib/stores/debate-store';
+import { SPARRING_FORMATS } from '@/lib/sparring/formats';
 
 function readableError(error: unknown, fallback: string) {
   // Subscription errors have their own text; provider errors get the translated outage message.
@@ -43,10 +48,20 @@ function estimateAiTimeUsedSeconds(content: string, limit: number) {
   return Math.min(limit, Math.max(1, Math.round((words / 140) * 60)));
 }
 
+/** The motion and format a link asks for, as each Daily Motion page's Sparring link does. */
+function linkedSetup(search: string): Partial<SparringSetupValues> | undefined {
+  const params = new URLSearchParams(search);
+  const motion = params.get('motion')?.trim().slice(0, MAX_MOTION_LENGTH);
+  const format = SPARRING_FORMATS.find((item) => item.id === params.get('format'))?.id;
+  if (!motion && !format) return undefined;
+  return { ...(motion ? { motion } : {}), ...(format ? { format } : {}) };
+}
+
 export default function SparringPage() {
   const workspace = useWorkspaceToolScope('sparring');
   const debateGate = useDebateMotionGate({ disabled: Boolean(workspace.context) });
   const { t } = useTranslation();
+  const { exportFile } = useFileExport();
   const navigate = useNavigate();
   const location = useLocation();
   const subError = useSubscriptionError('sparring');
@@ -61,6 +76,9 @@ export default function SparringPage() {
   useEffect(() => {
     previousViewRef.current = currentView;
   }, [currentView]);
+  useEffect(() => {
+    void loadScoreRadar();
+  }, []);
   const stateMotionClass = viewChanged ? 'motion-swap' : undefined;
   const startSession = useSparringStore((state) => state.startSession);
   const restoreWorkspaceSession = useSparringStore((state) => state.restoreWorkspaceSession);
@@ -136,7 +154,7 @@ export default function SparringPage() {
   }, [isOnline]);
 
   useEffect(() => {
-    if (session?.id) window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (session?.id) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [session?.id]);
 
   // Follows the model picked in setup; getFeatureConfig alone never changes identity.
@@ -358,11 +376,10 @@ export default function SparringPage() {
     }
     // A round was restored or started elsewhere while the check ran: never replace it.
     if (useSparringStore.getState().currentSession !== roundBefore) return;
-    const target = { debateId };
     artifactRequestIdRef.current = crypto.randomUUID();
     try {
       opponentVoice.beginRound();
-      startSession({ ...values, debateId: target.debateId });
+      startSession({ ...values, debateId });
     } catch (error) {
       console.warn('[Sparring] Could not open the round:', error);
       setStartError(t('sparring.setup.startFailed', 'Could not open the round. Try again.'));
@@ -393,24 +410,12 @@ export default function SparringPage() {
     setSubmissionError(result ? null : t('sparring.round.speechRejected', 'This speech could not be submitted. Check the timer and length, then try again.'));
   };
 
-  const handleExportDocx = () => {
-    if (session) void import('@/lib/export-utils')
-      .then(({ exportSparringToDocx }) => exportSparringToDocx(session))
-      .catch((): undefined => undefined);
-  };
-
-  const handleExportPdf = () => {
-    if (session) void import('@/lib/pdf-export-utils')
-      .then(({ exportSparringToPdf }) => exportSparringToPdf(session))
-      .catch((): undefined => undefined);
-  };
-
   if (!session) {
     return (
       <div className={cn(stateMotionClass, 'container px-4 py-8 sm:py-10')}>
         <WorkspaceToolScope context={workspace.context} />
         <SparringSetup
-          initialValues={workspace.context ? { motion: workspace.context.motion, userSide: workspace.context.side } : undefined}
+          initialValues={workspace.context ? { motion: workspace.context.motion, userSide: workspace.context.side } : linkedSetup(location.search)}
           onStart={handleStart}
           roundCost={sessionQuota.units}
           remainingRequests={sessionQuota.remaining ?? remainingToday}
@@ -432,7 +437,13 @@ export default function SparringPage() {
       <div className={cn(stateMotionClass, 'container px-4 py-8 sm:py-10')}>
         <WorkspaceToolScope context={workspace.context} />
         {voiceActive && <OpponentVoiceBar className="mx-auto mb-4 max-w-6xl" />}
-        <SparringScorecard session={session} scorecard={session.scorecard} onRestart={handleRestart} onExport={handleExportDocx} onExportPdf={handleExportPdf} />
+        <SparringScorecard
+          session={session}
+          scorecard={session.scorecard}
+          onRestart={handleRestart}
+          onExport={() => void exportFile('DOCX', () => sparringDocument(session))}
+          onExportPdf={() => void exportFile('PDF', () => sparringDocument(session))}
+        />
       </div>
     );
   }
@@ -441,15 +452,15 @@ export default function SparringPage() {
     <div className={cn(stateMotionClass, 'container px-4 py-6 sm:py-8')}>
       <WorkspaceToolScope context={workspace.context} />
       <div className="mb-4 flex items-center justify-between gap-3">
-        <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/app')} className="-ml-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('sparring.round.backToWorkspace', 'Back to workspace')}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/app')} className="-ml-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{workspace.context ? t('sparring.round.backToWorkspace', 'Back to workspace') : t('sparring.round.backToTools')}</Button>
         <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', !isOnline && 'text-amber-600 dark:text-amber-400')}><CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />{t('sparring.round.draftSavedNotice', 'Drafts save in this tab')}</span>
       </div>
       {session.voice && !workspace.context && !voiceAvailability.available && (
-        <p data-testid="voice-unavailable" className="mx-auto mb-4 max-w-7xl text-xs leading-5 text-muted-foreground">
+        <p data-testid="voice-unavailable" className="mx-auto mb-4 max-w-6xl text-xs leading-5 text-muted-foreground">
           {voiceAvailability.reason === 'denied' ? t('voiceRound.unavailable.denied') : t('voiceRound.unavailable.unsupported')}
         </p>
       )}
-      {voiceActive && <OpponentVoiceBar className="mx-auto mb-4 max-w-7xl" />}
+      {voiceActive && <OpponentVoiceBar className="mx-auto mb-4 max-w-6xl" />}
       <SparringRound
         session={session}
         voice={voiceActive ? { language: outputLanguage } : null}

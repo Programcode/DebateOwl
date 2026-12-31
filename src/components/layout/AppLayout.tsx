@@ -9,10 +9,8 @@ import {
   Settings,
   Clock,
   Database,
-  Target,
 } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
-import { Button } from '@/components/ui/button';
 import { HeaderTooltip } from '@/components/layout/HeaderTooltip';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -20,6 +18,7 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { AnnouncementBanner } from '@/components/layout/AnnouncementBanner';
 import { TrialBanner } from '@/components/features/subscription/TrialBanner';
 import { useRoutePrefetch } from '@/hooks/use-route-prefetch';
+import { useScrolled } from '@/hooks/use-scrolled';
 import { useAuth } from '@/lib/supabase/AuthProvider';
 import { CurrentDebateMenu } from '@/components/features/debate/CurrentDebateMenu';
 import { useCurrentDebate } from '@/lib/stores/debate-store';
@@ -70,17 +69,6 @@ function writeCachedAnnouncements(userId: string, announcements: UserAnnouncemen
   }
 }
 
-function useScrolled() {
-  const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 0);
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 0);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, []);
-  return scrolled;
-}
-
 const ANNOUNCEMENTS_STALE_MS = 60_000;
 
 function filterVisibleAnnouncements(announcements: UserAnnouncement[], now: number) {
@@ -99,7 +87,6 @@ export function AppLayout() {
   const [announcementsUserId, setAnnouncementsUserId] = useState<string | null>(userId);
   const [dismissError, setDismissError] = useState<{ announcementId: string; message: string } | null>(null);
   const dismissedAnnouncementIds = useRef(new Set<string>());
-  const headerRef = useRef<HTMLElement>(null);
   const aboveMainRef = useRef<HTMLDivElement>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
   const lastRequestAtRef = useRef<number | null>(null);
@@ -180,38 +167,6 @@ export function AppLayout() {
     return () => window.clearTimeout(timer);
   }, [announcements, announcementsUserId, userId]);
 
-  // The mobile menu opens just below the whole header (two rows on phones), whatever its height.
-  // Size comes from the observer's border box, which is already laid out. Reading
-  // getBoundingClientRect on scroll forced a layout on every frame of /app.
-  useEffect(() => {
-    const header = headerRef.current;
-    if (!header || typeof ResizeObserver === 'undefined') return;
-    const root = document.documentElement;
-    const bannerOffset = () => {
-      const raw = root.style.getPropertyValue('--staging-banner-height').trim();
-      if (!raw) return 0;
-      if (raw.endsWith('rem')) {
-        const rootFont = parseFloat(getComputedStyle(root).fontSize);
-        return (parseFloat(raw) || 0) * (Number.isFinite(rootFont) ? rootFont : 16);
-      }
-      return parseFloat(raw) || 0;
-    };
-    const apply = (height: number) => {
-      root.style.setProperty('--app-header-bottom', `${Math.round(height + bannerOffset())}px`);
-    };
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const box = entry.borderBoxSize?.[0];
-      apply(box ? box.blockSize : header.offsetHeight);
-    });
-    observer.observe(header);
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty('--app-header-bottom');
-    };
-  }, []);
-
   // Ask sizes itself from this, so a banner between the header and main is included.
   // The value is the document offset of main, measured when the chrome above it changes size.
   useEffect(() => {
@@ -267,7 +222,6 @@ export function AppLayout() {
       <SkipLink />
       {/* Header: the edge appears once content scrolls under it. */}
       <header
-        ref={headerRef}
         className={cn(
           "native-safe-top sticky top-(--staging-banner-height,0px) z-50 border-b-2 bg-card/85 backdrop-blur-xl transition-[border-color,box-shadow] duration-200",
           scrolled ? "border-border shadow-[0_6px_16px_-12px_rgb(11_42_110/0.25)] dark:shadow-[0_6px_16px_-10px_rgb(0_0_0/0.6)]" : "border-transparent",

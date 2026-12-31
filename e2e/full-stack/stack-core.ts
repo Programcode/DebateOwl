@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 // These specs drive the real local stack: Supabase Auth, Postgres/RLS, every
 // Edge Function, and a fake OpenRouter (e2e/full-stack/fake-openrouter.mjs).
-// Only the paid model provider is replaced. `.superset/db-gate.sh` provides the
+// Only the paid model provider is replaced. `scripts/dev/db-gate.sh` provides the
 // environment below; without it the specs skip.
 //
 // This module is the Playwright-free half of stack.ts. The agentic suite in

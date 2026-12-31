@@ -9,7 +9,7 @@ import {
   type BillingSubscriptionRow,
 } from '../../supabase/functions/_shared/billing-state';
 
-export type SubscriptionTier = 'trial' | 'pro' | 'legacy_free' | 'expired';
+export type SubscriptionTier = 'trial' | 'pro' | 'expired';
 export type { BillingDateKind, BillingStateName };
 
 // The server's tier defaults (supabase/functions/_shared/usage-limits.ts).
@@ -32,19 +32,15 @@ interface SubscriptionState {
   dailyUsed: number;
   /** AI requests left today, or null while it is unknown (loading, failed read, signed out). Never block on null. */
   remainingToday: number | null;
-  trialEndsAt: string | null;
-  gracePeriodEndsAt: string | null;
   loading: boolean;
   refresh: () => Promise<void>;
-  /** Re-reads usage and returns what is left today, or null when it cannot be read. */
-  checkRemainingToday: () => Promise<number | null>;
 }
 
 interface BillingRow extends BillingSubscriptionRow {
   stripe_customer_id?: string | null;
 }
 
-type SubscriptionSnapshot = Omit<SubscriptionState, 'loading' | 'refresh' | 'checkRemainingToday' | 'isPro' | 'isTrialActive' | 'isExpired' | 'remainingToday'> & {
+type SubscriptionSnapshot = Omit<SubscriptionState, 'loading' | 'refresh' | 'isPro' | 'isTrialActive' | 'isExpired' | 'remainingToday'> & {
   usageKnown: boolean;
 };
 
@@ -59,8 +55,6 @@ const SIGNED_OUT_SNAPSHOT: SubscriptionSnapshot = {
   dailyLimit: 5,
   dailyUsed: 0,
   usageKnown: false,
-  trialEndsAt: null,
-  gracePeriodEndsAt: null,
 };
 const SIGNED_IN_FALLBACK: SubscriptionSnapshot = {
   tier: 'expired',
@@ -72,8 +66,6 @@ const SIGNED_IN_FALLBACK: SubscriptionSnapshot = {
   dailyLimit: 0,
   dailyUsed: 0,
   usageKnown: false,
-  trialEndsAt: null,
-  gracePeriodEndsAt: null,
 };
 
 async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> {
@@ -81,11 +73,41 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
   let hasAccess = false;
 
   try {
-    const { data, error: settingsError } = await supabase
-      .from('user_settings')
-      .select('subscription_tier, daily_limit_override, trial_ends_at, grace_period_ends_at')
-      .eq('user_id', userId)
-      .maybeSingle();
+    // All at once: one after another, the plan and the remaining count took four
+    // round trips to appear.
+    const [
+      { data, error: settingsError },
+      { data: billingData, error: billingError },
+      { data: ownLimit, error: limitError },
+      counted,
+    ] = await Promise.all([
+      supabase
+        .from('user_settings')
+        .select('subscription_tier, daily_limit_override, trial_ends_at, grace_period_ends_at')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      supabase
+        .from('subscriptions')
+        // `*`: the frontend ships on merge, before migrations, so naming a new
+        // column (payment_failed_at) would fail this read until it lands.
+        .select('*')
+        .eq('user_id', userId)
+        .order('current_period_end', { ascending: false, nullsFirst: false })
+        .limit(10),
+      supabase
+        .from('rate_limits')
+        .select('limit_value')
+        .eq('user_id', userId)
+        .eq('limit_type', 'daily_requests')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      // The server's own counter (daily_usage_counters through ai_usage_today):
+      // model-weighted units, one charge per Crossfire or Sparring round, refunds
+      // given back. Counting logged rows would disagree with what the server
+      // enforces, so an unreadable counter leaves the count unknown (QB-03).
+      readAIUsageToday(),
+    ]);
 
     if (settingsError) {
       console.warn('[useSubscription] Failed to load user settings:', settingsError.message);
@@ -94,15 +116,6 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
 
     if (data) {
       let billingRows: BillingRow[] = [];
-
-      const { data: billingData, error: billingError } = await supabase
-        .from('subscriptions')
-        // `*`: the frontend ships on merge, before migrations, so naming a new
-        // column (payment_failed_at) would fail this read until it lands.
-        .select('*')
-        .eq('user_id', userId)
-        .order('current_period_end', { ascending: false, nullsFirst: false })
-        .limit(10);
 
       if (billingError) {
         console.warn('[useSubscription] Failed to load Stripe billing state:', billingError.message);
@@ -123,8 +136,6 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
         hasOpenSubscription: billing.hasOpenSubscription,
         dailyLimit: planDailyLimit(billing, data.daily_limit_override, DEFAULT_LIMITS),
         hasStripeBilling: billingRows.some((row) => Boolean(row.stripe_customer_id)),
-        trialEndsAt: data.trial_ends_at,
-        gracePeriodEndsAt: data.grace_period_ends_at,
       };
     }
 
@@ -132,16 +143,8 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
     // (getConfiguredDailyLimit). Global rows are server-only, so the remaining
     // count is an estimate: warn with it, and let the server's 402 decide.
     let limitKnown = true;
-    // An account with no access is refused before the server reads rate_limits.
+    // An account with no access is refused whatever its rate_limits row says.
     if (data && hasAccess) {
-      const { data: ownLimit, error: limitError } = await supabase
-        .from('rate_limits')
-        .select('limit_value')
-        .eq('user_id', userId)
-        .eq('limit_type', 'daily_requests')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
       if (limitError) {
         console.warn('[useSubscription] rate_limits lookup failed:', limitError.message);
         limitKnown = false;
@@ -149,11 +152,6 @@ async function fetchSubscription(userId: string): Promise<SubscriptionSnapshot> 
       else if (typeof ownLimit?.limit_value === 'number') snapshot.dailyLimit = ownLimit.limit_value;
     }
 
-    // The server's own counter (daily_usage_counters through ai_usage_today):
-    // model-weighted units, one charge per Crossfire or Sparring round, refunds
-    // given back. Counting logged rows would disagree with what the server
-    // enforces, so an unreadable counter leaves the count unknown (QB-03).
-    const counted = await readAIUsageToday();
     if (counted === null) return { ...snapshot, usageKnown: false };
     return { ...snapshot, dailyUsed: counted, usageKnown: limitKnown && Boolean(data) };
   } catch (error) {
@@ -189,10 +187,10 @@ export function useSubscription(): SubscriptionState {
   const snapshot = userId
     ? query.isError ? SIGNED_IN_FALLBACK : query.data ?? SIGNED_IN_FALLBACK
     : SIGNED_OUT_SNAPSHOT;
-  const { tier, billingState, billingDate, billingDateKind, hasOpenSubscription, dailyLimit, dailyUsed, trialEndsAt, gracePeriodEndsAt, hasStripeBilling } = snapshot;
+  const { tier, billingState, billingDate, billingDateKind, hasOpenSubscription, dailyLimit, dailyUsed, hasStripeBilling } = snapshot;
   const usageKnown = Boolean(userId) && !query.isError && snapshot.usageKnown;
 
-  const isPro = tier === 'pro' || tier === 'legacy_free';
+  const isPro = tier === 'pro';
   const isTrialActive = tier === 'trial';
   const isExpired = tier === 'expired';
 
@@ -209,17 +207,10 @@ export function useSubscription(): SubscriptionState {
     dailyLimit,
     dailyUsed,
     remainingToday: remainingRequests(snapshot, usageKnown),
-    trialEndsAt,
-    gracePeriodEndsAt,
     loading: Boolean(userId) && query.isPending,
     refresh: async () => {
       if (!userId) return;
       await query.refetch();
-    },
-    checkRemainingToday: async () => {
-      if (!userId) return null;
-      const result = await query.refetch();
-      return result.isError || !result.data ? null : remainingRequests(result.data, result.data.usageKnown);
     },
   };
 }

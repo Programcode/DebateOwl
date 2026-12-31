@@ -7,9 +7,10 @@ import {
   type NormalizedUsage,
 } from "../_shared/cost.ts";
 import {
+  type CallEffort,
+  CASE_PLANNER,
   getModelCatalogEntry,
   type ModelCatalogEntry,
-  type ReasoningEffort,
 } from "../_shared/model-catalog.ts";
 import {
   outputTokenLimit,
@@ -26,16 +27,15 @@ import {
   MAX_PROVIDER_RESPONSE_BYTES,
   OPENROUTER_API_URL,
   type JsonOutputSchema,
-  type Provider,
   readResponseText,
 } from "../_shared/research.ts";
 import { withPromptCaching } from "../_shared/prompt-budget.ts";
 import { openRouterProviderOptions, providerRequestError, warnIfClaudeNotByok } from "../_shared/provider-routing.ts";
 
-export const OPENROUTER_PROVIDER: Provider = "openrouter";
+export const OPENROUTER_PROVIDER = "openrouter";
 
 export function modelForRequest(model: string): ModelCatalogEntry {
-  const entry = getModelCatalogEntry(model);
+  const entry = model === CASE_PLANNER.id ? CASE_PLANNER : getModelCatalogEntry(model);
   if (!entry) throw new Error("Unsupported model or provider combination");
   return entry;
 }
@@ -252,6 +252,8 @@ export interface GenerationStream {
   reset: () => void;
   /** The request moved to a step that writes nothing yet. */
   phase: (name: GenerationPhase) => void;
+  /** The pages the answer will be written from, once research has chosen them. */
+  sources?: (sources: Array<{ title: string; url: string }>) => void;
   /**
    * The model ended a non-empty answer (any finish_reason but "length",
    * which is retried, or [DONE]). Arrives before the usage trailer, which a
@@ -284,11 +286,10 @@ export function attachMissingUsage(error: unknown, reason: string): unknown {
 }
 
 export async function callAI(
-  provider: Provider,
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   cap: ReplyCap,
   signal?: AbortSignal,
   stream?: GenerationStream,
@@ -297,13 +298,13 @@ export async function callAI(
   const replyTokens = REPLY_TOKEN_CAPS[cap];
   const reasoningFloor = REASONING_FLOOR_TOKENS[cap] ?? 0;
   try {
-    return await callAIOnce(provider, model, systemPrompt, messages, reasoningEffort, replyTokens, signal, stream, outputSchema, reasoningFloor);
+    return await callAIOnce(model, systemPrompt, messages, reasoningEffort, replyTokens, signal, stream, outputSchema, reasoningFloor);
   } catch (err) {
     if (err instanceof OutputTruncatedError) {
       console.warn(`[AI] Reply hit its ${cap} cap (${replyTokens} tokens, ${model}, effort ${reasoningEffort}); retrying with ${replyTokens * TRUNCATION_RETRY_FACTOR}`);
       stream?.reset();
       return await retryOnce(err.usage, "truncation_retry", () =>
-        callAIOnce(provider, model, systemPrompt, messages, reasoningEffort, replyTokens * TRUNCATION_RETRY_FACTOR, signal, stream, outputSchema, reasoningFloor)
+        callAIOnce(model, systemPrompt, messages, reasoningEffort, replyTokens * TRUNCATION_RETRY_FACTOR, signal, stream, outputSchema, reasoningFloor)
       );
     }
     if (!(err instanceof InvalidJsonResponseError)) throw attachMissingUsage(err, "call");
@@ -312,7 +313,6 @@ export async function callAI(
     stream?.reset();
     return await retryOnce(err.usage, "repair_retry", () =>
       callAIOnce(
-        provider,
         model,
         `${systemPrompt}\n\nJSON REPAIR INSTRUCTION: Return only valid JSON matching this schema, no prose.`,
         withJsonRepairPrompt(messages),
@@ -378,18 +378,16 @@ export function withJsonRepairPrompt(messages: Array<{ role: string; content: st
 }
 
 export async function callAIOnce(
-  provider: Provider,
   model: string,
   systemPrompt: string,
   messages: Array<{ role: string; content: string }>,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   replyTokens: number,
   signal?: AbortSignal,
   stream?: GenerationStream,
   outputSchema?: JsonOutputSchema,
   reasoningFloor = 0,
 ): Promise<AIResult> {
-  if (provider !== OPENROUTER_PROVIDER) throw new Error(`Unsupported provider: ${provider}`);
   return await callOpenRouter(
     [{ role: "system", content: systemPrompt }, ...messages],
     model,
@@ -418,7 +416,7 @@ export function createRequestBudgetSignal(
 export async function callOpenRouter(
   messages: Array<{ role: string; content: string }>,
   model: string,
-  reasoningEffort: ReasoningEffort,
+  reasoningEffort: CallEffort,
   replyTokens: number,
   signal?: AbortSignal,
   stream?: GenerationStream,

@@ -31,10 +31,41 @@ function sentrySourceMaps(release: string | undefined): PluginOption[] {
     authToken: SENTRY_AUTH_TOKEN,
     org: SENTRY_ORG,
     project: SENTRY_PROJECT,
-    release: { name: release, setCommits: false },
+    // Not injected into the scripts: index.html names the release, and source maps match by debug id.
+    release: { name: release, setCommits: false, inject: false },
     sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
     telemetry: false,
   })];
+}
+
+type ModuleInfo = (id: string) => { importedIds: readonly string[] } | null;
+
+function withStaticImports(entry: string, moduleInfo: ModuleInfo): Set<string> {
+  const found = new Set([entry]);
+  for (const id of found) for (const imported of moduleInfo(id)?.importedIds ?? []) found.add(imported);
+  return found;
+}
+
+/**
+ * Keeps the packages the app loads at startup in files of their own. They are most of the startup
+ * code and change only with package-lock.json, so other deploys need not send them again. `react`
+ * holds the ones the embeddable timer loads too; in `vendor` it would load all of the app's.
+ */
+function packageChunks(): (id: string, meta: { getModuleInfo: ModuleInfo }) => string | undefined {
+  let chunks: Map<string, string> | undefined;
+  return (id, { getModuleInfo }) => {
+    if (!chunks) {
+      chunks = new Map();
+      const embed = withStaticImports(path.resolve(__dirname, 'embed/debate-timer/index.html'), getModuleInfo);
+      for (const module of withStaticImports(path.resolve(__dirname, 'index.html'), getModuleInfo)) {
+        // Not the icons: that package's index imports all of them, so any page's new icon would rename the file.
+        if (!/\/node_modules\/(?!lucide-react\/).*(?<!\.css)$/.test(module)) continue;
+        // With what it imports: supabase-js reaches unused-clients.ts through an alias.
+        for (const imported of withStaticImports(module, getModuleInfo)) chunks.set(imported, embed.has(imported) ? 'react' : 'vendor');
+      }
+    }
+    return chunks.get(id);
+  };
 }
 
 function bundleGraph(): Plugin {
@@ -103,7 +134,7 @@ function appShellRewrites(): Plugin {
     configurePreviewServer: (server) => {
       server.middlewares.use((req, _res, next) => {
         const [pathname, query] = (req.url ?? "").split("?", 2);
-        // Vercel serves files before rewrites, so a prerendered page (/expocit/sources) wins.
+        // Vercel serves files before rewrites, so a prerendered page wins.
         if (existsSync(path.join(outDir, pathname, "index.html"))) return next();
         const route = routes.find(({ pattern }) => pattern.test(pathname));
         if (route) req.url = `${route.destination}${query === undefined ? "" : `?${query}`}`;
@@ -173,7 +204,9 @@ function serviceWorkerPrecache(): Plugin {
       // The unhashed files the worker serves cache-first (theme-init.js, the
       // icons and images) change the id too, so a deploy that changes only
       // them still ships a new worker.
-      const hash = createHash("sha256").update(worker).update(assets.join("\n"));
+      const hash = createHash("sha256").update(worker).update(assets.join("\n"))
+        // The shell too, but not its commit: a deploy that changes nothing here ships no new worker.
+        .update(shell.replace(/<meta name="release"[^>]*>/, ""));
       const publicDir = path.resolve(__dirname, "public");
       for (const file of readdirSync(publicDir).filter((name) => /\.(?:js|png|ico|jpg|svg|webmanifest)$/.test(name) && name !== "sw.js").sort()) {
         hash.update(file).update(readFileSync(path.join(publicDir, file)));
@@ -248,10 +281,16 @@ export default defineConfig(({ mode }) => {
     // Narrows dev prebundling to the SPA entry. Without this, Vite crawls every
     // HTML file under the root, including the static guide pages in public/.
     entries: ['index.html', 'embed/debate-timer/index.html'],
+    // Source maps of the prebundled packages were 35 MB of the 51 MB dev cache in
+    // every worktree. The bundles are not minified, and src/ keeps its own maps.
+    esbuildOptions: { sourcemap: false },
   },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // supabase-js bundles these whether they are used or not (unused-clients.ts).
+      "@supabase/realtime-js": path.resolve(__dirname, "./src/lib/supabase/unused-clients.ts"),
+      "@supabase/storage-js": path.resolve(__dirname, "./src/lib/supabase/unused-clients.ts"),
     },
   },
   build: {
@@ -259,6 +298,7 @@ export default defineConfig(({ mode }) => {
     rollupOptions: {
       // The embeddable timer is its own page, so it never loads the app's entry.
       input: { main: path.resolve(__dirname, 'index.html'), embedTimer: path.resolve(__dirname, 'embed/debate-timer/index.html') },
+      output: { manualChunks: packageChunks() },
     },
     chunkSizeWarningLimit: 700,
     sourcemap: uploadSourceMaps.length > 0 ? "hidden" : false,

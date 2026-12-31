@@ -1,30 +1,31 @@
 // src/components/features/attack/AttackResults.tsx
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, AlertTriangle, Info, Scale, Lightbulb, MessageSquare, Flame } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SectionCard } from '@/components/ui/section-card';
 import { Progress } from '@/components/ui/progress';
 import { CountUp } from '@/components/ui/count-up';
-import { Separator } from '@/components/ui/separator';
 import { Markdown } from '@/components/ui/markdown';
 import type { AttackOutput, Weakness } from '@/lib/ai/schemas/attack';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
 import { ExportToolbar } from '@/components/features/ExportToolbar';
+import { attackDocument } from '@/lib/export/document';
 import { ResultHeader } from '@/components/features/tools/ResultHeader';
+import { SaveResultAction } from '@/components/features/tools/result-actions';
 import { ResearchedSources } from '@/components/features/tools/ResearchedSources';
-import { GoogleDriveAuthModal } from '@/components/features/export/GoogleDriveAuthModal';
-import { SourceQualityList } from '@/components/features/shared/SourceQualityList';
 import type { DiscoveredSource } from '@/lib/ai/client';
-import { openExternalUrl } from '@/lib/native';
 import { Button } from '@/components/ui/button';
 
 
 interface AttackResultsProps {
   result: AttackOutput;
+  /** The motion or claim it is about, for the exported file. */
+  motion?: string;
   discoveredSources?: DiscoveredSource[];
   onDiscuss?: () => void;
+  onSave?: () => void;
+  saved?: boolean;
+  saving?: boolean;
   onPracticeCrossfire?: () => void;
 }
 
@@ -47,8 +48,8 @@ function WeaknessCard({ weakness }: { weakness: Weakness }) {
           <Icon className={cn('h-5 w-5 mt-0.5', config.color)} />
           <div>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className={cn('text-xs uppercase', config.color)}>
-                {t(`attackResults.severity.${weakness.severity}`, weakness.severity)}
+              <Badge variant="outline" className={cn('text-xs', config.color)}>
+                {t(`attackResults.${weakness.severity}`, weakness.severity)}
               </Badge>
               <Badge variant="outline" className="text-xs">
                 {t(`attackResults.types.${weakness.type}`, weakness.type)}
@@ -87,10 +88,8 @@ function WeaknessCard({ weakness }: { weakness: Weakness }) {
   );
 }
 
-export function AttackResults({ result, discoveredSources, onDiscuss, onPracticeCrossfire }: AttackResultsProps) {
+export function AttackResults({ result, motion, discoveredSources, onDiscuss, onSave, saved = false, saving = false, onPracticeCrossfire }: AttackResultsProps) {
   const { t } = useTranslation();
-  const [isExportingGDocs, setIsExportingGDocs] = useState(false);
-  const [showDriveAuth, setShowDriveAuth] = useState(false);
 
   // Guard against malformed/legacy persisted results so navigating back to
   // this page renders an empty state instead of crashing the route.
@@ -105,79 +104,27 @@ export function AttackResults({ result, discoveredSources, onDiscuss, onPractice
   const majorCount = weaknesses.filter(w => w.severity === 'major').length;
   const minorCount = weaknesses.filter(w => w.severity === 'minor').length;
 
-  const handlePdfExport = async () => {
-    try {
-      const { exportAttackToPdf } = await import('@/lib/pdf-export-utils');
-      const success = await exportAttackToPdf(result);
-      if (success) {
-        toast.success(t('attackResults.exportedPdf'));
-      } else {
-        toast.error(t('attackResults.exportFailedPdf'));
-      }
-    } catch {
-      toast.error(t('attackResults.exportError'));
-    }
-  };
-
-  const handleDocxExport = async () => {
-    try {
-      const { exportAttackToDocx } = await import('@/lib/export-utils');
-      const success = await exportAttackToDocx(result);
-      if (success) {
-        toast.success(t('attackResults.exportedDocx'));
-      } else {
-        toast.error(t('attackResults.exportFailedDocx'));
-      }
-    } catch {
-      toast.error(t('attackResults.exportError'));
-    }
-  };
-
-  const handleGoogleDocsExport = async () => {
-    setIsExportingGDocs(true);
-    try {
-      const { exportAttackToGoogleDocs } = await import('@/lib/export-utils');
-      const exportResult = await exportAttackToGoogleDocs(result);
-      if (exportResult.success && exportResult.documentUrl) {
-        const openDocument = (): void => void openExternalUrl(exportResult.documentUrl!, { newWindow: true })
-          .catch(() => toast.error(t('attackResults.exportError')));
-        toast.success(t('attackResults.exportedGdocs'), {
-          action: {
-            label: t('attackResults.open'),
-            onClick: openDocument,
-          },
-        });
-        openDocument();
-      } else if (exportResult.requiresReauth) {
-        setShowDriveAuth(true);
-      } else {
-        toast.error(exportResult.error || t('attackResults.exportFailedGdocs'));
-      }
-    } catch {
-      toast.error(t('attackResults.exportError'));
-    } finally {
-      setIsExportingGDocs(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
-      <GoogleDriveAuthModal open={showDriveAuth} onOpenChange={setShowDriveAuth} />
       <ResultHeader
         title={t('attackResults.resultTitle', 'Critique')}
         actions={(
           <ExportToolbar
-            onPdf={handlePdfExport}
-            onDocx={handleDocxExport}
-            onGoogleDocs={handleGoogleDocsExport}
-            isExportingGDocs={isExportingGDocs}
+            tool="attack"
+            result={result}
+            document={() => attackDocument(result, motion)}
             onDiscuss={onDiscuss}
             discussLabel={t('attackResults.discuss')}
-            secondaryActions={onPracticeCrossfire ? (
-              <Button variant="outline" size="sm" onClick={onPracticeCrossfire}>
-                <Flame className="mr-2 h-4 w-4" />
-                {t('crossfire.openFromResult', 'Open in Crossfire')}
-              </Button>
+            secondaryActions={(onSave || saved || onPracticeCrossfire) ? (
+              <>
+                <SaveResultAction saved={saved} onSave={onSave} disabled={saving} />
+                {onPracticeCrossfire && (
+                  <Button variant="outline" size="sm" onClick={onPracticeCrossfire}>
+                    <Flame className="mr-2 h-4 w-4" />
+                    {t('crossfire.openFromResult', 'Open in Crossfire')}
+                  </Button>
+                )}
+              </>
             ) : undefined}
           />
         )}
@@ -308,7 +255,7 @@ export function AttackResults({ result, discoveredSources, onDiscuss, onPractice
               <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('attackResults.currentWeighing')}</h3>
               <p className="text-foreground">{weighingAnalysis.currentWeighing}</p>
             </div>
-            <Separator />
+            <div className="h-px bg-border" />
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-2">{t('attackResults.missingComparisons')}</h3>
               <ul className="space-y-1">
@@ -320,7 +267,7 @@ export function AttackResults({ result, discoveredSources, onDiscuss, onPractice
                 ))}
               </ul>
             </div>
-            <Separator />
+            <div className="h-px bg-border" />
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-2">{t('attackResults.improvements')}</h3>
               <ul className="space-y-1">

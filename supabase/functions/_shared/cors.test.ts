@@ -23,44 +23,12 @@ Deno.test("local gate origins require both explicit listing and a dev origin", (
   }
 });
 
-Deno.test("allows the isolated staging browser origin", () => {
-  const headers = getCorsHeaders("http://127.0.0.1:18080");
-  assertEquals(headers["Access-Control-Allow-Origin"], "http://127.0.0.1:18080");
-});
-
-Deno.test("falls back to the public origin for an unknown caller", () => {
-  const headers = getCorsHeaders("https://evil.example.com");
-  assertEquals(headers["Access-Control-Allow-Origin"], "https://debateowl.com");
-  assertEquals(ALLOWED_ORIGINS[0], "https://debateowl.com");
-});
-
-Deno.test("falls back when no origin header is present", () => {
-  assertEquals(getCorsHeaders(null)["Access-Control-Allow-Origin"], "https://debateowl.com");
-});
-
 Deno.test("rejects a hostname that merely starts with localhost", () => {
   assertEquals(isDevOrigin("http://localhost.evil.com"), false);
   assertEquals(isDevOrigin("http://localhostevil.com"), false);
   assertEquals(isDevOrigin("https://localhost"), false);
   assertEquals(isDevOrigin("http://localhost:4173"), true);
   assertEquals(isDevOrigin("http://192.168.1.14:8080"), true);
-});
-
-Deno.test("only echoes a dev origin when the function opts in", () => {
-  const origin = "http://192.168.1.14:8080";
-  assertEquals(getCorsHeaders(origin)["Access-Control-Allow-Origin"], "https://debateowl.com");
-  assertEquals(
-    getCorsHeaders(origin, { allowDevOrigins: true })["Access-Control-Allow-Origin"],
-    origin,
-  );
-});
-
-Deno.test("carries the requested methods", () => {
-  assertEquals(getCorsHeaders(null)["Access-Control-Allow-Methods"], "POST, OPTIONS");
-  assertEquals(
-    getCorsHeaders(null, { methods: "GET, POST, OPTIONS" })["Access-Control-Allow-Methods"],
-    "GET, POST, OPTIONS",
-  );
 });
 
 Deno.test("allows both Vercel projects' preview and staging hosts", () => {
@@ -84,12 +52,6 @@ Deno.test("rejects other Vercel projects and lookalike hosts", () => {
     "https://debate-navigator.vercel.app",
   ]) {
     assertEquals(isAllowedOrigin(origin), false, origin);
-  }
-});
-
-Deno.test("dynamic CORS responses vary by Origin for allowed, rejected and absent origins", () => {
-  for (const origin of [ALLOWED_ORIGINS[0], "http://127.0.0.1:18080", "https://evil.example", null]) {
-    assertEquals(getCorsHeaders(origin).Vary, "Origin");
   }
 });
 

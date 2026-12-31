@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Reveal } from "./Reveal";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { buttonVariants } from "@/components/ui/button";
 import { useRoutePrefetch } from "@/hooks/use-route-prefetch";
 import { Owl } from "@/components/brand/Owl";
 import { useRouteLanguage } from "@/lib/seo/localized-routes";
+import { cn } from "@/lib/utils";
 
 const Hero = () => {
     const { t } = useTranslation();
@@ -50,10 +52,10 @@ const Hero = () => {
                             <Link
                                 to="/app"
                                 {...appPrefetch}
-                                className="btn-primary-gradient inline-flex w-full items-center justify-center gap-2 px-8 py-4 text-lg sm:w-auto"
+                                className={cn(buttonVariants({ size: "lg" }), "h-auto whitespace-normal w-full px-8 py-4 text-lg sm:w-auto [&_svg]:size-5")}
                             >
-                                <span className="relative z-10">{t('hero.cta')}</span>
-                                <ArrowRight aria-hidden="true" className="relative z-10 h-5 w-5" />
+                                <span>{t('hero.cta')}</span>
+                                <ArrowRight aria-hidden="true" />
                             </Link>
                             {/* The no-login mini round is an English page; /hu and /es keep the one CTA. */}
                             {language === "en" && (
@@ -155,7 +157,7 @@ const HeroPreview = () => {
 
                         <div className="space-y-3" aria-hidden="true" {...{ inert: '' }}>
                             <div className="space-y-1.5">
-                                <label htmlFor="hero-motion" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                <label htmlFor="hero-motion" className="text-xs font-medium text-muted-foreground">
                                     {t('hero.preview.topicLabel')}
                                 </label>
                                 <input
@@ -169,13 +171,13 @@ const HeroPreview = () => {
                             </div>
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="space-y-1.5">
-                                    <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                    <span className="block text-xs font-medium text-muted-foreground">
                                         {t('hero.preview.sideLabel')}
                                     </span>
                                     <span id="hero-side" className="flex h-9 items-center rounded-md border border-border/70 bg-background px-2 text-sm text-foreground">{t('hero.preview.sidePro')}</span>
                                 </div>
                                 <div className="space-y-1.5">
-                                    <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('hero.preview.roleLabel')}</span>
+                                    <span className="block text-xs font-medium text-muted-foreground">{t('hero.preview.roleLabel')}</span>
                                     <span className="flex h-9 items-center rounded-md border border-border/70 bg-background px-2 text-sm text-foreground">{t('hero.preview.roleValue')}</span>
                                 </div>
                             </div>
@@ -184,13 +186,13 @@ const HeroPreview = () => {
 
                     <div className="space-y-3 rounded-lg border-2 border-border bg-card p-4" aria-hidden="true">
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sample.title}</p>
+                            <p className="text-sm font-semibold text-muted-foreground">{sample.title}</p>
                         </div>
 
                         <div className="space-y-3 rounded-md border border-primary/20 bg-primary/5 p-3">
                             {sample.rows.map((row, index) => (
                                 <div key={row.label} className={index > 0 ? "border-t border-primary/15 pt-3" : undefined}>
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-primary">{row.label}</p>
+                                    <p className="text-sm font-semibold text-primary">{row.label}</p>
                                     <p className="mt-1 text-sm leading-relaxed text-foreground">{row.text}</p>
                                 </div>
                             ))}

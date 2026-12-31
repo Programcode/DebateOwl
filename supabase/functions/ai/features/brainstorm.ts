@@ -21,18 +21,19 @@ export async function handleBrainstorm(ctx: FeatureContext): Promise<Response> {
   const outputMode = String(sanitizedInput.outputMode || "topfive");
 
   // Perform deep research to find relevant context
-  console.log("[BRAINSTORM] Starting deep research for motion:", motion);
+  console.log(`[BRAINSTORM] Starting deep research motionLength=${motion.length}`);
   ctx.stream?.phase("research");
   const research = await deepResearch(motion, "", researchDeps, DEEP_RESEARCH);
+  ctx.stream?.sources?.(research.readContent);
   const searchContext = buildResearchContext(research);
 
   // Build prompt with research context
   const systemPrompt = await buildSystemPromptFor(feature, research);
   const userPrompt = buildUserPrompt(feature, sanitizedInput, searchContext);
   const messages = [{ role: "user", content: userPrompt }];
-  const aiResult = recordMainResult(await callAI(provider, model, systemPrompt, messages, reasoningEffort, "brainstorm", workSignal, ctx.stream));
+  const aiResult = recordMainResult(await callAI(model, systemPrompt, messages, reasoningEffort, "brainstorm", workSignal, ctx.stream));
   const output = cleanGeneratedText(aiResult.output);
-  enforceBrainstormControls(output, side, outputMode);
+  enforceBrainstormControls(output, outputMode);
 
   // Build discovered sources from research
   const discoveredSources = buildDiscoveredSources(research);

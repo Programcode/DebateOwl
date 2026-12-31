@@ -5,10 +5,11 @@ import { createClient, type User } from "https://esm.sh/@supabase/supabase-js@2.
 import { HttpError, jsonError, requireUser } from "../_shared/auth.ts";
 import { createEdgeStripe } from "../_shared/stripe.ts";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import {
   findCustomerOwnedByUser,
   isAllowedCheckoutRedirectUrl,
-} from "../create-checkout/checkout-security.ts";
+} from "../_shared/checkout-security.ts";
 
 // Validate required environment variables
 const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY");
@@ -112,35 +113,23 @@ export async function handleRequest(req: Request): Promise<Response> {
     try {
       body = await req.json();
     } catch {
-      return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Invalid JSON body" }, 400, corsHeaders);
     }
 
     const rawBody = (body && typeof body === "object") ? body as Record<string, unknown> : {};
     const returnUrl = typeof rawBody.returnUrl === "string" ? rawBody.returnUrl.trim() : "";
 
     if (!returnUrl) {
-      return new Response(JSON.stringify({ error: "Missing returnUrl" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Missing returnUrl" }, 400, corsHeaders);
     }
 
     if (!isAllowedCheckoutRedirectUrl(returnUrl)) {
-      return new Response(JSON.stringify({ error: "returnUrl must use an approved app origin" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "returnUrl must use an approved app origin" }, 400, corsHeaders);
     }
 
     const customerId = await findCustomerIdByUser({ id: user.id, email: user.email });
     if (!customerId) {
-      return new Response(JSON.stringify(NO_ACTIVE_SUBSCRIPTION), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse(NO_ACTIVE_SUBSCRIPTION, 400, corsHeaders);
     }
 
     const portalSession = await stripe.billingPortal.sessions.create({
@@ -150,10 +139,7 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     console.log(`[PORTAL] Created session for user ${user.id}`);
 
-    return new Response(JSON.stringify({ url: portalSession.url }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ url: portalSession.url }, 200, corsHeaders);
   } catch (err) {
     const { status, body } = classifyStripeError(err);
     const stripeErr = err as { type?: string; code?: string; requestId?: string; message?: string };
@@ -163,10 +149,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       requestId: stripeErr.requestId,
       message: typeof stripeErr.message === "string" ? stripeErr.message : String(err),
     }).slice(0, 2000));
-    return new Response(JSON.stringify(body), {
-      status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse(body, status, corsHeaders);
   }
 }
 

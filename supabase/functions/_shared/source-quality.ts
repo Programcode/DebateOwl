@@ -2,7 +2,6 @@ export type ExaResult = {
   title?: string;
   url?: string;
   content?: string;
-  description?: string;
   publishedDate?: string;
 };
 
@@ -205,7 +204,7 @@ function tokenize(text: string): string[] {
 function inferSourceType(result: ExaResult): SourceType {
   const url = result.url || "";
   const host = hostFromUrl(url);
-  const haystack = `${result.title || ""} ${url} ${result.content || result.description || ""}`;
+  const haystack = `${result.title || ""} ${url} ${result.content || ""}`;
 
   if (
     /(^|\.)gov(\.|$)|\.gov\//i.test(host) || /\.europa\.eu$/i.test(host) ||
@@ -255,7 +254,7 @@ function specificityScore(result: ExaResult, claim: string): number {
   const claimTokens = tokenize(claim).filter((token) => !["best", "should", "would", "with", "that", "from", "this", "have"].includes(token));
   if (claimTokens.length === 0) return 0;
 
-  const haystack = `${result.title || ""} ${result.url || ""} ${result.content || result.description || ""}`.toLowerCase();
+  const haystack = `${result.title || ""} ${result.url || ""} ${result.content || ""}`.toLowerCase();
   const matches = claimTokens.filter((token) => haystack.includes(token)).length;
   return Math.min(22, Math.round((matches / Math.min(claimTokens.length, 8)) * 22));
 }
@@ -275,7 +274,7 @@ function domainBonus(result: ExaResult, claim: string, locale?: ResearchLocale):
   if (/\/(results?|tabs?|standings?|rankings?|tournament|participants|draw)\b/i.test(url)) score += 10;
   if (/\.(pdf)$/i.test(url)) score += 4;
   if (/\/search[/?]|[?&]q=/.test(url)) score -= 14;
-  if ((result.content || result.description || "").length < 240) score -= 8;
+  if ((result.content || "").length < 240) score -= 8;
 
   return score;
 }
@@ -459,7 +458,7 @@ export function buildSearchRequests(
     if (!isDuplicate) deduplicated.push(request);
   }
 
-  return deduplicated.slice(0, 6);
+  return deduplicated;
 }
 
 // Bounded per-result snippet: Exa may return up to 10k characters per result,
@@ -473,7 +472,7 @@ export function formatRankedSearchResults(results: RankedSearchResult[]): string
     `Source type: ${r.sourceType}`,
     `Quality: ${r.qualityLabel} (${r.qualityScore})`,
     `Why selected: ${r.qualityReasons.join(", ") || "general relevance"}`,
-    `Content: ${(r.content || r.description || "").slice(0, MAX_RESULT_SNIPPET_CHARS)}`,
+    `Content: ${(r.content || "").slice(0, MAX_RESULT_SNIPPET_CHARS)}`,
     "---",
   ].join("\n")).join("\n");
 }

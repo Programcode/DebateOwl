@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import cluster from '@/config/ai-debate-cluster.json';
 
 /**
@@ -12,3 +13,12 @@ export const AI_DEBATE_LINKS: readonly { path: string; anchor: string }[] = clus
 
 /** The /ai-debate page, once it is live. */
 export const AI_DEBATE_PARTNER = AI_DEBATE_LINKS.find((link) => link.path === '/ai-debate');
+
+/**
+ * The text a link shows. English keeps the exact search phrase, which the
+ * prerendered pages carry; other languages show the guide's translated name.
+ * The pages themselves are in English, so mark each link with hrefLang="en".
+ */
+export function aiDebateLinkLabel({ path, anchor }: { path: string; anchor: string }, t: TFunction, language: string): string {
+  return language === 'en' ? anchor[0].toUpperCase() + anchor.slice(1) : t(`guideHub.links.${path.slice(1)}`);
+}

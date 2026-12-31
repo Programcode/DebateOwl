@@ -2,7 +2,9 @@ import { useTranslation } from "react-i18next";
 import { Reveal } from "./Reveal";
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { buttonVariants } from "@/components/ui/button";
 import { useRoutePrefetch } from "@/hooks/use-route-prefetch";
+import { cn } from "@/lib/utils";
 
 const FinalCTA = () => {
     const { t } = useTranslation();
@@ -21,9 +23,9 @@ const FinalCTA = () => {
                     <h2 className="section-heading">{t('finalCta.title')}</h2>
 
                     <div className="mt-8 flex justify-center">
-                        <Link to="/app" {...appPrefetch} className="btn-primary-gradient inline-flex w-full items-center justify-center gap-3 px-10 py-4 text-lg sm:w-auto md:py-5">
-                            <span className="relative z-10">{t('finalCta.cta')}</span>
-                            <ArrowRight aria-hidden="true" className="relative z-10 h-5 w-5" />
+                        <Link to="/app" {...appPrefetch} className={cn(buttonVariants({ size: "lg" }), "h-auto whitespace-normal w-full gap-3 px-10 py-4 text-lg sm:w-auto md:py-5 [&_svg]:size-5")}>
+                            <span>{t('finalCta.cta')}</span>
+                            <ArrowRight aria-hidden="true" />
                         </Link>
                     </div>
                 </Reveal>

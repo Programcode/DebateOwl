@@ -27,7 +27,7 @@ const SITE = JSON.parse(readFileSync('src/config/site.json', 'utf8'));
 const SITE_ORIGIN = SITE.origin;
 const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
 // Indexed pages that answer no question of their own.
-const NO_SHORT_ANSWER = new Set(['/terms', '/privacy', '/expocit/sources']);
+const NO_SHORT_ANSWER = new Set(['/terms', '/privacy']);
 
 const problems = [];
 const report = (where, message) => problems.push(`${where}: ${message}`);
@@ -92,9 +92,6 @@ function checkUrl(url, where, fromFile) {
   if (parsed.origin !== SITE_ORIGIN) return;
   const target = url.startsWith('#') ? fromFile : resolvePath(decodeURIComponent(parsed.pathname));
   if (!target || !existsSync(target)) {
-    // /best-ai-for-debate is a separate draft. These pages link to it before that file exists.
-    const pending = decodeURIComponent(parsed.pathname).replace(/\/+$/, '') || '/';
-    if (pending === '/best-ai-for-debate') return;
     report(where, `${url} does not resolve to a page`);
     return;
   }

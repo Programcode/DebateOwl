@@ -20,13 +20,9 @@ export function registerServiceWorker() {
           const urls = assetUrls(entries);
           if (urls.length) registration.active?.postMessage({ type: 'CACHE_VISITED_ASSETS', urls });
         };
-        send(performance.getEntriesByType('resource'));
-
-        if (typeof PerformanceObserver !== 'undefined') {
-          const observer = new PerformanceObserver((list) => send(list.getEntries()));
-          observer.observe({ type: 'resource', buffered: true });
-          window.setTimeout(() => observer.disconnect(), 5_000);
-        }
+        const observer = new PerformanceObserver((list) => send(list.getEntries()));
+        observer.observe({ type: 'resource', buffered: true });
+        window.setTimeout(() => observer.disconnect(), 5_000);
       })
       .catch((error) => {
         console.warn('[PWA] Service worker registration failed:', error);

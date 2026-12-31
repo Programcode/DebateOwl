@@ -57,7 +57,7 @@ export default tseslint.config(
         {
           paths: [
             "react", "react-dom", "react-native", "react-i18next", "zustand", "@supabase/supabase-js", "posthog-js",
-            "sonner", "react-router-dom", "reactflow", "lucide-react", "framer-motion", "jspdf", "docx",
+            "sonner", "react-router-dom", "reactflow", "lucide-react", "jspdf", "docx",
           ].map((name) => ({ name, message: "Shared packages stay platform-neutral; keep this in the app." })),
           patterns: [
             { group: ["@sentry/*", "@radix-ui/*"], message: "Shared packages stay platform-neutral; keep this in the app." },

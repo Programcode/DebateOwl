@@ -1,18 +1,23 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Owl, OwlAvatar } from '@/components/brand/Owl';
 import { CountUp } from '@/components/ui/count-up';
 import { useTranslation } from 'react-i18next';
-import { Award, BarChart3, Download, FileText, Lightbulb, Mic, RotateCcw, Sparkles, Target, UserRound, Check } from 'lucide-react';
-import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { BarChart3, Download, FileText, Lightbulb, Mic, RotateCcw, Sparkles, Target, UserRound, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Markdown } from '@/components/ui/markdown';
 import { cn } from '@/lib/utils';
 import { formatRoundTime, getSparringFormat } from '@/lib/sparring/formats';
 import type { SparringScorecard } from '@/lib/ai/schemas/sparring';
+import { loadScoreRadar } from './score-radar';
+import { CategoryScore, ScoreTotals } from './SparringScores';
 import type { SparringSession } from '@/lib/stores/sparring-store';
 import { DeliveryFacts } from '@/components/features/voice/DeliveryFacts';
+import { lazyChunk } from '@/lib/lazy-chunk';
+
+const ScoreRadar = lazyChunk(loadScoreRadar);
 
 interface SparringScorecardProps {
   session: SparringSession;
@@ -39,8 +44,8 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
   const chartData = scorecard.categories.map((category) => ({
     // The axis shows this value, so it carries the translated name.
     category: t(`sparring.category.${category.name}`, category.name),
-    You: category.userScore,
-    Opponent: category.aiScore,
+    user: category.userScore,
+    opponent: category.aiScore,
   }));
   const winnerText = scorecard.winner === 'user'
     ? t('sparring.scorecard.userWon', 'You won the ballot')
@@ -50,18 +55,18 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary"><Award className="h-3.5 w-3.5" aria-hidden="true" /> {t('sparring.scorecard.eyebrow', 'Round review')}</div>
-          <h1 className="mt-2 font-display text-3xl font-[600] tracking-[-0.015em] text-heading sm:text-4xl">{t('sparring.scorecard.heading', 'Here is what happened in the room.')}</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{session.motion}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {onExport && <Button type="button" variant="outline" onClick={onExport}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportDocx', 'Export DOCX')}</Button>}
-          {onExportPdf && <Button type="button" variant="ghost" onClick={onExportPdf}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportPdf', 'PDF')}</Button>}
-          <Button type="button" onClick={onRestart}><RotateCcw className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.restart', 'Start another round')}</Button>
-        </div>
-      </header>
+      <PageHeader
+        className="mb-0"
+        title={t('sparring.scorecard.eyebrow', 'Round review')}
+        meta={session.motion}
+        actions={(
+          <>
+            {onExport && <Button type="button" variant="outline" onClick={onExport}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportDocx', 'Export DOCX')}</Button>}
+            {onExportPdf && <Button type="button" variant="ghost" onClick={onExportPdf}><Download className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.exportPdf', 'PDF')}</Button>}
+            <Button type="button" onClick={onRestart}><RotateCcw className="h-4 w-4" aria-hidden="true" />{t('sparring.scorecard.restart', 'Start another round')}</Button>
+          </>
+        )}
+      />
 
       <section className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(260px,0.72fr)]" aria-labelledby="result-heading">
         <Card className="overflow-hidden border-primary/20">
@@ -71,18 +76,16 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
                 {/* The owl celebrates a win and holds up one point to work on otherwise. */}
                 <Owl pose={scorecard.winner === 'user' ? 'celebrating' : 'idea'} size={96} priority className="-my-2 motion-safe:animate-in zoom-in-90 fade-in-0 duration-500 ease-overshoot" />
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{t('sparring.scorecard.finalResult', 'Final result')}</p>
-                  <h2 id="result-heading" className="mt-1 font-display text-2xl font-[600] text-heading">{winnerText}</h2>
+                  <h2 id="result-heading" className="font-display text-2xl font-[600] text-heading">{winnerText}</h2>
                 </div>
               </div>
               <Badge variant="outline" className={cn('rounded-full px-3 py-1.5 text-xs', winnerTone(scorecard.winner))}>{scorecard.winner === 'user' && <Check className="success-pop h-3.5 w-3.5 [--success-delay:700ms]" strokeWidth={3} aria-hidden="true" />}{scorecard.winner === 'tie' ? t('sparring.scorecard.tied', 'Tied') : scorecard.winner === 'user' ? t('sparring.scorecard.winner', 'Winner') : t('sparring.scorecard.keepTraining', 'Keep training')}</Badge>
             </div>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
-              <ScoreTotal label={t('sparring.scorecard.yourScore', 'Your score')} score={scorecard.userScore} icon={<UserRound className="h-4 w-4" aria-hidden="true" />} isWinner={scorecard.winner === 'user'} topScoreLabel={t('sparring.scorecard.topScore', 'Top score')} />
-              <ScoreTotal label={t('sparring.scorecard.opponentScore', 'Opponent score')} score={scorecard.aiScore} icon={<OwlAvatar pose="arguing" size={22} />} isWinner={scorecard.winner === 'ai'} topScoreLabel={t('sparring.scorecard.topScore', 'Top score')} />
+            <div className="mt-8">
+              <ScoreTotals user={<CountUp value={scorecard.userScore} />} ai={<CountUp value={scorecard.aiScore} />} winner={scorecard.winner} />
             </div>
             <div className="mt-7 rounded-lg border-2 border-border bg-surface-sunken/60 p-4 sm:p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t('sparring.scorecard.verdict', "Judge's verdict")}</p>
+              <p className="text-sm font-semibold text-muted-foreground">{t('sparring.scorecard.verdict', "Judge's verdict")}</p>
               <p className="mt-2 text-base leading-7 text-foreground">{scorecard.verdict}</p>
             </div>
           </CardContent>
@@ -95,16 +98,7 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
           </CardHeader>
           <CardContent className="pt-0">
             <div className="h-[270px] w-full" aria-label={t('sparring.scorecard.radarLabel', 'Radar chart comparing category scores')}>
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart data={chartData} cx="50%" cy="50%" outerRadius="70%">
-                  <PolarGrid stroke="hsl(var(--border))" />
-                  <PolarAngleAxis dataKey="category" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} />
-                  <PolarRadiusAxis angle={90} domain={[0, 25]} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} />
-                  <Radar name={t('sparring.user', 'You')} dataKey="You" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.22} />
-                  <Radar name={t('sparring.opponent', 'Opponent')} dataKey="Opponent" stroke="hsl(var(--muted-foreground))" fill="hsl(var(--muted-foreground))" fillOpacity={0.1} />
-                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '0.5rem', color: 'hsl(var(--foreground))' }} />
-                </RadarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={null}><ScoreRadar data={chartData} /></Suspense>
             </div>
             <p className="text-center text-xs text-muted-foreground">{t('sparring.scorecard.radarNote', 'Visual summary only. Read the text scores below for the full feedback.')}</p>
           </CardContent>
@@ -119,19 +113,11 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
         <CardContent className="grid gap-4 md:grid-cols-2">
           {scorecard.categories.map((category) => (
             <article key={category.name} className="rounded-xl border border-border/70 bg-background p-4 sm:p-5" aria-labelledby={`category-${category.name}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 id={`category-${category.name}`} className="font-semibold">{t(`sparring.category.${category.name}`, category.name)}{category.name === 'Delivery' && <span className="ml-2 text-xs font-normal text-muted-foreground">{spokenRound ? t('voiceRound.scorecard.measuredOnly') : t('sparring.scorecard.writtenOnly', 'written only')}</span>}</h3>
-                  <p className="sr-only">{t('sparring.scorecard.accessibleCategoryScore', 'Your score {{user}} out of 25. Opponent score {{opponent}} out of 25.', { user: category.userScore, opponent: category.aiScore })}</p>
-                </div>
-                <div className="flex items-center gap-2 font-mono text-sm tabular-nums" aria-hidden="true">
-                  <span className="text-primary">{category.userScore}</span><span className="text-muted-foreground">/25</span><span className="text-border">·</span><span className="text-muted-foreground">{category.aiScore}</span>
-                </div>
-              </div>
-              <div className="mt-3 space-y-2" aria-hidden="true">
-                <div className="flex items-center gap-2"><span className="w-12 text-xs text-muted-foreground">{t('sparring.user', 'You')}</span><div className="h-1.5 flex-1 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(category.userScore / 25) * 100}%` }} /></div></div>
-                <div className="flex items-center gap-2"><span className="w-12 text-xs text-muted-foreground">{t('sparring.scorecard.aiShort', 'AI')}</span><div className="h-1.5 flex-1 rounded-full bg-muted"><div className="h-full rounded-full bg-muted-foreground/50" style={{ width: `${(category.aiScore / 25) * 100}%` }} /></div></div>
-              </div>
+              <CategoryScore
+                title={<h3 id={`category-${category.name}`} className="font-semibold">{t(`sparring.category.${category.name}`, category.name)}{category.name === 'Delivery' && <span className="ml-2 text-xs font-normal text-muted-foreground">{spokenRound ? t('voiceRound.scorecard.measuredOnly') : t('sparring.scorecard.writtenOnly', 'written only')}</span>}</h3>}
+                user={category.userScore}
+                ai={category.aiScore}
+              />
               <p className="mt-4 text-sm leading-6 text-muted-foreground">{category.feedback}</p>
             </article>
           ))}
@@ -189,15 +175,6 @@ export function SparringScorecard({ session, scorecard, onRestart, onExport, onE
           </CardContent>
         )}
       </Card>
-    </div>
-  );
-}
-
-function ScoreTotal({ label, score, icon, isWinner, topScoreLabel }: { label: string; score: number; icon: React.ReactNode; isWinner: boolean; topScoreLabel: string }) {
-  return (
-    <div className={cn('rounded-lg border-2 p-4', isWinner ? 'border-brand bg-brand-tint shadow-[0_4px_0_var(--do-primary-tint-border)]' : 'border-border bg-card')}>
-      <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">{icon}{label}{isWinner && <span className="ml-auto text-xs font-extrabold text-primary">{topScoreLabel}</span>}</div>
-      <p className="mt-2 font-display text-5xl font-[600] tracking-[-0.02em] text-heading tabular-nums"><CountUp value={score} /><span className="ml-1 text-lg font-normal text-muted-foreground">/100</span></p>
     </div>
   );
 }

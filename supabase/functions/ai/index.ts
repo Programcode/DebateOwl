@@ -35,11 +35,11 @@ import {
   effectiveReasoningEffort,
   isModelSelection,
   isReasoningEffort,
+  resolveModel,
   retiredModelSuccessor,
   type ModelCatalogEntry,
   type ModelSelection,
 } from "../_shared/model-catalog.ts";
-import { resolveModelSelection } from "../_shared/auto-model-router.ts";
 import { JEV_MODEL } from "../_shared/jev.ts";
 import {
   rankSourcesForRequest,
@@ -48,7 +48,6 @@ import {
 } from "../_shared/source-decisions.ts";
 import { evaluateCrossfireExchange } from "../_shared/crossfire-signals.ts";
 import {
-  type Provider,
   type ResearchContext,
   type ResearchDeps,
 } from "../_shared/research.ts";
@@ -63,6 +62,7 @@ import {
   type QuotaSession,
   type RateLimitResult,
   refundQuotaReservation,
+  startAccessReads,
 } from "../_shared/entitlements.ts";
 import { REFUND_MAX_DELIVERED_CHARS } from "../_shared/usage-limits.ts";
 import {
@@ -84,10 +84,8 @@ import {
 import {
   badRequest,
   generateRequestId,
-  getGlobalPrompt,
   log,
-  narrowSparringDatabase,
-  sparringSupabase,
+  sparringDatabase,
   supabase,
   supabaseServiceKey,
   sparringIntegritySecret,
@@ -108,17 +106,15 @@ import {
 import { streamFeatureResponse } from "./stream.ts";
 import { createRunResultRecorder, parseResultKey, type RunResultsDatabase } from "./run-results.ts";
 import { workerTimeLeft } from "../_shared/background.ts";
+import { BodyTooLargeError, readBoundedBody } from "../_shared/bounded-body.ts";
+import { jsonResponse } from "../_shared/json-response.ts";
 import {
   isRecord,
   MAX_REQUEST_BODY_BYTES,
-  parsePersonalSourceIds,
-  readBoundedJsonBody,
-  RequestBodyTooLargeError,
   sanitizeInput,
 } from "./request.ts";
 import { cleanGeneratedText, getCurrentDateContext } from "./text.ts";
 import {
-  boundCrossfireSources,
   claimCrossfireSignalToken,
   type CrossfireInput,
   validateCrossfireInput,
@@ -133,16 +129,6 @@ import { handleFactoids } from "./features/factoids.ts";
 import { handleGenerate } from "./features/generate.ts";
 import { handleSparring } from "./features/sparring.ts";
 
-export { createRequestBudgetSignal, MAX_REQUEST_BODY_BYTES };
-export {
-  MAX_CROSSFIRE_ARGUMENT_CHARS,
-  MAX_CROSSFIRE_PROMPT_CHARS,
-  MAX_CROSSFIRE_RESOLUTION_CHARS,
-  MAX_CROSSFIRE_SEED_QUESTIONS,
-  MAX_CROSSFIRE_TRANSCRIPT_CHARS,
-  MAX_CROSSFIRE_TRANSCRIPT_TURNS,
-  MAX_CROSSFIRE_TURN_CHARS,
-} from "./features/crossfire-input.ts";
 
 // A streamed run that has not answered this long after its request arrived
 // is answered with a timeout: past the provider budget, before Supabase's
@@ -178,11 +164,11 @@ export async function handleRequest(req: Request): Promise<Response> {
   const workSignal = createRequestBudgetSignal(AbortSignal.any([req.signal, streamCancel.signal]));
   let body: Record<string, unknown>;
   try {
-    const parsedBody = await readBoundedJsonBody(req);
+    const parsedBody = JSON.parse(await readBoundedBody(req, MAX_REQUEST_BODY_BYTES, req.signal)) as unknown;
     if (!isRecord(parsedBody)) throw new Error("JSON body must be an object");
     body = parsedBody;
   } catch (error) {
-    if (error instanceof RequestBodyTooLargeError) {
+    if (error instanceof BodyTooLargeError) {
       log(requestId, "WARN", "Request body exceeded byte limit");
       return badRequest(error.message, corsHeaders, 413);
     }
@@ -207,14 +193,14 @@ export async function handleRequest(req: Request): Promise<Response> {
   if (body.quotaCheck === true) {
     const quota = await peekRateLimit(userId, requestedModel);
     if (quota.statusCode === 500) return badRequest("Unable to verify your quota", corsHeaders, 500);
-    return new Response(JSON.stringify({
+    return jsonResponse({
       quota: { allowed: quota.allowed, code: quota.code, limit: quota.limit, current: quota.current, units: quota.units },
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }, 200, corsHeaders);
   }
   let model = DEFAULT_MODEL as string;
   let modelEntry: ModelCatalogEntry = modelForRequest(DEFAULT_MODEL);
   let resolvedModelMeta: string | undefined;
-  const provider: Provider = OPENROUTER_PROVIDER;
+  const provider = OPENROUTER_PROVIDER;
   const requestedReasoningEffort = body.reasoningEffort === undefined
     ? undefined
     : isReasoningEffort(body.reasoningEffort) ? body.reasoningEffort : null;
@@ -231,14 +217,8 @@ export async function handleRequest(req: Request): Promise<Response> {
   // The per-user custom system prompt was replaced by each Current Debate's
   // settings and instructions. A customSystemPrompt field from an older
   // client is ignored.
-  let rawSources = body.sources;
-  const sourceIdsResult = parsePersonalSourceIds(body.sourceIds);
-  if ("error" in sourceIdsResult) return badRequest(sourceIdsResult.error, corsHeaders);
-  if (sourceIdsResult.value !== undefined && body.sources !== undefined) {
-    return badRequest("Send sourceIds instead of source content", corsHeaders);
-  }
-  // Current Debate context arrives as IDs only. When present it replaces the
-  // legacy sourceIds field, which clients also send for older servers.
+  // Library sources arrive as IDs inside debateContext. Clients still send an
+  // empty top-level sourceIds, which is ignored.
   let debateContextRequest: DebateContextRequest | undefined;
   if (body.debateContext !== undefined && body.debateContext !== null) {
     const parsedDebateContext = parseDebateContextRequest(body.debateContext);
@@ -246,7 +226,6 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (body.workspaceContext !== undefined) {
       return badRequest("Debate context cannot be mixed with workspace context", corsHeaders);
     }
-    if (body.sources !== undefined) return badRequest("Send debate source IDs instead of source content", corsHeaders);
     debateContextRequest = parsedDebateContext.value;
   }
 
@@ -255,7 +234,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     feature,
     provider,
     model: requestedModel,
-    sourcesCount: debateContextRequest?.sourceIds.length ?? sourceIdsResult.value?.length ?? (Array.isArray(rawSources) ? rawSources.length : 0),
+    sourcesCount: debateContextRequest?.sourceIds.length ?? 0,
     debateContext: Boolean(debateContextRequest),
   });
 
@@ -263,8 +242,6 @@ export async function handleRequest(req: Request): Promise<Response> {
 
   let input: Record<string, unknown> = rawInput;
   let crossfireInput: CrossfireInput | undefined;
-  let crossfireSources: PromptSource[] = [];
-  let crossfireSourcesTruncated = false;
   if (feature === "crossfire") {
     const crossfireResult = validateCrossfireInput(rawInput);
     if ("error" in crossfireResult) {
@@ -275,20 +252,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     input = crossfireInput as unknown as Record<string, unknown>;
   }
   const sanitizeResult = sanitizeInput(input);
-  if ("rejected" in sanitizeResult) {
-    log(requestId, "WARN", "Request rejected by sanitization", { reason: sanitizeResult.rejected });
-    return badRequest(sanitizeResult.rejected, corsHeaders);
-  }
   const sanitizedInput = sanitizeResult.sanitized;
   const controlError = validateControlInput(feature, sanitizedInput);
   if (controlError) {
     log(requestId, "WARN", "AI control validation failed", { reason: controlError });
     return badRequest(controlError, corsHeaders);
   }
-  let responseTruncated = sanitizeResult.truncated || crossfireSourcesTruncated;
-  let sources: PromptSource[] = feature === "crossfire"
-    ? crossfireSources
-    : Array.isArray(rawSources) ? rawSources as PromptSource[] : [];
+  let responseTruncated = sanitizeResult.truncated;
+  let sources: PromptSource[] = [];
+  let rankableSources: Array<PromptSource & { id: string; metadata: Record<string, unknown> }> = [];
   let validatedSparringRequest: SparringRequest | undefined;
   if (feature === "sparring") {
     const sparringResult = parseSparringRequest(sanitizedInput);
@@ -353,6 +325,10 @@ export async function handleRequest(req: Request): Promise<Response> {
     return Object.keys(meta).length > 0 ? { ...enriched, meta } : enriched;
   };
 
+  // Read alongside the debate or Library below. Nothing is reserved until
+  // checkRateLimit judges them, after every refusal that must stay free. A
+  // Crossfire signal is not charged and only checks for a ban.
+  const accessReads = crossfireInput?.operation === "signal" ? undefined : startAccessReads(userId);
   if (debateContextRequest) {
     try {
       loadedDebate = await loadDebateContext(supabase as unknown as DebateContextDatabase, userId, debateContextRequest);
@@ -365,54 +341,15 @@ export async function handleRequest(req: Request): Promise<Response> {
       return badRequest("Unable to load debate context", corsHeaders, 500);
     }
     // A live sparring round stays transcript-only: no Library evidence.
-    const debateSources = feature === "sparring" ? [] : loadedDebate.sources;
+    // Crossfire uses it only when the student switched the Library on.
+    const debateSources = feature === "sparring" || (crossfireInput && !crossfireInput.config.useSourceLibrary) ? [] : loadedDebate.sources;
     const bounded = boundPromptSources(debateSources);
     debateSourceCounts = {
       omittedForSize: debateSources.length - bounded.length,
       shortened: bounded.filter((source, index) => source.content.length < debateSources[index].content.length).length,
     };
-    rawSources = bounded.map((source, index) => ({
-      ...source,
-      id: debateSources[index].id,
-      ...(debateSources[index].metadata ? { metadata: debateSources[index].metadata } : {}),
-    }));
     sources = bounded;
-  } else if (sourceIdsResult.value !== undefined) {
-    if (body.workspaceContext !== undefined && sourceIdsResult.value.length > 0) {
-      return badRequest("Personal sources cannot be mixed with workspace context", corsHeaders);
-    }
-    if (sourceIdsResult.value.length === 0) {
-      rawSources = [];
-      sources = [];
-    } else {
-      const { data, error } = await supabase
-        .from("sources")
-        .select("id,title,content,origin,type,metadata")
-        .eq("user_id", userId)
-        .eq("is_active", true)
-        .in("id", sourceIdsResult.value);
-      if (error) {
-        log(requestId, "ERROR", "Unable to load personal sources", { error: error.message });
-        return badRequest("Unable to load source library", corsHeaders, 500);
-      }
-      const rows = Array.isArray(data) ? data.filter(isRecord) : [];
-      const rowById = new Map(rows.map((row) => [String(row.id), row]));
-      const orderedRows = sourceIdsResult.value.flatMap((id) => {
-        const row = rowById.get(id);
-        if (!row || typeof row.title !== "string" || !row.title.trim() || typeof row.content !== "string" || !row.content || typeof row.type !== "string" || !row.type.trim()) return [];
-        return [row];
-      });
-      const bounded = boundPromptSources(orderedRows);
-      rawSources = bounded.flatMap((source, index) => {
-        const row = orderedRows[index];
-        return row ? [{
-          ...source,
-          id: String(row.id),
-          ...(isRecord(row.metadata) ? { metadata: row.metadata } : {}),
-        }] : [];
-      });
-      sources = bounded;
-    }
+    rankableSources = bounded.map((source, index) => ({ ...source, id: debateSources[index].id, metadata: debateSources[index].metadata ?? {} }));
   }
 
   if (crossfireInput?.operation === "signal") {
@@ -434,21 +371,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     });
     const signalUsage = evaluated.jev?.usage ?? evaluated.jevUsage;
     if (signalUsage) await logUsage(userId, "jev_crossfire_signal", provider, JEV_MODEL, signalUsage, undefined, evaluated.jevUsage ? "error" : "success", evaluated.jevUsage ? "jev_incomplete" : undefined);
-    return new Response(JSON.stringify(await successBody({ output: evaluated.signal ? { signal: evaluated.signal } : {} })), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
-
-  if (feature === "crossfire" && crossfireInput) {
-    const sourcesResult = boundCrossfireSources(rawSources, crossfireInput.config.useSourceLibrary);
-    if ("error" in sourcesResult) {
-      log(requestId, "WARN", "Crossfire source validation failed", { reason: sourcesResult.error });
-      return badRequest(sourcesResult.error, corsHeaders);
-    }
-    crossfireSources = sourcesResult.value;
-    crossfireSourcesTruncated = sourcesResult.truncated;
-    sources = crossfireSources;
-    responseTruncated = responseTruncated || crossfireSourcesTruncated;
+    return jsonResponse(await successBody({ output: evaluated.signal ? { signal: evaluated.signal } : {} }), 200, corsHeaders);
   }
 
   if (body.workspaceContext !== undefined) {
@@ -506,21 +429,20 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (claim.claimed !== true) {
       workspaceThreadSettled = true;
       if (claim.status === "complete" && typeof claim.content === "string") {
-        return new Response(JSON.stringify(await successBody({
+        return jsonResponse(await successBody({
           output: { response: claim.content, followUpQuestions: [], uncertainties: [] },
-        })), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }), 200, corsHeaders);
       }
       return badRequest("Workspace thread generation is already in progress", corsHeaders, 409);
     }
   }
-  const sparringDatabase = narrowSparringDatabase(sparringSupabase);
   let sparringScoreClaimed = false;
   let sparringScoreClaimToken: string | undefined;
 
   if (validatedSparringRequest && !(await verifySparringTranscriptIntegrity(
     validatedSparringRequest,
     userId,
-    [sparringIntegritySecret, supabaseServiceKey],
+    sparringIntegritySecret,
   ))) {
     log(requestId, "WARN", "Rejected sparring transcript with invalid AI-turn integrity");
     return badRequest("Sparring transcript integrity check failed", corsHeaders);
@@ -535,34 +457,22 @@ export async function handleRequest(req: Request): Promise<Response> {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Score claim failed";
       log(requestId, "ERROR", "Unable to claim sparring score", { error: message });
-      return new Response(JSON.stringify({ error: "Unable to start sparring score" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Unable to start sparring score" }, 500, corsHeaders);
     }
     if (claim.status === "complete") {
-      return new Response(JSON.stringify(await successBody({
+      return jsonResponse(await successBody({
         output: { action: "score", scorecard: claim.scorecard },
         sessionId: validatedSparringRequest.sessionId,
-      })), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }), 200, corsHeaders);
     }
     if (claim.status === "conflict") {
-      return new Response(JSON.stringify({ error: "Sparring session ID is already in use" }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Sparring session ID is already in use" }, 409, corsHeaders);
     }
     if (claim.status === "in_progress") {
-      return new Response(JSON.stringify({ error: "Sparring score is already in progress", code: "score_in_progress" }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Sparring score is already in progress", code: "score_in_progress" }, 409, corsHeaders);
     }
     if (claim.status === "cleared") {
-      return new Response(JSON.stringify({ error: "This score request began before your data was cleared", code: "data_cleared" }), {
-        status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "This score request began before your data was cleared", code: "data_cleared" }, 409, corsHeaders);
     }
     sparringScoreClaimed = true;
     sparringScoreClaimToken = claim.token;
@@ -571,7 +481,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   // Check rate limits (includes subscription gating and model access)
   let rateLimit: RateLimitResult;
   try {
-    rateLimit = await checkRateLimit(userId, requestedModel, quotaSession);
+    rateLimit = await checkRateLimit(userId, requestedModel, quotaSession, accessReads);
   } catch (error) {
     await interruptWorkspaceThread();
     if (sparringScoreClaimed && sparringScoreClaimToken && validatedSparringRequest) {
@@ -579,10 +489,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
     const message = error instanceof Error ? error.message : "Rate-limit check failed";
     log(requestId, "ERROR", "Rate-limit check failed", { error: message });
-    return new Response(JSON.stringify({ error: "Unable to verify request limits" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Unable to verify request limits" }, 500, corsHeaders);
   }
   if (!rateLimit.allowed) {
     await interruptWorkspaceThread();
@@ -591,16 +498,13 @@ export async function handleRequest(req: Request): Promise<Response> {
       sparringScoreClaimed = false;
     }
     await logUsage(userId, feature, provider, requestedModel, undefined, undefined, "rate_limited", rateLimit.code);
-    return new Response(JSON.stringify({
+    return jsonResponse({
       error: rateLimit.reason,
       code: rateLimit.code,
       limit: rateLimit.limit,
       current: rateLimit.current,
       units: rateLimit.units,
-    }), {
-      status: rateLimit.statusCode || 429,
-      headers: { ...corsHeaders, "Content-Type": "application/json" }
-    });
+    }, rateLimit.statusCode || 429, corsHeaders);
   }
 
   // Every path that gives the units back goes through this, so a run is
@@ -609,24 +513,10 @@ export async function handleRequest(req: Request): Promise<Response> {
   let refund: Promise<boolean> | undefined;
   const refundOnce = () => refund ??= refundQuotaReservation(userId, reservation);
 
-  const routingStartedAt = Date.now();
   try {
-    const resolution = await resolveModelSelection({
-      requestedModel,
-      feature,
-      input: sanitizedInput,
-      canAccessProModels: Boolean(rateLimit.canAccessProModels),
-      reasoningEffort: requestedReasoningEffort,
-      sourceCount: Array.isArray(rawSources) ? rawSources.length : 0,
-      signal: workSignal,
-    });
-    model = resolution.resolvedModel;
-    modelEntry = resolution.modelEntry;
+    modelEntry = resolveModel(requestedModel, Boolean(rateLimit.canAccessProModels));
+    model = modelEntry.id;
     resolvedModelMeta = model;
-    const routingUsage = resolution.jev?.usage ?? resolution.jevUsage;
-    if (routingUsage) {
-      await logUsage(userId, "jev_model_router", provider, JEV_MODEL, routingUsage, Date.now() - routingStartedAt, resolution.jevUsage ? "error" : "success", resolution.jevUsage ? "jev_incomplete" : undefined);
-    }
   } catch (error) {
     await interruptWorkspaceThread();
     if (sparringScoreClaimed && sparringScoreClaimToken && validatedSparringRequest) {
@@ -641,30 +531,16 @@ export async function handleRequest(req: Request): Promise<Response> {
     return badRequest(message.includes("Pro") ? message : "Unable to route this request", corsHeaders, message.includes("Pro") ? 403 : 500);
   }
 
-  const sourceDecisionCandidates = Array.isArray(rawSources)
-    ? rawSources.slice(0, MAX_PROMPT_SOURCE_COUNT).flatMap((value, index): SourceDecisionCandidate[] => {
-      if (!isRecord(value) || typeof value.title !== "string" || typeof value.content !== "string" || typeof value.type !== "string") return [];
-      const metadata = isRecord(value.metadata) ? value.metadata : {};
-      const id = typeof value.id === "string" && value.id.trim() ? value.id.trim().slice(0, 128) : undefined;
-      const origin = typeof value.origin === "string" && value.origin.trim() ? value.origin.trim().slice(0, 500) : undefined;
-      const qualityLabel = metadata.qualityLabel === "strong" || metadata.qualityLabel === "moderate" || metadata.qualityLabel === "weak"
-        ? metadata.qualityLabel
-        : undefined;
-      const qualityScore = typeof metadata.qualityScore === "number" && Number.isFinite(metadata.qualityScore)
-        ? metadata.qualityScore
-        : undefined;
-      return [{
-        key: id ?? origin ?? `source-${index}`,
-        ...(id ? { id } : {}),
-        title: value.title,
-        content: value.content,
-        ...(origin ? { origin } : {}),
-        type: value.type,
-        ...(qualityLabel ? { qualityLabel } : {}),
-        ...(qualityScore !== undefined ? { qualityScore } : {}),
-      }];
-    })
-    : [];
+  const sourceDecisionCandidates = rankableSources.map(({ metadata, id, origin, ...source }): SourceDecisionCandidate => ({
+    key: id,
+    id,
+    ...source,
+    ...(origin ? { origin } : {}),
+    ...(metadata.qualityLabel === "strong" || metadata.qualityLabel === "moderate" || metadata.qualityLabel === "weak"
+      ? { qualityLabel: metadata.qualityLabel }
+      : {}),
+    ...(typeof metadata.qualityScore === "number" && Number.isFinite(metadata.qualityScore) ? { qualityScore: metadata.qualityScore } : {}),
+  }));
   if (feature !== "sparring" && feature !== "crossfire" && sourceDecisionCandidates.length > 0) {
     try {
       const ranked = await rankSourcesForRequest({
@@ -704,7 +580,6 @@ export async function handleRequest(req: Request): Promise<Response> {
   // Research sub-calls are small background steps, so they use the fixed
   // cheap model instead of the user's choice.
   const researchDeps: ResearchDeps = {
-    provider,
     model: BACKGROUND_MODEL,
     reasoningEffort: BACKGROUND_REASONING_EFFORT,
     signal: workSignal,
@@ -716,7 +591,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     },
     callModel: async (args) => {
       try {
-        const result = await callAI(args.provider, args.model, args.systemPrompt, args.messages, args.reasoningEffort, "research", args.signal, undefined, args.outputSchema);
+        const result = await callAI(args.model, args.systemPrompt, args.messages, args.reasoningEffort, "research", args.signal, undefined, args.outputSchema);
         // A provider that ignores cancellation must not append usage after the
         // research timeout has already been finalized by the parent request.
         if (result.usage && !args.signal?.aborted) researchUsage.push(result.usage);
@@ -746,15 +621,15 @@ export async function handleRequest(req: Request): Promise<Response> {
     completedMainUsage = result.usage;
     return result;
   };
-  // Layered system prompt: identity + task + JSON rules (+ admin/custom/knowledge).
+  // Layered system prompt: identity + task + JSON rules (+ knowledge).
   // Citation-honesty rules are added only when a feature actually obtained web
   // research, never on the promise of it.
-  const buildSystemPromptFor = async (feature: Feature, research?: ResearchContext | null, promptSources = sources) =>
+  const buildSystemPromptFor = async (promptFeature: Feature, research?: ResearchContext | null, promptSources = sources, task?: string) =>
     buildSystemPrompt({
-      feature,
+      feature: promptFeature,
+      task,
       dateContext: getCurrentDateContext(),
-      globalPrompt: await getGlobalPrompt(feature),
-      debateContext: debatePromptContextFor(loadedDebate, feature, validatedSparringRequest?.action),
+      debateContext: debatePromptContextFor(loadedDebate, promptFeature, validatedSparringRequest?.action),
       sparringVoice: validatedSparringRequest
         ? {
           spokenReplies: voiceRequested && validatedSparringRequest.action === "respond",
@@ -764,7 +639,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         : undefined,
       // Sparring is transcript-only. Do not let unrelated saved evidence alter
       // an opponent response or a judge's scorecard.
-      sources: feature === "sparring" && !workspaceAccess ? [] : promptSources,
+      sources: promptFeature === "sparring" && !workspaceAccess ? [] : promptSources,
       researchContext: hasResearch(research)
         ? "WEB RESEARCH RESULTS are attached to this request."
         : undefined,
@@ -819,9 +694,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         },
         respond: async (payload) => {
           usageLogged = true;
-          return new Response(JSON.stringify(await successBody(payload)), {
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
+          return jsonResponse(await successBody(payload), 200, corsHeaders);
         },
       };
 
@@ -839,7 +712,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         case "crossfire":
           return await handleCrossfire(ctx, {
             input: crossfireInput,
-            sources: crossfireSources,
+            sources,
             workspaceSources: workspaceAccess ? sources : null,
             debateContext: debatePromptContextFor(loadedDebate, feature),
             onOutputsOmittedForSize: () => {
@@ -865,19 +738,6 @@ export async function handleRequest(req: Request): Promise<Response> {
         case "attack":
           return await handleAttack(ctx);
       }
-
-      // Fallback for any other feature. Without its own cap it gets the
-      // largest one, a full case.
-      const systemPrompt = await buildSystemPromptFor(feature);
-      const userPrompt = buildUserPrompt(feature, sanitizedInput, "");
-      const messages = [{ role: "user", content: userPrompt }];
-      const fallbackResult = recordMainResult(await callAI(provider, model, systemPrompt, messages, reasoningEffort, "generate", workSignal, stream));
-      const output = cleanGeneratedText(fallbackResult.output);
-
-      const latencyMs = Date.now() - startTime;
-      await logUsage(userId, feature, provider, model, mergeNormalizedUsage([fallbackResult.usage, ...researchUsageForLog()]), latencyMs);
-      usageLogged = true;
-      return new Response(JSON.stringify(await successBody({ output })), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       console.error("[ERROR]", message.slice(0, 2000));
@@ -962,12 +822,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       // be bugs and are reported.
       const retryable = claudeUnavailable || timedOut || isIncompleteProviderStream(err) ? { retryable: true } : {};
       if (claudeUnavailable) {
-        return new Response(JSON.stringify({ error: CLAUDE_UNAVAILABLE_MESSAGE, code: CLAUDE_UNAVAILABLE_CODE, ...notCharged, ...retryable }), { status: CLAUDE_UNAVAILABLE_STATUS, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return jsonResponse({ error: CLAUDE_UNAVAILABLE_MESSAGE, code: CLAUDE_UNAVAILABLE_CODE, ...notCharged, ...retryable }, CLAUDE_UNAVAILABLE_STATUS, corsHeaders);
       }
       if (invalidOutput && !aborted) {
-        return new Response(JSON.stringify({ error: "The AI answer came back malformed. Please try again.", code: "invalid_output", ...notCharged }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return jsonResponse({ error: "The AI answer came back malformed. Please try again.", code: "invalid_output", ...notCharged }, 502, corsHeaders);
       }
-      return new Response(JSON.stringify({ error: "AI request failed. Please try again.", code: "provider_error", ...notCharged, ...retryable }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return jsonResponse({ error: "AI request failed. Please try again.", code: "provider_error", ...notCharged, ...retryable }, 500, corsHeaders);
     }
   };
 

@@ -8,9 +8,14 @@
 // every chat call goes to the real provider with the model pinned to
 // LIVE_MODEL, and calls past MAX_UPSTREAM_CALLS are refused to bound cost.
 // LIVE_MODEL=as-requested forwards the model the Edge Function chose.
+// Production shares the Anthropic account's limit on simultaneous requests, so
+// at most MAX_CONCURRENT_UPSTREAM chat calls run at once and the rest wait.
+// With UPSTREAM_KEY the proxy adds the real key itself and callers never see it.
 import { createServer } from "node:http";
 
 const port = Number(process.env.PORT ?? 8787);
+const host = process.env.HOST ?? "0.0.0.0";
+const upstreamKey = process.env.UPSTREAM_KEY;
 const upstream = process.env.UPSTREAM;
 const liveModel = process.env.LIVE_MODEL;
 const chatModel = (requested) => (liveModel === "as-requested" ? requested : liveModel);
@@ -29,6 +34,7 @@ const liveChatBody = (body) => {
   return { ...rest, model, provider: others };
 };
 const maxUpstreamCalls = Number(process.env.MAX_UPSTREAM_CALLS ?? 200);
+const maxConcurrentUpstream = Number(process.env.MAX_CONCURRENT_UPSTREAM ?? 4);
 if (upstream && !liveModel) throw new Error("LIVE_MODEL is required with UPSTREAM");
 if (upstream && liveModel !== "as-requested" && !liveModel.startsWith("anthropic/")) {
   throw new Error(`LIVE_MODEL must be an anthropic/ model (Anthropic BYOK) or as-requested, not ${liveModel}`);
@@ -40,6 +46,18 @@ let failures = [];
 // Replies cut off at max_tokens (finish_reason "length"), set through /__truncate.
 let truncations = [];
 let upstreamCalls = 0;
+let activeUpstream = 0;
+const waitingForSlot = [];
+async function takeSlot() {
+  if (activeUpstream < maxConcurrentUpstream) activeUpstream += 1;
+  else await new Promise((resolve) => waitingForSlot.push(resolve));
+}
+// A freed slot passes straight to the longest-waiting call.
+function freeSlot() {
+  const next = waitingForSlot.shift();
+  if (next) next();
+  else activeUpstream -= 1;
+}
 // Delay between streamed chunks; a test can slow it to keep a draft on screen.
 let streamDelayMs;
 
@@ -85,6 +103,33 @@ const r2Answer = (index) => ({
   counterpoint: `${MARK} answer ${index + 1}: that is not what the numbers show. Fare collection itself costs a large share of what it brings in, so the real gap is far smaller than they say (UITP, 2024). Low-income households already spend more of their budget on transport than anyone else (Eurostat, 2023). For a family on a low income, that difference is the bus to work or the walk. If the money were really the problem, why do cities that dropped fares keep them dropped? This is exactly our first argument: fares shut out the people who need transit most.`,
   source: "UITP, 2024",
 });
+
+// A case on Claude Haiku at low effort is planned, then written in parts by
+// writers that each return only their own (supabase/functions/ai/planned-case.ts).
+const casePlan = (user) => {
+  const rows = (kind) => Array.from({ length: Number(new RegExp(`- ${kind}: exactly (\\d+)`).exec(user)?.[1] ?? 3) }, (_, index) => [
+    `Free transit ${kind} ${index + 1}`,
+    "Fares keep the riders who need transit most off the bus.",
+    "Comparable cities gained riders after removing fares.",
+    "UITP, 2024",
+  ]);
+  return { points: rows("points"), answers: rows("answers") };
+};
+const casePart = (user) => {
+  const sources = [{ org: "UITP", year: "2024", claim: "Ridership rose after fares were removed", url: "https://www.uitp.org/free-fares-2024" }];
+  const answers = /Write exactly (\d+) counters/.exec(user)?.[1];
+  if (answers) return { counters: Array.from({ length: Number(answers) }, (_, index) => counter(index)), sources };
+  const all = generate(user);
+  // The planned arguments this writer was given, by their number in the plan.
+  const own = [...user.matchAll(/^\d+\. Free transit points (\d+)$/gm)].map((match) => contention(Number(match[1]) - 1));
+  if (!user.includes("the opening, the closing line")) return { contentions: own, sources };
+  return { opening: all.opening, caseStructure: all.caseStructure, closingLine: all.closingLine, contentions: own, sources: all.sources };
+};
+
+// An opening or a closing line on its own (supabase/functions/ai/case-section.ts).
+const caseSection = (user) => user.includes('{"closingLine"')
+  ? { closingLine: `${MARK} new closing line` }
+  : { opening: { hook: `${MARK} new hook: the last bus leaves half empty.` }, caseStructure: { thesis: `${MARK} new roadmap for the same arguments` } };
 
 // The role decides the shape, as the real prompt asks: the Introductor may
 // define an unclear term, R2 backs up the team's arguments and then answers
@@ -239,14 +284,17 @@ const sparring = (user, system) => /^SPARRING ACTION: score/m.test(user)
 
 const crossfire = (user) => {
   if (user.startsWith("CROSSFIRE DEBRIEF")) {
+    // Findings must cite real turns, so take the IDs from the prompt's transcript.
+    const ids = [...user.matchAll(/^\[turn-id=(\S+) sequence=/gm)].map((match) => match[1]);
+    if (!ids.length) return null;
     return {
       concessionsSecured: [],
-      controlledQuestions: [],
+      controlledQuestions: [{ turnIds: [ids[0]], claim: `${MARK} debrief: this turn asks for one specific thing, so it is hard to dodge.` }],
       weakOrRepetitiveQuestions: [],
-      evasiveOrIncompleteAnswers: [],
-      missedFollowUps: [],
-      betterFollowUpQuestions: [],
-      strongestExchange: null,
+      evasiveOrIncompleteAnswers: [{ turnIds: [ids.at(-1)], claim: "This turn never names a study or a city, so the evidence is still missing." }],
+      missedFollowUps: [{ turnIds: ids.slice(-2), claim: "Nobody pressed for the evidence after the answer avoided it." }],
+      betterFollowUpQuestions: [{ turnIds: [ids.at(-1)], question: "Can you name one city where car use fell after fares were dropped?", reason: "It asks for the example the answer left out." }],
+      strongestExchange: { turnIds: ids.slice(0, 2), claim: "This exchange went straight to whether free fares replace car trips." },
     };
   }
   const type = /must be type "(question|answer)"/.exec(user)?.[1];
@@ -264,9 +312,12 @@ const demoRebuttal = (user) => ({
 
 // Order matters only where one marker could appear inside another prompt.
 const routes = [
-  ["research-decision", "You decide whether a debate coaching answer needs live web research", () => ({ shouldSearch: false, query: "" })],
+  ["research-query", "You write the web search query for a debate coaching question", () => ({ query: "" })],
   ["research-queries", "generate 2-3 follow-up search queries", () => ({ queries: [] })],
   ["generate", "Generate a tournament-ready debate case", (user) => generate(user)],
+  ["generate", "You plan debate cases for school debaters", casePlan],
+  ["generate", "You write one part of a school debate case", casePart],
+  ["generate", "asked for a different version of one section", caseSection],
   ["attack", "Analyze the opponent's case clearly", attack],
   ["brainstorm", "Brainstorm arguments like experienced competitive debaters", brainstorm],
   ["factoids", "You are a debate research specialist", factoids],
@@ -316,11 +367,12 @@ function json(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
-function stream(res, finishReason = "stop") {
+async function stream(res, finishReason = "stop") {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
   const chunks = [`${MARK} streamed answer: `, "weigh access ", "against cost."];
   for (const content of chunks) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+    if (streamDelayMs) await new Promise((resolve) => setTimeout(resolve, streamDelayMs));
   }
   res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: finishReason }] })}\n\n`);
   res.write(`data: ${JSON.stringify({ choices: [], usage })}\n\n`);
@@ -365,7 +417,6 @@ async function proxy(req, res, path) {
     record.status = 429;
     return json(res, 429, { error: { message: `Live gate stopped after ${maxUpstreamCalls} provider calls` } });
   }
-  const started = Date.now();
   // A caller that hangs up (a cancelled live run) stops the upstream call too.
   // A streamed reply is complete at its finish reason; the caller may close
   // right after it without reading the trailing bytes.
@@ -374,10 +425,12 @@ async function proxy(req, res, path) {
   res.on("close", () => {
     if (!res.writableEnded) hangUp.abort();
   });
+  if (chat) await takeSlot();
+  const started = Date.now();
   try {
     const response = await fetch(`${upstream}${path.replace(/^\/api/, "")}`, {
       method: "POST",
-      headers: { authorization: req.headers.authorization ?? "", "content-type": "application/json" },
+      headers: { authorization: upstreamKey ? `Bearer ${upstreamKey}` : req.headers.authorization ?? "", "content-type": "application/json" },
       body: JSON.stringify(chat ? liveChatBody(body) : body),
       signal: hangUp.signal,
     });
@@ -410,11 +463,12 @@ async function proxy(req, res, path) {
     if (!res.headersSent) json(res, 502, { error: { message: "Live provider request failed" } });
     else res.destroy();
   } finally {
+    if (chat) freeSlot();
     record.ms = Date.now() - started;
   }
 }
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://fake");
   if (url.pathname === "/__requests" && req.method === "GET") return json(res, 200, requests);
   if (url.pathname === "/__stats" && req.method === "GET") {
@@ -500,4 +554,5 @@ createServer(async (req, res) => {
     choices: [{ index: 0, finish_reason: finishReason, message: { role: "assistant", content } }],
     usage,
   });
-}).listen(port, "0.0.0.0", () => console.log(`${upstream ? "live proxy" : "fake OpenRouter"} listening on ${port}`));
+});
+server.listen(port, host, () => console.log(`${upstream ? "live proxy" : "fake OpenRouter"} listening on ${server.address().port}`));

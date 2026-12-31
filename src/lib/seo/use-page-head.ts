@@ -65,10 +65,9 @@ function restoreShellHead() {
 }
 
 /**
- * The head of a page built from data, such as a published round: its title
- * and description, and an index directive and canonical URL only when the
- * head names a canonical path. Null, while the data loads or when there is
- * none, keeps the page noindex.
+ * usePageHead for an English-only page whose head comes from data, not the
+ * catalog, such as a Daily Motion or a published round. It is indexed only when
+ * the head names a canonical path; null (still loading, or no data) keeps it noindex.
  */
 export function useDataPageHead(head: PageHead | null) {
   const title = head?.title ?? SHELL_HEAD.title;

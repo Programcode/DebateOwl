@@ -2,7 +2,9 @@ import { useTranslation } from "react-i18next";
 import { Reveal } from "./Reveal";
 import { Check, Crown, Sparkles, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { buttonVariants } from "@/components/ui/button";
 import { useRoutePrefetch } from "@/hooks/use-route-prefetch";
+import { cn } from "@/lib/utils";
 import { PREP_MODE_COUNT, UTILITY_COUNT } from "@/components/features/tools/tool-links";
 import { factsAsOf } from "@/lib/seo/pages";
 
@@ -54,8 +56,8 @@ const Pricing = () => {
                         </p>
                         <FeatureList items={TRIAL_FEATURES} />
                         <div className="flex-1" />
-                        <Link to="/app" {...appPrefetch} className="btn-secondary-outline mt-6 inline-flex w-full items-center justify-center gap-2 py-3 md:mt-8">
-                            <Zap aria-hidden="true" className="h-4 w-4" />
+                        <Link to="/app" {...appPrefetch} className={cn(buttonVariants({ size: "lg", variant: "outline" }), "h-auto whitespace-normal mt-6 w-full py-3 text-base md:mt-8")}>
+                            <Zap aria-hidden="true" />
                             {t('pricing.startTrial')}
                         </Link>
                     </div>
@@ -63,7 +65,7 @@ const Pricing = () => {
 
                     <Reveal delay={0.05}>
                     <div className="relative flex h-full flex-col rounded-xl border-2 border-brand bg-card p-6 shadow-[0_6px_0_var(--do-primary-ledge)] transition-[border-color,box-shadow] duration-200 hover:border-primary/60">
-                        <div className="absolute -top-4 left-6 inline-flex items-center gap-2 rounded-full bg-brand px-3 py-1 text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[0_2px_0_var(--do-primary-ledge)]">
+                        <div className="absolute -top-4 left-6 inline-flex items-center gap-2 rounded-full bg-brand px-3 py-1 text-xs font-extrabold text-white shadow-[0_2px_0_var(--do-primary-ledge)]">
                             <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
                             {t('pricing.recommended')}
                         </div>
@@ -73,9 +75,9 @@ const Pricing = () => {
                         </p>
                         <FeatureList items={PRO_FEATURES} />
                         <div className="flex-1" />
-                        <Link to="/app" {...appPrefetch} className="btn-primary-gradient mt-6 inline-flex w-full items-center justify-center gap-2 py-3 md:mt-8">
-                            <Crown aria-hidden="true" className="relative z-10 h-4 w-4" />
-                            <span className="relative z-10">{t('pricing.subscribe')}</span>
+                        <Link to="/app" {...appPrefetch} className={cn(buttonVariants({ size: "lg" }), "h-auto whitespace-normal mt-6 w-full py-3 text-base md:mt-8")}>
+                            <Crown aria-hidden="true" />
+                            <span>{t('pricing.subscribe')}</span>
                         </Link>
                     </div>
                     </Reveal>

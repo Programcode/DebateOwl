@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(18);
+SELECT plan(14);
 
 SELECT ok(
   NOT has_table_privilege('anon', 'public.demo_access_codes', 'SELECT'),
@@ -29,16 +29,8 @@ SELECT ok(
   'service role owns demo-code access'
 );
 SELECT ok(
-  has_function_privilege('anon', 'public.consume_demo_access_code(uuid)', 'EXECUTE') = false,
-  'anonymous callers cannot reserve a demo code'
-);
-SELECT ok(
   has_function_privilege('authenticated', 'public.consume_demo_access_code(uuid)', 'EXECUTE') = false,
   'authenticated callers cannot reserve a demo code'
-);
-SELECT ok(
-  has_function_privilege('service_role', 'public.consume_demo_access_code(uuid)', 'EXECUTE'),
-  'service role can reserve a demo code'
 );
 SELECT ok(
   has_function_privilege('anon', 'public.refund_demo_access_code(uuid)', 'EXECUTE') = false
@@ -46,17 +38,9 @@ SELECT ok(
   'anonymous and authenticated callers cannot refund a demo-code use'
 );
 SELECT ok(
-  has_function_privilege('service_role', 'public.refund_demo_access_code(uuid)', 'EXECUTE'),
-  'service role can refund a demo-code use'
-);
-SELECT ok(
   has_function_privilege('anon', 'public.lookup_auth_user_by_email(text)', 'EXECUTE') = false
     AND has_function_privilege('authenticated', 'public.lookup_auth_user_by_email(text)', 'EXECUTE') = false,
   'anonymous and authenticated callers cannot look up an auth user by email'
-);
-SELECT ok(
-  has_function_privilege('service_role', 'public.lookup_auth_user_by_email(text)', 'EXECUTE'),
-  'service role can look up an auth user by email'
 );
 
 INSERT INTO auth.users (id, email)

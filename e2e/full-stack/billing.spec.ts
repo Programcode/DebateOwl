@@ -2,9 +2,9 @@ import { createHmac, randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { admin, chooseForMotion, expect, expectResult, fake, MARK, providerCall, stackReady, test } from "./stack";
 
-test.skip(!stackReady, "Local full stack is required (run ./.superset/db-gate.sh)");
+test.skip(!stackReady, "Local full stack is required (run scripts/dev/db-gate.sh)");
 
-// Matches STRIPE_WEBHOOK_SECRET in .superset/workspace-test.env.
+// Matches STRIPE_WEBHOOK_SECRET in scripts/dev/workspace-test.env.
 const webhookSecret = "whsec_local-full-stack-test";
 
 // Demo sign-in grants lifetime Pro and new accounts get a trial, so each test first removes both.
@@ -73,6 +73,9 @@ test("a promo code redeemed in Settings restores AI access", async ({ signedIn: 
   if (error) throw error;
 
   try {
+    // Said before the student fills in a form that would be refused.
+    await page.goto("/app/generate");
+    await expect(page.getByTestId("trial-banner")).toContainText("Your free trial has ended");
     await brainstorm(page);
     await expect(page.getByRole("dialog").getByText("Your free trial has ended")).toBeVisible({ timeout: 30_000 });
     expect((await fake.requests()).filter((request) => request.feature === "brainstorm")).toEqual([]);

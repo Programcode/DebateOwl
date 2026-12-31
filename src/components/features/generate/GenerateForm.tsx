@@ -1,9 +1,9 @@
 // src/components/features/generate/GenerateForm.tsx
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, Mic, MicOff, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { Mic, MicOff, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,8 +20,10 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { ListeningIndicator } from '@/components/features/voice/ListeningIndicator';
 import { useDebateMotionPrefill } from '@/components/features/debate/CurrentDebateStrip';
 import { useSessionStore } from '@/lib/stores/session-store';
+import { redrawnAlone } from '@/components/features/tools/redrawn-alone';
 import { MAX_MOTION_LENGTH, selectCurrentDebate, useDebateStore } from '@/lib/stores/debate-store';
 import { useSpeechToText } from '@/hooks/use-speech-to-text';
+import { MoreOptions } from '@/components/features/tools/MoreOptions';
 import { ModelSelector } from '@/components/ModelSelector';
 import { DebateContextControl } from '@/components/features/debate/DebateContextControl';
 import { requestSide } from '../../../../supabase/functions/_shared/debate-context';
@@ -64,16 +66,10 @@ function OptionSelect<V extends string>({ id, labelId, value, onValueChange, opt
   );
 }
 
-export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: GenerateFormProps) {
+export const GenerateForm = redrawnAlone(function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: GenerateFormProps) {
   const { t } = useTranslation();
-  const { generateForm, setGenerateForm } = useSessionStore();
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const advancedOptionsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (advancedOptionsRef.current) advancedOptionsRef.current.inert = !advancedOpen;
-  }, [advancedOpen]);
-
+  // Read, not followed: every letter changes the store, and following it would redraw the whole form.
+  const { generateForm, setGenerateForm } = useSessionStore.getState();
   const { register, handleSubmit, setValue, getValues, watch, formState: { errors } } = useForm<GenerateInput>({
     resolver: zodResolver(GenerateInputSchema),
     defaultValues: {
@@ -122,10 +118,11 @@ export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: Gene
     }
   };
 
-  const currentValues = watch();
+  const [side, role, length, audience, tone] = watch(['side', 'role', 'length', 'audience', 'tone']);
+  const currentValues = { side, role, length, audience, tone };
 
   return (
-    <Card className="border-primary/20">
+    <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {/* Motion Input with Voice */}
@@ -209,32 +206,8 @@ export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: Gene
 
           <ModelSelector feature="generate" showLabel />
 
-          {/* More Options */}
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-full justify-between"
-              aria-expanded={advancedOpen}
-              aria-controls="generate-more-options"
-              onClick={() => setAdvancedOpen((open) => !open)}
-            >
-              <span className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4" />
-                {t('generateForm.moreOptions')}
-              </span>
-              <ChevronDown className={`h-4 w-4 transition-transform duration-150 ease-out-strong ${advancedOpen ? 'rotate-180' : ''}`} />
-            </Button>
-          </div>
-
-          <div
-            ref={advancedOptionsRef}
-            id="generate-more-options"
-            className="motion-expand"
-            data-open={advancedOpen}
-            aria-hidden={!advancedOpen}
-          >
-            <div className="grid gap-4 pt-1 sm:grid-cols-3">
+          <MoreOptions id="generate-more-options">
+            <div className="grid gap-4 sm:grid-cols-3">
               {/* Length */}
               <div className="space-y-2 min-w-0">
                 <Label id="generate-length-label" htmlFor="generate-length" className="text-sm font-medium truncate block">{t('generateForm.length')}</Label>
@@ -287,9 +260,7 @@ export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: Gene
                 <p className="text-xs text-muted-foreground">{t('generateForm.styleNote')}</p>
               </div>
             </div>
-          </div>
-
-
+          </MoreOptions>
 
           <DebateContextControl feature="generate" side={requestSide('generate', currentValues)} hidden={!debatePrefill} />
 
@@ -311,4 +282,4 @@ export function GenerateForm({ onSubmit, isLoading, debatePrefill = true }: Gene
       </CardContent>
     </Card>
   );
-}
+});
