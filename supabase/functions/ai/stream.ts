@@ -2,6 +2,7 @@
 // `stream: true` gets Server-Sent Events instead of one JSON body:
 //
 //   event: phase   data: {"phase":"research"|"writing"|"checking"}
+//   event: sources data: {"sources":[{"title":"...","url":"..."}]}   the chosen pages, before any text
 //   event: delta   data: {"text":"..."}   raw model text, token by token
 //   event: reset   data: {}               a repair retry voids the text so far
 //   event: result  data: {"status":200,"body":{...}}
@@ -153,6 +154,7 @@ export function streamFeatureResponse(
       lastPhase = phase;
       push(sse("phase", { phase }));
     },
+    sources: (sources) => push(sse("sources", { sources: sources.map(({ title, url }) => ({ title, url })) })),
   };
 
   const lifecycle = (async () => {

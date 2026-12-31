@@ -40,7 +40,7 @@ export default function FactoidsPage() {
   const config = getFeatureConfig('factoids');
   const { toast } = useToast();
   const run = useToolRun('factoids');
-  const results = useRevealResults(Boolean(run.liveState.draft));
+  const results = useRevealResults(Boolean(run.liveState.sources?.length || run.liveState.draft));
   const lastInput = useRef<FactoidsInput | null>(null);
   const navigate = useNavigate();
   const subError = useSubscriptionError('factoids');
@@ -120,7 +120,7 @@ export default function FactoidsPage() {
           </div>
 
           {/* Results */}
-          <div ref={results.ref} className="scroll-mt-24 max-md:scroll-mt-32">
+          <div ref={results.ref} className="scroll-mt-24 wrap-anywhere max-md:scroll-mt-32">
             {run.error && (
               <ToolRunErrorPanel
                 error={run.error}
